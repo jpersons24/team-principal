@@ -8,9 +8,9 @@ import {
   type Opening,
   type Seat,
 } from "@/game/opening";
-import type { SponsorTarget } from "@/sim/types";
-import styles from "./opening.module.css";
-import { Facts, OptionCard } from "./option-card";
+import type { DriverRatings, SponsorTarget } from "@/sim/types";
+import styles from "../game.module.css";
+import { Facts, OptionCard, Ratings } from "./option-card";
 
 export interface StepProps {
   opening: Opening;
@@ -19,6 +19,14 @@ export interface StepProps {
 }
 
 const SEASON = 2026;
+
+export const ratingList = (r: DriverRatings): [string, number][] => [
+  ["Pace", r.pace],
+  ["Consistency", r.consistency],
+  ["Tires", r.tireManagement],
+  ["Wet", r.wetWeather],
+  ["Feedback", r.feedback],
+];
 
 export function describeTarget({ position, times }: SponsorTarget): string {
   const count = times === 1 ? "One" : String(times);
@@ -82,10 +90,10 @@ export function EngineStep({ opening, offers, onChoose }: StepProps) {
           onSelect={() => onChoose({ engine: offer.supplier })}
         >
           <span className={styles.note}>{offer.note}</span>
-          <Facts
+          <Ratings
             items={[
-              ["Power", String(offer.engine)],
-              ["Reliability", String(offer.reliability)],
+              ["Power", offer.engine],
+              ["Reliability", offer.reliability],
             ]}
           />
         </OptionCard>
@@ -110,10 +118,10 @@ export function DirectorStep({ opening, offers, onChoose }: StepProps) {
           onSelect={() => onChoose({ director: person.name })}
         >
           <span className={styles.note}>{person.temperament}</span>
-          <Facts
+          <Ratings
             items={[
-              ["Skill", String(person.skill)],
-              ["First car’s aero", String(startingAero(person.skill))],
+              ["Skill", person.skill],
+              ["First car’s aero", startingAero(person.skill)],
             ]}
           />
         </OptionCard>
@@ -148,13 +156,9 @@ function DriverOption({
       <span className={styles.note}>
         {type.strength}. {type.drawback}.
       </span>
+      <Ratings items={ratingList(driver.ratings)} />
       <Facts
         items={[
-          ["Pace", String(driver.ratings.pace)],
-          ["Consistency", String(driver.ratings.consistency)],
-          ["Tires", String(driver.ratings.tireManagement)],
-          ["Wet", String(driver.ratings.wetWeather)],
-          ["Feedback", String(driver.ratings.feedback)],
           ["Potential", offer.potential.join("–")],
           ["Age", String(SEASON - driver.birthYear)],
           [

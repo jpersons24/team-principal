@@ -1,0 +1,148 @@
+"use client";
+
+import { useEffect, useRef, type ReactNode } from "react";
+import { CALENDAR_2026 } from "@/data/tracks";
+import { formatMoney } from "@/game/money";
+import styles from "../game.module.css";
+import { BUILDINGS, buildingById, type BuildingId } from "./buildings";
+import { CampusMap } from "./campus-map";
+import { useBuilding } from "./use-building";
+
+export interface DockItem {
+  building: BuildingId;
+  title: string;
+  detail: string;
+  /** Leave out when there is nothing to tick off. */
+  done?: boolean;
+}
+
+/** One tick for each race of the season, lit while there is money for it. */
+function SeasonMeter({ funded }: { funded: number }) {
+  return (
+    <span className={styles.meter} aria-hidden>
+      {CALENDAR_2026.map((race, i) => (
+        <span key={race.id} data-on={i < funded || undefined} />
+      ))}
+    </span>
+  );
+}
+
+/** The frame around the whole game: money on top, the campus, and the dock. */
+export function CampusLayout({
+  teamName,
+  balance,
+  racesFunded,
+  dockLabel,
+  items,
+  mapTitle,
+  mapText,
+  mapExtra,
+  renderBuilding,
+}: {
+  teamName: string;
+  balance: number;
+  racesFunded: number;
+  dockLabel: string;
+  items: DockItem[];
+  mapTitle: string;
+  mapText: string;
+  mapExtra?: ReactNode;
+  renderBuilding: (id: BuildingId) => {
+    title: string;
+    text: string;
+    body: ReactNode;
+  };
+}) {
+  const current = useBuilding();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const previous = useRef(current);
+
+  // Moving to another place is like loading a page: start at its heading.
+  useEffect(() => {
+    if (previous.current === current) return;
+    previous.current = current;
+    window.scrollTo({ top: 0 });
+    heading.current?.focus({ preventScroll: true });
+  }, [current]);
+
+  const status = Object.fromEntries(
+    items.flatMap(({ building, done }) =>
+      done === undefined ? [] : [[building, done ? "done" : "todo"]],
+    ),
+  );
+  const place = current && renderBuilding(current);
+
+  return (
+    <div className={styles.shell} data-inside={current !== null || undefined}>
+      <header className={styles.bar}>
+        <h1>{teamName}</h1>
+        <dl aria-live="polite">
+          <div>
+            <dt>Balance</dt>
+            <dd>{formatMoney(balance)}</dd>
+          </div>
+          <div data-low={racesFunded < 10 || undefined}>
+            <dt>Money lasts</dt>
+            <dd>
+              {racesFunded} of {CALENDAR_2026.length} races
+              <SeasonMeter funded={racesFunded} />
+            </dd>
+          </div>
+        </dl>
+      </header>
+
+      {/* Zoomed in, the map is only a backdrop; the dock does the moving. */}
+      <div className={styles.stage} inert={current !== null}>
+        <CampusMap status={status} focus={current} />
+      </div>
+
+      {current && place ? (
+        <main key={current} className={styles.panel}>
+          <a href="#campus" className={styles.back}>
+            Back to campus
+          </a>
+          <p className={styles.place}>{buildingById(current).name}</p>
+          <h2 ref={heading} tabIndex={-1}>
+            {place.title}
+          </h2>
+          <p className={styles.help}>{place.text}</p>
+          {place.body}
+        </main>
+      ) : (
+        <main className={styles.intro}>
+          <h2 ref={heading} tabIndex={-1}>
+            {mapTitle}
+          </h2>
+          <p className={styles.help}>{mapText}</p>
+          {mapExtra}
+        </main>
+      )}
+
+      <nav className={styles.dock} aria-label={dockLabel}>
+        <ul>
+          {items.map(({ building, title, detail, done }) => (
+            <li key={building}>
+              <a
+                href={`#${building}`}
+                aria-current={building === current ? "page" : undefined}
+                data-done={done}
+              >
+                <span className={styles.dockShort}>
+                  {buildingById(building).short}
+                </span>
+                <span className={styles.dockTitle}>{title}</span>
+                <span className={styles.dockDetail}>{detail}</span>
+                {done && <span className={styles.hidden}>Done</span>}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+    </div>
+  );
+}
+
+/** Every building with what it is for, once the checklist is out of the way. */
+export const DEPARTMENTS: DockItem[] = BUILDINGS.map(
+  ({ id, name, purpose }) => ({ building: id, title: name, detail: purpose }),
+);

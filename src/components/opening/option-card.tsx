@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { formatMoney } from "@/game/money";
-import styles from "./opening.module.css";
+import styles from "../game.module.css";
 
 export function OptionCard({
   group,
@@ -52,6 +52,27 @@ export function OptionCard({
         </span>
       )}
     </label>
+  );
+}
+
+/** Ratings out of 100, with bars so offers can be compared at a glance. */
+export function Ratings({
+  items,
+}: {
+  items: [label: string, value: number][];
+}) {
+  return (
+    <span className={styles.ratings}>
+      {items.map(([label, value]) => (
+        <span key={label}>
+          <span className={styles.factLabel}>{label} </span>
+          <span className={styles.ratingValue}>{value}</span>
+          <span className={styles.track} aria-hidden>
+            <span style={{ width: `${value}%` }} />
+          </span>
+        </span>
+      ))}
+    </span>
   );
 }
 

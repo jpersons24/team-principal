@@ -21,7 +21,7 @@ Every choice spends from the same budget, so a better engine means cheaper drive
 
 The main screen is a navigable map of the team’s campus, with a building for each department. The player can click into any building at any time.
 
-The map looks like a terrarium: a small, living model of the team’s headquarters, seen from above at an angle. It is illustrated in 2D, not 3D, with small looping animations such as staff walking between buildings, trucks coming and going, and windows lighting up at night.
+The map is a sleek, high-tech campus at night, seen from above at an angle: dark sculpted buildings with lit edges, on a floating platform circled by a test track. It is illustrated in 2D, not 3D, with small looping animations such as cars leaving light trails, a spinning wind tunnel fan and a pit box with start lights. Entering a building moves the view in close.
 
 During the opening, each checklist task takes the player to the building that handles it, so the tutorial also teaches the map:
 
@@ -402,7 +402,7 @@ The work runs in nine phases, from an empty project to the live site. Each phase
 ### Phase 4: First playable game
 
 - [x] Build team naming and the opening checklist
-- [ ] Build the campus map with clickable buildings
+- [x] Build the campus map with clickable buildings
 - [x] Build sponsor, driver, engine and technical director choices
 - [ ] Build race day: track view, strategy, live decisions and incidents
 - [ ] Show results and money, then move to the next race
@@ -443,7 +443,7 @@ The work runs in nine phases, from an empty project to the live site. Each phase
 
 ### Phase 8: Polish and testing
 
-- [ ] Add the terrarium artwork and animations
+- [ ] Refine the campus artwork and animations
 - [ ] Balance money, difficulty and incident rates over many simulated seasons
 - [ ] Test on laptop, tablet and phone
 - [ ] Add automated tests that play from team creation through the first race
