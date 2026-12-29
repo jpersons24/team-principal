@@ -1,0 +1,31 @@
+import { rngFor } from "./rng.ts";
+import type { Track } from "./types.ts";
+
+export interface LapWeather {
+  /** 0 is no rain, 1 is a downpour. */
+  rain: number;
+  /** 0 is a dry track, 1 is standing water. */
+  wetness: number;
+}
+
+/** Weather for every lap, with index 0 as the grid. */
+export function createWeather(seed: number, track: Track): LapWeather[] {
+  const rng = rngFor(seed, 1);
+  const rainy = rng() < track.rainChance;
+  const start = Math.floor(rng() * (track.laps + 10)) - 12;
+  const length = Math.floor(6 + rng() * track.laps * 0.6);
+  const intensity = 0.25 + rng() * 0.75;
+
+  let wetness = rainy && start <= 0 ? intensity : 0;
+  return Array.from({ length: track.laps + 1 }, (_, lap) => {
+    const raining = rainy && lap >= start && lap < start + length;
+    const rain = raining ? intensity : 0;
+    if (lap > 0) {
+      wetness =
+        rain > wetness
+          ? wetness + (rain - wetness) * 0.3
+          : Math.max(rain, wetness - 0.05);
+    }
+    return { rain, wetness };
+  });
+}

@@ -371,31 +371,31 @@ The work runs in nine phases, from an empty project to the live site. Each phase
 
 ### Phase 1: Project setup
 
-- [ ] Create the Next.js project with TypeScript
-- [ ] Add linting, formatting and a test runner
-- [ ] Set up folders for the simulation, game data, interface and database code
-- [ ] Build a placeholder home page
-- [ ] Run it locally, then run the tests and a production build
+- [x] Create the Next.js project with TypeScript
+- [x] Add linting, formatting and a test runner
+- [x] Set up folders for the simulation, game data, interface and database code
+- [x] Build a placeholder home page
+- [x] Run it locally, then run the tests and a production build
 
 **Done when:** the page opens locally and the tests and build pass.
 
 ### Phase 2: GitHub
 
-- [ ] Create a private GitHub repository and push the project
-- [ ] Write a README with setup steps
+- [x] Create a public GitHub repository and push the project
+- [x] Write a README with setup steps
 - [ ] Add GitHub Actions to run linting, tests and the build on every pull request
-- [ ] Protect the main branch and create an issue for each task in this plan
+- [x] Protect the main branch and create an issue for each task in this plan
 
 **Done when:** a pull request runs its checks and merges.
 
 ### Phase 3: Simulation core
 
-- [ ] Define types for teams, drivers, cars, tracks, sponsors and saves
-- [ ] Enter the 2026 teams, drivers and 23 races as data files
-- [ ] Build the lap-by-lap race simulation with seeded randomness
-- [ ] Add tire wear, pit stops, reliability, weather and incidents
-- [ ] Record the full race data for reports
-- [ ] Simulate hundreds of races to check that results are believable
+- [x] Define types for teams, drivers, cars, tracks, sponsors and saves
+- [x] Enter the 2026 teams, drivers and 23 races as data files
+- [x] Build the lap-by-lap race simulation with seeded randomness
+- [x] Add tire wear, pit stops, reliability, weather and incidents
+- [x] Record the full race data for reports
+- [x] Simulate hundreds of races to check that results are believable
 
 **Done when:** a full season runs from the command line and the same seed always gives the same result.
 

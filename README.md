@@ -22,6 +22,13 @@ Then open http://localhost:3000.
 | `npm test`       | Runs the tests                                    |
 | `npm run format` | Formats the code                                  |
 | `npm run check`  | Runs formatting, lint, types, tests and the build |
+| `npm run season` | Simulates a full season and prints the results    |
+
+`npm run season` takes options after `--`:
+
+- `--seed 7` picks the season; the same seed always gives the same results
+- `--race 10` shows one race in detail
+- `--stats 20` runs 20 seasons and prints averages, for checking the balance
 
 ## Folders
 

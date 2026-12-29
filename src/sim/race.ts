@@ -1,0 +1,824 @@
+import type {
+  DecisionOption,
+  Incident,
+  IncidentKind,
+  RaceCar,
+  RaceCommands,
+  RaceReport,
+  RaceSetup,
+  RaceState,
+  ResultRow,
+} from "./race-types.ts";
+import { gaussian, rngFor } from "./rng.ts";
+import { recommendPlans } from "./strategy.ts";
+import {
+  bestCompoundClass,
+  compoundForDistance,
+  compoundPenalty,
+  isDry,
+  wearPenalty,
+  wearPerLap,
+} from "./tires.ts";
+import type { Compound, Pace, PlanStyle, RaceEntry, Track } from "./types.ts";
+import { createWeather } from "./weather.ts";
+
+export const POINTS = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1];
+
+/** Keys that keep each use of randomness separate. Weather uses 1. */
+const STREAM = {
+  plan: 2,
+  form: 3,
+  qualifying: 4,
+  pace: 5,
+  events: 6,
+  pitStop: 7,
+  overtake: 8,
+  safetyCar: 9,
+  advice: 10,
+  reaction: 11,
+} as const;
+
+const PACE_TIME: Record<Pace, number> = { push: -0.3, hold: 0, save: 0.5 };
+const PACE_RISK: Record<Pace, number> = { push: 1.7, hold: 1, save: 0.6 };
+
+const isLow = (morale: number) => morale < 40;
+
+/** Seconds per lap this car and driver lose to a perfect pair. */
+export function paceDeficit(
+  entry: RaceEntry,
+  track: Track,
+  wetness: number,
+): number {
+  const { aero, engine } = entry.car;
+  const car = track.aeroWeight * aero + (1 - track.aeroWeight) * engine;
+  const morale = entry.morale >= 70 ? -0.04 : isLow(entry.morale) ? 0.12 : 0;
+  return (
+    (track.baseLap / 90) *
+      ((100 - car) * 0.045 +
+        (100 - entry.driver.ratings.pace) * 0.022 +
+        (100 - entry.raceEngineer) * 0.003) +
+    (100 - entry.driver.ratings.wetWeather) * 0.04 * wetness +
+    morale
+  );
+}
+
+function noise(entry: RaceEntry): number {
+  return 0.12 + (100 - entry.driver.ratings.consistency) * 0.006;
+}
+
+/** Sets the grid and hands out race plans. The race has not started yet. */
+export function createRace(setup: RaceSetup): RaceState {
+  const { seed, track, entries } = setup;
+  const weather = createWeather(seed, track);
+  const wetness = weather[0].wetness;
+  const startClass = bestCompoundClass(wetness);
+
+  const cars = entries.map((entry, index): RaceCar => {
+    const plans = recommendPlans(
+      track,
+      entry,
+      rngFor(seed, STREAM.plan, index),
+    );
+    const roll = rngFor(seed, STREAM.plan, index, 1)();
+    const style: PlanStyle =
+      roll < 0.65 ? "balanced" : roll < 0.85 ? "safe" : "aggressive";
+    const isPlayer = setup.playerDriverIds?.includes(entry.driver.id) ?? false;
+    const plan =
+      setup.plans?.[entry.driver.id] ?? plans[isPlayer ? "balanced" : style];
+    const compound =
+      startClass === "dry" ? plan.stints[0].compound : startClass;
+    return {
+      entry,
+      index,
+      isPlayer,
+      grid: 0,
+      position: 0,
+      totalTime: 0,
+      lapsCompleted: 0,
+      form: gaussian(rngFor(seed, STREAM.form, index)) * 0.22,
+      compound,
+      tireAge: 0,
+      tireWear: 0,
+      compoundsUsed: [compound],
+      plan,
+      stint: 0,
+      offPlan: startClass !== "dry",
+      pace: "hold",
+      damage: 0,
+      puncture: false,
+      failureChance: 0,
+      pitRequest: null,
+      repairTime: 0,
+      weatherCheck: -10,
+      stops: [],
+      retired: null,
+    };
+  });
+
+  const qualifyingTime = new Map(
+    cars.map((car) => {
+      const luck = gaussian(rngFor(seed, STREAM.qualifying, car.index));
+      const time =
+        paceDeficit(car.entry, track, wetness) +
+        car.form * 0.5 +
+        luck * (0.1 + noise(car.entry)) * (1 + wetness * 2);
+      return [car, time];
+    }),
+  );
+  const order = cars.toSorted(
+    (a, b) => qualifyingTime.get(a)! - qualifyingTime.get(b)!,
+  );
+  order.forEach((car, i) => {
+    car.grid = i + 1;
+    car.position = i + 1;
+  });
+
+  return {
+    setup,
+    lap: 0,
+    order,
+    cars,
+    weather,
+    safetyCarLaps: 0,
+    pending: [],
+    lastTeammateFight: -20,
+    finished: false,
+    laps: [],
+    pitStops: [],
+    incidents: [],
+    conditions: [],
+  };
+}
+
+/** What happened to a car during the current lap. */
+interface LapOutcome {
+  car: RaceCar;
+  time: number;
+  pitted: boolean;
+  /** Lost so much time that others simply drive past. */
+  slow: boolean;
+}
+
+function addIncident(
+  state: RaceState,
+  kind: IncidentKind,
+  cars: RaceCar[],
+  cause: string,
+  timeLost = 0,
+): Incident {
+  const incident: Incident = {
+    id: state.incidents.length,
+    lap: state.lap,
+    kind,
+    driverIds: cars.map((c) => c.entry.driver.id),
+    cause,
+    options: [],
+    timeLost,
+  };
+  state.incidents.push(incident);
+  return incident;
+}
+
+/** Asks the player, or answers at once with the advice for a rival. */
+function askForDecision(
+  state: RaceState,
+  incident: Incident,
+  car: RaceCar,
+  options: DecisionOption[],
+  bestOption: DecisionOption,
+): void {
+  // A weaker strategist gives bad advice more often.
+  const rng = rngFor(state.setup.seed, STREAM.advice, incident.id, car.index);
+  const wrong = rng() < (100 - car.entry.strategist) * 0.003;
+  const others = options.filter((o) => o !== bestOption && o !== "retire");
+  incident.options = options;
+  incident.advice = wrong && others.length > 0 ? others[0] : bestOption;
+  if (car.isPlayer) state.pending.push(incident);
+  else decide(state, incident, incident.advice);
+}
+
+function decide(
+  state: RaceState,
+  incident: Incident,
+  option: DecisionOption,
+): string | null {
+  incident.decision = option;
+  const car = state.order.find(
+    (c) => c.entry.driver.id === incident.driverIds[0],
+  );
+  if (!car) return null;
+  switch (option) {
+    case "pit":
+      car.pitRequest = "auto";
+      if (incident.kind === "damage") car.repairTime = 7;
+      break;
+    case "retire":
+      retire(car, incident.cause);
+      state.order = state.order.filter((c) => c !== car);
+      break;
+    case "slow-down":
+      car.damage += 1.2;
+      car.failureChance = 0.004;
+      break;
+    case "carry-on":
+      if (incident.kind === "car-trouble") car.failureChance = 0.025;
+      break;
+    case "push":
+      car.pace = "push";
+      break;
+    case "team-order":
+      return car.entry.driver.id;
+    case "hold":
+    case "let-race":
+      break;
+  }
+  return null;
+}
+
+function retire(car: RaceCar, reason: string): void {
+  car.retired = reason;
+}
+
+const needsSecondCompound = (car: RaceCar) =>
+  car.compoundsUsed.every((c) => isDry(c) && c === car.compoundsUsed[0]);
+
+function wantsStop(state: RaceState, car: RaceCar): boolean {
+  const remaining = state.setup.track.laps - state.lap;
+  if (remaining < 1) return false;
+  if (car.pitRequest) return true;
+  if (remaining === 1) return needsSecondCompound(car);
+  if (car.tireWear > 1.02 && remaining >= 5) return true;
+  if (car.offPlan) {
+    return isDry(car.compound) && car.tireWear > 0.92 && remaining >= 8;
+  }
+  const isLastStint = car.stint >= car.plan.stints.length - 1;
+  return !isLastStint && state.lap >= car.plan.stints[car.stint].endLap;
+}
+
+function chooseTires(state: RaceState, car: RaceCar): Compound {
+  const { track } = state.setup;
+  if (car.pitRequest && car.pitRequest !== "auto") return car.pitRequest;
+  const next = state.weather[Math.min(state.lap + 1, track.laps)];
+  const best = bestCompoundClass(next.wetness);
+  if (best !== "dry") return best;
+  const planned = car.plan.stints[car.stint + 1];
+  if (!car.offPlan && !car.pitRequest && planned) return planned.compound;
+  const exclude =
+    needsSecondCompound(car) && isDry(car.compound) ? car.compound : undefined;
+  return compoundForDistance(track.laps - state.lap, track, car.entry, exclude);
+}
+
+/** Changes the tires and returns the seconds lost. */
+function pitStop(state: RaceState, car: RaceCar, safetyCar: boolean): number {
+  const { seed, track } = state.setup;
+  const rng = rngFor(seed, STREAM.pitStop, car.index, state.lap);
+  const weakness = 100 - car.entry.pitCrew;
+  const error = rng() < 0.015 + weakness * 0.0012;
+  const stopTime =
+    2.1 +
+    weakness * 0.012 +
+    Math.abs(gaussian(rng)) * 0.3 +
+    (error ? 3 + rng() * 9 : 0) +
+    car.repairTime;
+  const to = chooseTires(state, car);
+  const followsPlan = !car.offPlan && !car.pitRequest;
+  const reachedStop = state.lap >= car.plan.stints[car.stint].endLap;
+
+  state.pitStops.push({
+    driverId: car.entry.driver.id,
+    lap: state.lap,
+    from: car.compound,
+    to,
+    stopTime,
+    error,
+    placesLost: 0,
+  });
+  if (followsPlan && reachedStop) car.stint++;
+  else car.offPlan = true;
+
+  if (car.repairTime > 0) car.damage = 0;
+  car.compound = to;
+  car.compoundsUsed.push(to);
+  car.tireAge = 0;
+  car.tireWear = 0;
+  car.repairTime = 0;
+  car.puncture = false;
+  car.pitRequest = null;
+  car.stops.push(state.lap);
+
+  if (error) {
+    const incident = addIncident(state, "slow-stop", [car], "Slow pit stop");
+    incident.timeLost = stopTime - 2.5;
+    askForDecision(state, incident, car, ["push", "hold"], "hold");
+  }
+  return track.pitLoss * (safetyCar ? 0.5 : 1) + stopTime;
+}
+
+/** Rolls for mistakes and failures. Returns the seconds lost this lap. */
+function rollEvents(state: RaceState, car: RaceCar): number {
+  const { seed, track } = state.setup;
+  const { entry } = car;
+  const rng = rngFor(seed, STREAM.events, car.index, state.lap);
+  // Always draw the same rolls, so one car's choices do not shift its luck.
+  const [mistake, outcome, failure, severity, puncture, size] = [
+    rng(),
+    rng(),
+    rng(),
+    rng(),
+    rng(),
+    rng(),
+  ];
+  const { wetness } = state.weather[state.lap];
+  const onWrongTires = isDry(car.compound) && wetness > 0.2;
+
+  const breakdownChance =
+    ((0.015 + (100 - entry.car.reliability) * 0.003) / track.laps) *
+      PACE_RISK[car.pace] +
+    car.failureChance;
+  if (failure < breakdownChance) {
+    if (severity < 0.5 || car.failureChance > 0) {
+      const part = size < 0.6 ? "Engine failure" : "Gearbox failure";
+      addIncident(state, "breakdown", [car], part);
+      retire(car, part);
+      return track.baseLap * 0.5;
+    }
+    const cause = size < 0.6 ? "Engine losing power" : "Gearbox trouble";
+    const incident = addIncident(state, "car-trouble", [car], cause);
+    const lapsLeft = track.laps - state.lap;
+    askForDecision(
+      state,
+      incident,
+      car,
+      ["slow-down", "carry-on", "retire"],
+      lapsLeft <= 5 ? "carry-on" : "slow-down",
+    );
+    return 0;
+  }
+
+  const mistakeChance =
+    0.002 *
+    (0.5 + (100 - entry.driver.ratings.consistency) / 20) *
+    PACE_RISK[car.pace] *
+    (1 + wetness * 4 + (onWrongTires ? 5 : 0)) *
+    (state.lap === 1 ? 5 : 1) *
+    (isLow(entry.morale) ? 1.3 : 1);
+  if (mistake < mistakeChance) {
+    const cause = state.lap === 1 ? "First-lap contact" : "Driver error";
+    if (outcome < 0.35) {
+      addIncident(state, "crash", [car], cause);
+      retire(car, "Crash");
+      return track.baseLap * 0.5;
+    }
+    if (outcome < 0.6) return damageCar(state, car, cause, size);
+    const lost = 3 + size * 9;
+    addIncident(state, "spin", [car], cause, lost);
+    return lost;
+  }
+
+  const punctureChance = 0.00025 + Math.max(0, car.tireWear - 0.85) * 0.01;
+  if (!car.puncture && puncture < punctureChance) {
+    car.puncture = true;
+    const lost = 6 + size * 12;
+    const cause = car.tireWear > 0.85 ? "Worn tires" : "Debris";
+    const incident = addIncident(state, "puncture", [car], cause, lost);
+    const lapsLeft = track.laps - state.lap;
+    askForDecision(
+      state,
+      incident,
+      car,
+      ["pit", "carry-on", "retire"],
+      lapsLeft <= 2 ? "carry-on" : "pit",
+    );
+    return lost;
+  }
+  return 0;
+}
+
+function damageCar(
+  state: RaceState,
+  car: RaceCar,
+  cause: string,
+  size: number,
+): number {
+  const { track } = state.setup;
+  const perLap = 0.3 + size * 1.2;
+  const lost = 2 + size * 6;
+  car.damage += perLap;
+  const incident = addIncident(state, "damage", [car], cause, lost);
+  const lapsLeft = track.laps - state.lap;
+  const worthFixing = perLap * lapsLeft > track.pitLoss + 10;
+  askForDecision(
+    state,
+    incident,
+    car,
+    ["pit", "carry-on", "retire"],
+    worthFixing ? "pit" : "carry-on",
+  );
+  return lost;
+}
+
+function racingLap(state: RaceState, car: RaceCar): LapOutcome {
+  const { seed, track } = state.setup;
+  const { wetness } = state.weather[state.lap];
+  const rng = rngFor(seed, STREAM.pace, car.index, state.lap);
+  const scale = track.baseLap / 90;
+
+  let time =
+    track.baseLap +
+    paceDeficit(car.entry, track, wetness) +
+    scale *
+      (wearPenalty(car.tireWear) +
+        compoundPenalty(car.compound, wetness) +
+        wetness * 9 +
+        (track.laps - state.lap) * 0.05) +
+    PACE_TIME[car.pace] +
+    car.form +
+    car.damage +
+    gaussian(rng) * noise(car.entry) * (1 + wetness);
+  if (car.puncture) time += 7;
+  // Standing start: grid slot, then a good or bad launch.
+  if (state.lap === 1) time += 4 + car.grid * 0.22 + gaussian(rng) * 0.5;
+
+  const hadPuncture = car.puncture;
+  const lost = rollEvents(state, car);
+  if (hadPuncture && !car.retired && rng() < 0.12) {
+    addIncident(state, "breakdown", [car], "Tire failure");
+    retire(car, "Tire failure");
+  }
+
+  const pitted = !car.retired && wantsStop(state, car);
+  const wear = wearPerLap(car.compound, track, car.entry, car.pace, wetness);
+  if (pitted) {
+    time += pitStop(state, car, false);
+  } else {
+    car.tireWear += wear;
+    car.tireAge++;
+  }
+  return { car, time: time + lost, pitted, slow: lost > 2.5 || hadPuncture };
+}
+
+/** Lets cars pass where they can, and holds them up where they cannot. */
+function resolvePasses(
+  state: RaceState,
+  outcomes: LapOutcome[],
+  letPast: Set<string>,
+): LapOutcome[] {
+  const { seed, track } = state.setup;
+  const total = (o: LapOutcome) => o.car.totalTime + o.time;
+  const result: LapOutcome[] = [];
+
+  for (const attacker of outcomes) {
+    const rng = rngFor(seed, STREAM.overtake, attacker.car.index, state.lap);
+    let slot = result.length;
+    while (slot > 0 && total(attacker) < total(result[slot - 1])) {
+      const defender = result[slot - 1];
+      const teammates = defender.car.entry.teamId === attacker.car.entry.teamId;
+      const waved = teammates && letPast.has(defender.car.entry.driver.id);
+      const advantage = defender.time - attacker.time;
+      const chance =
+        state.lap === 1
+          ? 0.4
+          : track.overtaking * Math.min(1.4, 0.2 + advantage * 0.6);
+      if (defender.pitted || defender.slow || waved || rng() < chance) {
+        slot--;
+        continue;
+      }
+      attacker.time =
+        total(defender) + 0.3 + rng() * 0.5 - attacker.car.totalTime;
+      if (rng() < 0.004) {
+        attacker.time += damageCar(
+          state,
+          attacker.car,
+          `Contact with ${defender.car.entry.driver.name}`,
+          rng(),
+        );
+      }
+      break;
+    }
+    result.splice(slot, 0, attacker);
+  }
+  // Late time losses can leave neighbours a fraction out of order.
+  return result.sort((a, b) => total(a) - total(b));
+}
+
+/** Everyone slows down and closes up behind the leader. */
+function safetyCarLap(state: RaceState): LapOutcome[] {
+  const { track } = state.setup;
+  const outcomes = state.order.map((car): LapOutcome => {
+    const pitted = wantsStop(state, car);
+    if (pitted) {
+      const time = track.baseLap * 1.35 + pitStop(state, car, true);
+      return { car, time, pitted, slow: false };
+    }
+    car.tireAge++;
+    car.tireWear += wearPerLap(car.compound, track, car.entry, "save") * 0.4;
+    return { car, time: track.baseLap * 1.12, pitted, slow: false };
+  });
+
+  const leader = outcomes.find((o) => !o.pitted)?.car;
+  if (leader) {
+    const start = leader.totalTime;
+    let queue = 0;
+    for (const outcome of outcomes) {
+      if (outcome.pitted) continue;
+      const lapsDown = Math.floor(
+        (outcome.car.totalTime - start) / track.baseLap,
+      );
+      const target = start + track.baseLap * (1.35 + lapsDown) + 0.9 * queue++;
+      outcome.time = Math.max(outcome.time, target - outcome.car.totalTime);
+    }
+  }
+  return outcomes.sort(
+    (a, b) => a.car.totalTime + a.time - (b.car.totalTime + b.time),
+  );
+}
+
+/** Decides whether a stopped car needs the safety car. */
+function checkSafetyCar(state: RaceState, stopped: RaceCar[]): boolean {
+  const { seed, track } = state.setup;
+  if (state.safetyCarLaps > 0 || state.lap >= track.laps - 1) return false;
+  const rng = rngFor(seed, STREAM.safetyCar, state.lap);
+  const called = stopped.some((car) => {
+    const share = car.retired === "Crash" ? 1 : 0.3;
+    return rng() < track.safetyCarChance * share;
+  });
+  if (called) state.safetyCarLaps = 3 + Math.floor(rng() * 3);
+  return called;
+}
+
+/** The strategist looks ahead to the next lap and may suggest a stop. */
+function reviewStrategy(
+  state: RaceState,
+  car: RaceCar,
+  safetyCarCalled: boolean,
+): void {
+  const { seed, track } = state.setup;
+  const remaining = track.laps - state.lap;
+  if (remaining < 3 || car.pitRequest) return;
+  if (state.pending.some((i) => i.driverIds[0] === car.entry.driver.id)) return;
+
+  const { wetness } = state.weather[Math.min(state.lap + 2, track.laps)];
+  const best = bestCompoundClass(wetness);
+  const suits = best === "dry" ? isDry(car.compound) : best === car.compound;
+  if (!suits) {
+    const target = best === "dry" ? "medium" : best;
+    const gain =
+      compoundPenalty(car.compound, wetness) - compoundPenalty(target, wetness);
+    const cost = track.pitLoss * (state.safetyCarLaps > 0 ? 0.5 : 1) + 4;
+    const notices =
+      rngFor(seed, STREAM.reaction, car.index, state.lap)() <
+      0.3 + car.entry.strategist / 150;
+    if (gain * Math.min(remaining, 15) > cost && notices) {
+      if (!car.isPlayer) {
+        car.pitRequest = "auto";
+      } else if (state.lap - car.weatherCheck >= 4) {
+        car.weatherCheck = state.lap;
+        const cause = best === "dry" ? "Track is drying" : "Rain";
+        const incident = addIncident(state, "weather-change", [car], cause);
+        askForDecision(state, incident, car, ["pit", "hold"], "pit");
+      }
+      return;
+    }
+  }
+
+  if (!safetyCarCalled || !isDry(car.compound) || best !== "dry") return;
+  const stopStillDue =
+    needsSecondCompound(car) ||
+    (!car.offPlan && car.stint < car.plan.stints.length - 1);
+  const worthIt =
+    remaining > 5 && car.tireWear > 0.3 && (stopStillDue || car.tireWear > 0.6);
+  if (car.isPlayer && remaining > 5) {
+    const incident = addIncident(state, "safety-car", [car], "Safety car");
+    askForDecision(
+      state,
+      incident,
+      car,
+      ["pit", "hold"],
+      worthIt ? "pit" : "hold",
+    );
+  } else if (worthIt) {
+    car.pitRequest = "auto";
+  }
+}
+
+function checkTeammates(state: RaceState): void {
+  if (state.lap - state.lastTeammateFight < 20 || state.lap < 3) return;
+  if (state.safetyCarLaps > 0) return;
+  const i = state.order.findIndex(
+    (car, n) => car.isPlayer && state.order[n + 1]?.isPlayer,
+  );
+  if (i < 0) return;
+  const [front, rear] = [state.order[i], state.order[i + 1]];
+  if (rear.totalTime - front.totalTime > 1) return;
+  state.lastTeammateFight = state.lap;
+  const incident = addIncident(
+    state,
+    "teammates-fighting",
+    [front, rear],
+    "Close pace",
+  );
+  const fresher = front.tireWear - rear.tireWear > 0.25;
+  askForDecision(
+    state,
+    incident,
+    front,
+    ["let-race", "team-order"],
+    fresher ? "team-order" : "let-race",
+  );
+}
+
+/**
+ * Runs one lap and updates the state in place. Pending incidents without an
+ * answer in the commands follow the advice.
+ */
+export function advanceLap(
+  state: RaceState,
+  commands: RaceCommands = {},
+): RaceState {
+  if (state.finished) return state;
+  const { track } = state.setup;
+  const letPast = new Set(commands.letPast);
+
+  for (const incident of state.pending) {
+    const answer = commands.decisions?.[incident.id];
+    const option =
+      answer && incident.options.includes(answer) ? answer : incident.advice!;
+    const waved = decide(state, incident, option);
+    if (waved) letPast.add(waved);
+  }
+  state.pending = [];
+
+  for (const car of state.order) {
+    const { id } = car.entry.driver;
+    car.pace = commands.pace?.[id] ?? car.pace;
+    car.pitRequest = commands.pit?.[id] ?? car.pitRequest;
+    const plan = commands.plan?.[id];
+    if (plan) {
+      car.plan = plan;
+      car.offPlan = false;
+      const current = plan.stints.findIndex((s) => s.endLap > state.lap);
+      car.stint = Math.max(0, current);
+    }
+  }
+
+  state.lap++;
+  const safetyCar = state.safetyCarLaps > 0;
+  const firstStop = state.pitStops.length;
+  const before = new Map(
+    state.order.map((c) => [c.entry.driver.id, c.position]),
+  );
+
+  let outcomes: LapOutcome[];
+  let stopped: RaceCar[] = [];
+  if (safetyCar) {
+    outcomes = safetyCarLap(state);
+    state.safetyCarLaps--;
+  } else {
+    const all = state.order.map((car) => racingLap(state, car));
+    stopped = all.filter((o) => o.car.retired).map((o) => o.car);
+    for (const { car, time } of all) if (car.retired) car.totalTime += time;
+    outcomes = resolvePasses(
+      state,
+      all.filter((o) => !o.car.retired),
+      letPast,
+    );
+  }
+
+  state.order = outcomes.map((o) => o.car);
+  const leaderTime =
+    outcomes[0] && outcomes[0].car.totalTime + outcomes[0].time;
+  outcomes.forEach(({ car, time }, i) => {
+    car.totalTime += time;
+    car.position = i + 1;
+    car.lapsCompleted = state.lap;
+    state.laps.push({
+      driverId: car.entry.driver.id,
+      lap: state.lap,
+      time,
+      position: car.position,
+      gapToLeader: car.totalTime - leaderTime,
+      gapAhead: i === 0 ? 0 : car.totalTime - state.order[i - 1].totalTime,
+      compound: car.compound,
+      tireAge: car.tireAge,
+      tireWear: car.tireWear,
+      pace: car.pace,
+    });
+  });
+  for (const stop of state.pitStops.slice(firstStop)) {
+    const now = state.order.findIndex(
+      (c) => c.entry.driver.id === stop.driverId,
+    );
+    stop.placesLost = Math.max(0, now + 1 - before.get(stop.driverId)!);
+  }
+  state.conditions.push({
+    lap: state.lap,
+    ...state.weather[state.lap],
+    safetyCar,
+  });
+
+  if (state.lap >= track.laps || state.order.length === 0) {
+    state.finished = true;
+    // Nothing is left to decide once the flag is out.
+    for (const incident of state.pending) incident.decision = incident.advice;
+    state.pending = [];
+    return state;
+  }
+  const called = checkSafetyCar(state, stopped);
+  for (const car of state.order) reviewStrategy(state, car, called);
+  checkTeammates(state);
+  return state;
+}
+
+/** Turns a finished race into the tables used by the reports. */
+export function createReport(state: RaceState): RaceReport {
+  if (!state.finished) throw new Error("The race is still running.");
+  const { track, seed } = state.setup;
+  const winnerTime = state.order[0]?.totalTime ?? Infinity;
+
+  // Lapped cars stop at the end of the lap they are on when the winner finishes.
+  const finish = new Map(
+    state.cars.map((car) => [
+      car.entry.driver.id,
+      { laps: 0, time: 0, best: null as number | null },
+    ]),
+  );
+  const laps = state.laps.filter((row) => {
+    const total = finish.get(row.driverId)!;
+    if (total.time >= winnerTime) return false;
+    total.laps = row.lap;
+    total.time += row.time;
+    total.best = Math.min(total.best ?? Infinity, row.time);
+    return true;
+  });
+
+  const retired = (car: RaceCar) =>
+    car.retired !== null && finish.get(car.entry.driver.id)!.time < winnerTime;
+  const ranked = state.cars.toSorted((a, b) => {
+    const [x, y] = [a, b].map((c) => finish.get(c.entry.driver.id)!);
+    return (
+      Number(retired(a)) - Number(retired(b)) ||
+      y.laps - x.laps ||
+      x.time - y.time
+    );
+  });
+  const lapsOf = (driverId: string) => finish.get(driverId)!.laps;
+  const pitStops = state.pitStops.filter((s) => s.lap <= lapsOf(s.driverId));
+  const out = new Set(ranked.filter(retired).map((c) => c.entry.driver.id));
+
+  const results = ranked.map((car, i): ResultRow => {
+    const { id } = car.entry.driver;
+    const total = finish.get(id)!;
+    const isOut = out.has(id);
+    return {
+      position: i + 1,
+      driverId: id,
+      teamId: car.entry.teamId,
+      grid: car.grid,
+      lapsCompleted: total.laps,
+      totalTime: total.time,
+      gap: isOut ? 0 : total.time - winnerTime,
+      lapsDown: track.laps - total.laps,
+      fastestLap: total.best,
+      stops: pitStops.filter((s) => s.driverId === id).length,
+      points: isOut ? 0 : (POINTS[i] ?? 0),
+      retired: isOut ? car.retired : null,
+    };
+  });
+
+  return {
+    trackId: track.id,
+    seed,
+    results,
+    laps,
+    pitStops,
+    incidents: state.incidents.filter(
+      ({ lap, driverIds: [id] }) => out.has(id) || lap <= lapsOf(id),
+    ),
+    conditions: state.conditions,
+    strategy: state.cars.map((car) => ({
+      driverId: car.entry.driver.id,
+      style: car.plan.style,
+      plannedStops: car.plan.stints.slice(0, -1).map((s) => s.endLap),
+      actualStops: car.stops.filter(
+        (lap) => lap <= lapsOf(car.entry.driver.id),
+      ),
+    })),
+    ratings: state.cars.map(({ entry }) => ({
+      driverId: entry.driver.id,
+      teamId: entry.teamId,
+      car: { ...entry.car },
+      driver: { ...entry.driver.ratings },
+      morale: entry.morale,
+    })),
+  };
+}
+
+/** Runs a whole race. Without commands, every decision follows the advice. */
+export function simulateRace(
+  setup: RaceSetup,
+  commandsFor?: (state: RaceState) => RaceCommands,
+): RaceReport {
+  const state = createRace(setup);
+  while (!state.finished) advanceLap(state, commandsFor?.(state));
+  return createReport(state);
+}

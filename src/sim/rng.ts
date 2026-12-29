@@ -11,3 +11,23 @@ export function createRng(seed: number): Rng {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+
+/**
+ * An independent stream for one purpose, such as one car on one lap. Because
+ * streams do not share state, changing one car's strategy leaves everyone
+ * else's luck untouched when a race is rerun.
+ */
+export function rngFor(seed: number, ...keys: number[]): Rng {
+  let hash = seed >>> 0;
+  for (const key of keys) {
+    hash = Math.imul(hash ^ (key + 0x9e3779b9), 0x85ebca6b);
+    hash = Math.imul(hash ^ (hash >>> 13), 0xc2b2ae35);
+    hash ^= hash >>> 16;
+  }
+  return createRng(hash);
+}
+
+/** A bell-curve random number with mean 0 and standard deviation 1. */
+export function gaussian(rng: Rng): number {
+  return Math.sqrt(-2 * Math.log(1 - rng())) * Math.cos(2 * Math.PI * rng());
+}
