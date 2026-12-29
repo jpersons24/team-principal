@@ -1,0 +1,465 @@
+# F1 team principal game: design doc
+
+Dec 29, 2026 · @Jake
+
+You run a brand-new Formula One team on the smallest budget on the grid, in the last year your financiers will back you. Survive the season, and better results bring better sponsors, staff and drivers.
+
+The player’s team joins as the twelfth team, racing against all 11 real 2026 teams.
+
+## Opening
+
+The player names the team, sees the budget and the financiers’ ultimatum, then works through a pre-season checklist that doubles as the tutorial:
+
+- Sign a primary sponsor from five offers, all from smaller companies
+- Pick an engine supplier
+- Hire a technical director
+- Sign two drivers
+
+Every choice spends from the same budget, so a better engine means cheaper drivers.
+
+## Team campus map
+
+The main screen is a navigable map of the team’s campus, with a building for each department. The player can click into any building at any time.
+
+The map looks like a terrarium: a small, living model of the team’s headquarters, seen from above at an angle. It is illustrated in 2D, not 3D, with small looping animations such as staff walking between buildings, trucks coming and going, and windows lighting up at night.
+
+During the opening, each checklist task takes the player to the building that handles it, so the tutorial also teaches the map:
+
+| Building | What happens there | Checklist task |
+| --- | --- | --- |
+| HQ | Budget, sponsors, financiers, race and season reports | Sign a primary sponsor |
+| Development building | Car upgrades, engine | Pick an engine supplier |
+| Staff building | Hiring, morale | Hire a technical director |
+| Driver building | Contracts, driver mood | Sign two drivers |
+
+## Season loop
+
+The season runs through the race calendar one race at a time. Between races the player can take as many or as few actions as they like, then goes to the next race when ready:
+
+1. **Inbox:** deal with events, such as an unhappy driver or a crew member quitting
+2. **Manage:** spend on the car, staff and sponsor deals
+3. **Race:** pick a strategy, then manage the race live
+4. **Settle up:** prize money and sponsor payments in, wages and repairs out; morale and reputation move
+
+After the last race, the financiers leave. The team continues only if sponsors and results can fund next season.
+
+## Systems
+
+Version one is a full season with every system in its simplest form.
+
+| System | Version one | Later |
+| --- | --- | --- |
+| Money | Budget, wages, small sponsors | Bigger sponsor tiers, new investors |
+| Car | Aero, engine and reliability ratings, paid upgrades | Designing next season’s car |
+| People | Two drivers, key staff, pit crew, morale | Commercial director, reserve driver, driver market |
+| Events | About 10 written events | Chains of events with lasting effects |
+| Race | 2D track view, strategy, live decisions, incidents | Playable practice and qualifying, sprint races |
+
+## Team finances
+
+Money comes in from the financiers’ starting budget, sponsors and prize money. It goes out on wages, car development, the engine supply, travel and repairs. HQ shows the balance and how many races it will last.
+
+### Sponsor slots
+
+The team has one primary sponsor, signed before the first race, and can add up to three secondary sponsors during the season. The primary pays the most and has the highest expectations.
+
+### Sponsor offers
+
+Whenever the player fills a slot, at the start or mid-season, they choose from five offers. Each offer mixes value, expectations and length differently. An example set for a new team’s primary sponsor, with pay relative to the middle offer:
+
+| Offer | Pay per race | Length | Expectation |
+| --- | --- | --- | --- |
+| Safe | 60% | 12 races | Finish most races |
+| Steady | 80% | 18 races | One top-15 finish every 6 races |
+| Balanced | 100% | 12 races | Two top-15 finishes |
+| Ambitious | 130% | 10 races | One top-12 finish |
+| High stakes | 175% | 6 races | One points finish |
+
+The sponsors, numbers and mix change each time. The whole range rises as the team’s reputation grows.
+
+### Sponsor contracts
+
+Contract length is counted in races. Most first offers run 12 races or fewer, about half a season, so the player has to renew or replace the sponsor mid-season.
+
+| Contract term | How it works |
+| --- | --- |
+| Length | A set number of races; longer deals unlock with reputation |
+| Payment | A signing fee, then a fixed amount per race |
+| Bonus | Extra for hitting a target, such as a points finish |
+| Renewal condition | A target to meet by the end, such as finishing in the top 15 twice |
+
+### Renewing or switching
+
+Three races before a contract ends, the sponsor reviews the renewal condition. If it is met, they offer a new deal; if not, they leave or offer less. Rival sponsors can also make offers at set points in the season, and better results bring better ones. Leaving a contract early costs a fee and some reputation.
+
+### Running out of money
+
+Running out of money does not end the game. An investor offers a rescue deal with strings attached, such as a share of future prize money, a results target, or a say in who drives.
+
+## Drivers
+
+The team runs two drivers, each with skill ratings, morale, a contract and room to grow.
+
+### Signing drivers
+
+The player chooses from five real drivers per seat, drawn from the pool below. Each set of five mixes types like these:
+
+| Driver | Strength | Drawback |
+| --- | --- | --- |
+| Raw rookie | Cheap, high potential | Crashes often |
+| Pay driver | Brings sponsor money | Slow |
+| Steady veteran | Reliable, good feedback | Past their peak |
+| Midfield regular | Solid at everything | Average salary, little upside |
+| Fallen star | Very quick | Expensive, easily unhappy |
+
+Contracts run in seasons, with a salary, a results bonus, and number one or equal status. Number one status makes a driver cheaper to sign but lowers their teammate’s morale. A driver can be replaced mid-season for a fee.
+
+### Driver pool
+
+Rival teams use their real 2026 race drivers. The player signs from the 15 reserve and test drivers those teams had in 2026:
+
+| Driver | 2026 team | Background |
+| --- | --- | --- |
+| Leonardo Fornaroli | McLaren | 2025 Formula 2 champion |
+| Pato O’Ward | McLaren | IndyCar race winner |
+| Frederik Vesti | Mercedes | 2023 Formula 2 runner-up |
+| Yuki Tsunoda | Red Bull, Racing Bulls | Five F1 seasons as a race driver |
+| Ayumu Iwasa | Racing Bulls | Super Formula champion |
+| Antonio Giovinazzi | Ferrari | Former F1 racer, sports car driver |
+| Luke Browning | Williams | Formula 2 race winner |
+| Jak Crawford | Aston Martin | 2025 Formula 2 runner-up |
+| Stoffel Vandoorne | Aston Martin | Sports car driver for Peugeot |
+| Jack Doohan | Haas | Started 2025 as an Alpine race driver |
+| Ryo Hirakawa | Haas | Le Mans winner |
+| Paul Aron | Alpine | Third in 2024 Formula 2 |
+| Kush Maini | Alpine | Formula 2 driver |
+| Zhou Guanyu | Cadillac | Former Sauber race driver |
+| Colton Herta | Cadillac | Test driver, from IndyCar |
+
+Audi had no official reserve driver. Sources: [Motor Sport Magazine](https://www.motorsportmagazine.com/articles/single-seaters/f1/2026-f1-reserve-drivers-the-hopefuls-on-standby-for-each-gp-team/), [Formula1 Pro](https://formula1pro.com/f1-team-reserve-drivers-in-the-2026-season/).
+
+### Ratings
+
+Each driver is rated from 0 to 100 on pace, consistency, tire management, wet weather and feedback. The average is their overall rating. Potential is the highest overall rating they can reach; the player sees only an estimate of it.
+
+### Improving over time
+
+Drivers earn experience after every race, and enough experience raises a rating.
+
+| After a race | Experience |
+| --- | --- |
+| Finishing | +10 |
+| Each place gained on the expected finish | +5 |
+| Beating their teammate | +5 |
+| Scoring points | +10 |
+| Crashing through their own error | None for that race |
+
+- **Expected finish** comes from the car’s performance, so a driver in a slow car can still improve quickly.
+- **Morale** changes the rate: 25% more in green, normal in yellow, 50% less in red.
+- **Age** matters: young drivers learn faster, and veterans slowly lose pace.
+- **What improves** follows what happened: a strong wet race raises wet weather, and a clean run raises consistency.
+
+## Staff
+
+Staff are invented people. Four key roles and the pit crew each run one part of the team:
+
+| Role | What they do | What a better one gives you |
+| --- | --- | --- |
+| Technical director | Leads car development | Faster upgrades that work more often |
+| Strategist | Plans tires and pit stops | Better race plans and reactions to safety cars or rain |
+| Race engineer, one per driver | Sets up the car and guides the driver on the radio | More pace, fewer mistakes, faster driver improvement |
+| Pit crew | Changes tires, hired and trained as one group | Quicker stops with fewer errors |
+
+### Hiring
+
+The player picks the technical director before the first race. The team starts with a basic strategist, two race engineers and a pit crew, and can upgrade each one when money allows. As with drivers, there are five candidates per role, with different skill, salary and temperament.
+
+### Skill and chemistry
+
+Each person, and the pit crew as a group, has one skill rating from 0 to 100 that grows with experience. Race engineers also build chemistry with their driver. It rises with every race together and resets if either one leaves, so replacing an engineer has a cost.
+
+Money can also go to pit crew training, which raises their skill but adds to their workload.
+
+## Car development
+
+The car has three ratings from 0 to 100: aero, engine and reliability. The player raises them by choosing specific parts to develop, each with a cost, a build time and a chance of failing.
+
+| Part | Raises | Cost vs. front wing | Build time | Chance of failing |
+| --- | --- | --- | --- | --- |
+| Front wing | Aero, small | 1x | 1 race | 15% |
+| Rear wing | Aero, small | 1.2x | 2 races | 15% |
+| Sidepods | Aero, medium | 2x | 3 races | 25% |
+| Floor | Aero, large | 3x | 4 races | 35% |
+| Engine update from the supplier | Engine, medium | 2.5x | 3 races | 10% |
+| Cooling | Reliability, medium | 1.5x | 2 races | 15% |
+| Gearbox | Reliability, large | 2x | 3 races | 20% |
+
+### Choosing and building
+
+The development team works on one part at a time, or two once the design office is built. The player can rush a part to save a race, which raises the cost, the chance of failing and the team’s workload.
+
+### When a part fails
+
+A failed part adds nothing, and the money is gone. The team learns from it, so trying the same part again is cheaper and safer. The technical director’s skill, the development team’s morale and the development building all lower the chance of failing.
+
+### Tracks and rivals
+
+- **Tracks** weigh the ratings differently: engine counts most at Monza, aero at Monaco. The player can time parts for the races they suit.
+- **Rivals** improve all season, so a team that stops developing falls back.
+- **Reliability** sets the chance of breaking down in a race.
+- **Next season**, the car keeps about half of its gains.
+
+## Facilities
+
+The player can upgrade three facilities as the team grows. Each starts at a basic level and has four upgrades, with every upgrade costing more and taking longer than the last.
+
+| Upgrade | Development building | Pit crew practice center | Driver simulator |
+| --- | --- | --- | --- |
+| Start | Small workshop | Marked-out pit box in the car park | Basic desktop simulator |
+| 1 | Better machinery: faster builds | Practice car: quicker stops | Full cockpit: drivers learn faster |
+| 2 | Design office: two projects at once | Gym and trainers: fewer errors | Motion platform: more consistency |
+| 3 | Wind tunnel: stronger aero upgrades | Video analysis: skill grows faster | Real track models: better race setups |
+| 4 | Advanced research lab: upgrades rarely fail | Full pit lane replica: holds up under pressure | Car-matched simulator: tests upgrades before they are built |
+
+The practice center is a fifth building on the campus map. The simulator sits in the driver building.
+
+### How upgrades work
+
+- **Build time:** counted in races, from about 2 for the first upgrade to about 8 for the fourth
+- **Disruption:** the facility works at half strength while it is being built
+- **Running costs:** each level adds to the bill for every race, so growing too fast can sink the team
+- **Limit:** one facility can be under construction at a time
+- **Permanence:** upgrades carry over from season to season, unlike most car parts
+
+The main choice is between a car upgrade that helps now and a facility that pays off over the rest of the season and beyond.
+
+## Morale
+
+How the player runs the team, and the decisions they make, move morale up or down. Overall team morale combines the separate scores below it.
+
+A new team starts at 60 on every score.
+
+Every score runs from 0 to 100, and the player sees both the number and its color:
+
+- **Green, 70 to 100:** happy, with a small performance bonus
+- **Yellow, 40 to 69:** uneasy, with no bonus and occasional complaints
+- **Red, 0 to 39:** unhappy, with a performance penalty and a risk of people quitting
+
+| Morale | What moves it | What it affects |
+| --- | --- | --- |
+| Each driver | Results, car quality, treatment against their teammate | Pace, mistakes, willingness to stay |
+| Development team, with the technical director | Budget, workload, upgrades that work | Speed and quality of upgrades |
+| Race team: strategist and race engineers | Results, whether the player backs their calls | Strategy quality, driver improvement |
+| Pit crew | Workload, staffing, blame after errors | Pit stop time and errors |
+| Office staff | Job security, wages | Sponsor deals |
+
+## Race day
+
+When the player goes to a race, the campus map gives way to a 2D animated track with a moving dot for each car. The race runs faster than real time, and the player manages it from the pit wall.
+
+A race takes about five minutes to play at normal game speed.
+
+### Before the race
+
+Qualifying is simulated from car, driver and track, and sets the grid. The strategist then recommends one of three plans, and the player picks one for each driver:
+
+- **Safe:** fewer stops and harder tires, for a steady finish
+- **Balanced:** the strategist’s best estimate of the fastest race
+- **Aggressive:** softer tires and more stops, faster but riskier
+
+A better strategist makes more accurate recommendations.
+
+### During the race
+
+The screen shows the track, running order, tire wear, gaps and messages from the race engineers. The player can pause or change speed at any time, and can always:
+
+- Call a driver into the pits and choose the tires
+- Switch to a different plan
+- Tell a driver to push, hold pace or save the car
+- Give team orders, such as letting a teammate past
+
+### Incidents
+
+The race pauses when something needs a decision. The strategist or race engineer gives advice, and the player makes the call.
+
+| Incident | What raises the chance | The decision |
+| --- | --- | --- |
+| Crash involving the player’s car | Pushing, low consistency, low morale | Repair in the pits, carry on damaged or retire |
+| Crash elsewhere, safety car | Track, weather | Pit now for a cheap stop or hold position |
+| Flat tire | Worn tires, debris | Pit now or nurse the car round |
+| Engine or gearbox trouble | Low reliability, pushing | Slow down to finish or risk a breakdown |
+| Rain | Track and season | Switch to wet tires now or wait |
+| Slow or botched pit stop | Low pit crew skill or morale | Push to recover or settle |
+| Teammates fighting | Close pace, poor morale | Let them race or give a team order |
+
+Most races should have two or three incidents, so each one matters.
+
+### After the race
+
+A summary shows the results, prize money, sponsor targets, repair bill, driver experience and morale changes. The player then returns to the campus map.
+
+## Race data
+
+The simulation records every lap for all 24 cars, and the player views it as reports inside the game. The reports live in HQ on the campus map and help the player see how a race went, what could have been different and what to improve.
+
+### Reports in HQ
+
+- **Race reports:** one for each race so far, opening on a short summary with the tables below behind tabs
+- **Season report:** running totals across all races, including standings, points per race, average finish, pit stop times, reliability, and spending against results
+- **Tables:** every table can be sorted, filtered by driver, team or lap, and used to compare two drivers side by side
+- **Export:** a button on any table saves it as a CSV or Excel file, and a full race or season can be saved as one Excel file
+
+### What each race report holds
+
+| Table | One row per | What it holds |
+| --- | --- | --- |
+| Results | Driver | Grid, finish, gap, fastest lap, stops, points, reason for retiring |
+| Laps | Driver per lap | Lap time, position, gaps, tire type and age, pace setting |
+| Pit stops | Stop | Lap, tires on and off, stop time, errors, places lost |
+| Incidents | Incident | Lap, drivers, cause, advice given, decision made, time gained or lost |
+| Conditions | Lap | Weather, track state, safety car |
+| Strategy | Driver | Planned stops against actual stops |
+| Car and driver ratings | Driver | Ratings and morale at the start of the race |
+
+- **Rivals:** their race data is complete, but their ratings are estimates, as they would be for a real team
+- **Replays:** each race saves its random seed, so it can be rerun from its report with a different strategy to test what would have changed, without affecting the season
+
+## Technical approach
+
+- **Stack:** a Next.js web app in TypeScript and React, with no game engine
+- **Simulation:** plain TypeScript, separate from the interface, with seeded randomness so any race can be replayed and tested
+- **Saves:** stored in Supabase so the game follows the player across devices, with a local copy in the browser
+- **Season data:** teams, drivers and races in one config file; the [2026 calendar](https://www.formula1.com/en/racing/2026) ran 23 races, Australia to Abu Dhabi
+- **Names:** real ones are fine for private play; a public release would need invented ones
+
+## Hosting and components
+
+The game is a Next.js app on Vercel, with Supabase for login and saves, so the player can switch devices at any time. The race simulation runs in the browser, so no game server is needed.
+
+| Component | Tool | What it does |
+| --- | --- | --- |
+| Web app | Next.js, React, TypeScript | Campus map, race day, reports |
+| Simulation | Plain TypeScript module | Races, development, morale, money |
+| Login | Supabase Auth | Keeps each save tied to its owner |
+| Database | Supabase Postgres | Saves and race data |
+| Local copy | Browser storage | Keeps the game playable if the connection drops |
+| Code and checks | GitHub, GitHub Actions | Version control, tests on every change |
+| Hosting | Vercel | Builds and serves the live site |
+
+### Database tables
+
+| Table | One row per | What it holds |
+| --- | --- | --- |
+| profiles | Player | Display name, settings |
+| saves | Saved game | Team name, season, current race, full game state, version number |
+| race\_results | Driver per race | Finish, points, stops; feeds the season report |
+| race\_data | Race | Laps, pit stops, incidents, conditions and seed, stored as one JSON record |
+
+- **Security:** row level security on every table, so a player can only reach their own data
+- **Saving:** the game saves after every race and every decision between races; a race in progress restarts if the player changes device
+- **Conflicts:** each save has a version number, so an old tab cannot overwrite newer progress
+
+### Cost and limits
+
+Both services are free at this size, but the free Supabase plan has two catches. Projects pause after a week without use and need restarting by hand, and there are no automatic backups. Supabase Pro removes both from $25 a month. The plan below adds a save download as a free backup.
+
+Sources: [Supabase pricing](https://supabase.com/pricing), [Vercel Hobby plan](https://vercel.com/docs/plans/hobby)
+
+## Build plan
+
+The work runs in nine phases, from an empty project to the live site. Each phase ends with something that works, and the next one starts only when it does.
+
+### Phase 1: Project setup
+
+- [ ] Create the Next.js project with TypeScript
+- [ ] Add linting, formatting and a test runner
+- [ ] Set up folders for the simulation, game data, interface and database code
+- [ ] Build a placeholder home page
+- [ ] Run it locally, then run the tests and a production build
+
+**Done when:** the page opens locally and the tests and build pass.
+
+### Phase 2: GitHub
+
+- [ ] Create a private GitHub repository and push the project
+- [ ] Write a README with setup steps
+- [ ] Add GitHub Actions to run linting, tests and the build on every pull request
+- [ ] Protect the main branch and create an issue for each task in this plan
+
+**Done when:** a pull request runs its checks and merges.
+
+### Phase 3: Simulation core
+
+- [ ] Define types for teams, drivers, cars, tracks, sponsors and saves
+- [ ] Enter the 2026 teams, drivers and 23 races as data files
+- [ ] Build the lap-by-lap race simulation with seeded randomness
+- [ ] Add tire wear, pit stops, reliability, weather and incidents
+- [ ] Record the full race data for reports
+- [ ] Simulate hundreds of races to check that results are believable
+
+**Done when:** a full season runs from the command line and the same seed always gives the same result.
+
+### Phase 4: First playable game
+
+- [ ] Build team naming and the opening checklist
+- [ ] Build the campus map with clickable buildings
+- [ ] Build sponsor, driver, engine and technical director choices
+- [ ] Build race day: track view, strategy, live decisions and incidents
+- [ ] Show results and money, then move to the next race
+- [ ] Save to the browser for now
+
+**Done when:** one player can start a team and finish a season on one device.
+
+### Phase 5: Database and login
+
+- [ ] Create the Supabase project, and run a local copy for development
+- [ ] Write the tables as migration files kept in GitHub
+- [ ] Add row level security, with tests that one player cannot read another’s data
+- [ ] Add login and logout
+- [ ] Move saves to Supabase, with version checks and the local copy as fallback
+- [ ] Store race data after each race
+
+**Done when:** two different browsers, signed in to one account, share the same game.
+
+### Phase 6: Management depth
+
+- [ ] Car development
+- [ ] Staff hiring, skill and chemistry
+- [ ] Morale and between-race events
+- [ ] Facility upgrades
+- [ ] Sponsor renewals, secondary sponsors and the rescue deal
+- [ ] Driver improvement and the move to a new season
+
+**Done when:** every version one system in this doc is playable.
+
+### Phase 7: Reports
+
+- [ ] Build race reports and the season report in HQ
+- [ ] Add sorting, filtering and driver comparison
+- [ ] Add CSV and Excel export
+- [ ] Add race reruns with a different strategy
+
+**Done when:** exported numbers match the tables on screen.
+
+### Phase 8: Polish and testing
+
+- [ ] Add the terrarium artwork and animations
+- [ ] Balance money, difficulty and incident rates over many simulated seasons
+- [ ] Test on laptop, tablet and phone
+- [ ] Add automated tests that play from team creation through the first race
+- [ ] Add save download and restore as a backup
+
+**Done when:** a full season plays through with no serious bugs.
+
+### Phase 9: Live deployment
+
+- [ ] Create a separate production Supabase project and apply the migrations
+- [ ] Connect the GitHub repository to Vercel
+- [ ] Add the production Supabase keys to Vercel, and check no secret key reaches the browser
+- [ ] Deploy to a preview address and test login, saving and one race
+- [ ] Set the live site address in Supabase login settings
+- [ ] Turn off new sign-ups, so the game stays private
+- [ ] Deploy the main branch to production, and add a custom domain if wanted
+- [ ] Play one race on the live site, then continue it on a second device
+
+**Done when:** the live game works on two devices, and merging to main updates the site automatically.
