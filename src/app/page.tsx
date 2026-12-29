@@ -1,4 +1,4 @@
-import { Game } from "@/components/opening/game";
+import { Game } from "@/components/game";
 
 export default function Home() {
   return <Game />;

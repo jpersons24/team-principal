@@ -14,6 +14,7 @@ import type {
   DriverContract,
   EngineSupplier,
   SaveGame,
+  SponsorContract,
   Team,
 } from "../sim/types.ts";
 import { createOffers, type DriverOffer, type Offers } from "./offers.ts";
@@ -88,6 +89,22 @@ export interface Budget {
   racesFunded: number;
 }
 
+/** Races a balance covers with no prize money and no new sponsor. */
+export function racesFunded(
+  balance: number,
+  sponsor?: SponsorContract,
+): number {
+  let left = balance;
+  let races = 0;
+  while (races < CALENDAR_2026.length) {
+    const paid = races < (sponsor?.racesLeft ?? 0);
+    left += (paid ? sponsor!.payPerRace : 0) - RUNNING_COST_PER_RACE;
+    if (left < 0) break;
+    races++;
+  }
+  return races;
+}
+
 export function budget(opening: Opening, offers: Offers): Budget {
   const { sponsor, engine, director, drivers } = chosen(opening, offers);
   const lines = [{ label: "Financiers", amount: STARTING_BUDGET }];
@@ -108,15 +125,11 @@ export function budget(opening: Opening, offers: Offers): Budget {
   });
 
   const balance = lines.reduce((sum, line) => sum + line.amount, 0);
-  let left = balance;
-  let racesFunded = 0;
-  while (racesFunded < CALENDAR_2026.length) {
-    const paid = racesFunded < (sponsor?.contract.lengthInRaces ?? 0);
-    left += (paid ? sponsor!.contract.payPerRace : 0) - RUNNING_COST_PER_RACE;
-    if (left < 0) break;
-    racesFunded++;
-  }
-  return { lines, balance, racesFunded };
+  return {
+    lines,
+    balance,
+    racesFunded: racesFunded(balance, sponsor?.contract),
+  };
 }
 
 /** How far over budget a change would go, or 0 if the team can afford it. */

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { formatMoney } from "@/game/money";
-import styles from "./opening.module.css";
+import styles from "../game.module.css";
 
 export function OptionCard({
   group,

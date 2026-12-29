@@ -9,7 +9,7 @@ import {
   type Seat,
 } from "@/game/opening";
 import type { SponsorTarget } from "@/sim/types";
-import styles from "./opening.module.css";
+import styles from "../game.module.css";
 import { Facts, OptionCard } from "./option-card";
 
 export interface StepProps {

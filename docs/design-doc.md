@@ -402,7 +402,7 @@ The work runs in nine phases, from an empty project to the live site. Each phase
 ### Phase 4: First playable game
 
 - [x] Build team naming and the opening checklist
-- [ ] Build the campus map with clickable buildings
+- [x] Build the campus map with clickable buildings
 - [x] Build sponsor, driver, engine and technical director choices
 - [ ] Build race day: track view, strategy, live decisions and incidents
 - [ ] Show results and money, then move to the next race

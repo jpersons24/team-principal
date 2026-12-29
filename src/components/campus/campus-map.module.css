@@ -1,0 +1,163 @@
+.map {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: calc(100dvh - 8rem);
+}
+
+.glass {
+  pointer-events: none;
+}
+
+.glass line {
+  stroke: #cfe3dd66;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+/* Buildings */
+
+.building {
+  cursor: pointer;
+  outline: none;
+  transition: transform 160ms ease-out;
+}
+
+.building:hover,
+.building:focus-visible {
+  transform: translateY(-5px);
+}
+
+.label {
+  fill: #fff;
+  stroke: #14211c;
+  stroke-width: 6;
+  stroke-linejoin: round;
+  paint-order: stroke;
+  font-size: 19px;
+  font-weight: 700;
+  text-anchor: middle;
+}
+
+.building:hover .label,
+.building:focus-visible .label {
+  fill: var(--accent);
+}
+
+.building:focus-visible .label {
+  text-decoration: underline;
+  text-decoration-thickness: 3px;
+  text-underline-offset: 4px;
+}
+
+.pin {
+  fill: var(--accent);
+  stroke: #14211c;
+  stroke-width: 2;
+}
+
+/* Windows light up as the campus passes through its day. */
+
+.window {
+  fill: #2f4a48;
+  animation: lights 70s infinite;
+}
+
+.late {
+  animation-delay: -8s;
+}
+
+.flicker {
+  animation-duration: 23s;
+}
+
+@keyframes lights {
+  0%,
+  45% {
+    fill: #2f4a48;
+  }
+
+  50%,
+  92% {
+    fill: #ffd97a;
+  }
+
+  97%,
+  100% {
+    fill: #2f4a48;
+  }
+}
+
+/* Traffic */
+
+.drive {
+  transform: var(--from);
+  animation: drive linear infinite;
+}
+
+.walk {
+  transform: var(--from);
+  animation: walk ease-in-out infinite alternate;
+}
+
+@keyframes drive {
+  0% {
+    transform: var(--from);
+    opacity: 0;
+  }
+
+  4% {
+    opacity: 1;
+  }
+
+  96% {
+    opacity: 1;
+  }
+
+  100% {
+    transform: var(--to);
+    opacity: 0;
+  }
+}
+
+@keyframes walk {
+  0%,
+  8% {
+    transform: var(--from);
+  }
+
+  92%,
+  100% {
+    transform: var(--to);
+  }
+}
+
+@media (max-width: 56rem) {
+  .map {
+    max-height: none;
+  }
+}
+
+/* The map shrinks on phones, so its lettering grows to stay readable. */
+@media (max-width: 34rem) {
+  .label {
+    font-size: 30px;
+    stroke-width: 8;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .building {
+    transition: none;
+  }
+
+  .window,
+  .drive,
+  .walk {
+    animation: none;
+  }
+
+  .late {
+    fill: #ffd97a;
+  }
+}

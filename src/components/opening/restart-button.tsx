@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import styles from "./opening.module.css";
+import styles from "../game.module.css";
 
 /** Asks once more before throwing the team away. */
 export function RestartButton({ onRestart }: { onRestart: () => void }) {

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { STARTING_BUDGET } from "@/data/economy";
 import { formatMoney } from "@/game/money";
 import { teamNameProblem } from "@/game/opening";
-import styles from "./opening.module.css";
+import styles from "../game.module.css";
 
 export function TeamNameForm({
   onSubmit,

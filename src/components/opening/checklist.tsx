@@ -1,8 +1,7 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useMemo } from "react";
 import { RUNNING_COST_PER_RACE } from "@/data/economy";
-import { CALENDAR_2026 } from "@/data/tracks";
 import { formatMoney } from "@/game/money";
 import { createOffers } from "@/game/offers";
 import {
@@ -12,36 +11,39 @@ import {
   isComplete,
   type Opening,
 } from "@/game/opening";
-import styles from "./opening.module.css";
+import { buildingById, type BuildingId } from "../campus/buildings";
+import { CampusLayout, type SideItem } from "../campus/campus-layout";
+import { leaveBuilding } from "../campus/use-building";
+import styles from "../game.module.css";
 import { RestartButton } from "./restart-button";
 import { DirectorStep, DriverStep, EngineStep, SponsorStep } from "./steps";
 
 const STEPS = [
   {
-    building: "HQ",
+    building: "hq",
     task: "Sign a primary sponsor",
     help: "They pay you after every race. Miss the renewal target and they walk away when the deal ends.",
     Step: SponsorStep,
   },
   {
-    building: "Development building",
+    building: "development",
     task: "Pick an engine supplier",
     help: "You pay for the whole season now. Power counts most on long straights; reliability gets you to the flag.",
     Step: EngineStep,
   },
   {
-    building: "Staff building",
+    building: "staff",
     task: "Hire a technical director",
     help: "They design your first car and lead every upgrade after it.",
     Step: DirectorStep,
   },
   {
-    building: "Driver building",
+    building: "drivers",
     task: "Sign two drivers",
     help: "Each seat has its own five candidates.",
     Step: DriverStep,
   },
-];
+] as const;
 
 export function Checklist({
   opening,
@@ -63,69 +65,88 @@ export function Checklist({
     { done: Boolean(picks.director), pick: picks.director?.name },
     { done: signed.length === 2, pick: signed.join(", ") },
   ];
+  const items = STEPS.map(({ building, task }, i): SideItem => ({
+    building,
+    title: task,
+    detail: progress[i].pick || buildingById(building).name,
+    done: progress[i].done,
+  }));
 
-  const firstOpen = progress.findIndex((p) => !p.done);
-  const [current, setCurrent] = useState(Math.max(0, firstOpen));
-  const heading = useRef<HTMLHeadingElement>(null);
-  const { building, task, help, Step } = STEPS[current];
   const { lines, balance, racesFunded } = budget(opening, offers);
-  const complete = isComplete(opening, offers);
-  const next = progress.findIndex((p, i) => !p.done && i !== current);
+  const start = isComplete(opening, offers) && (
+    <div className={styles.actions}>
+      {racesFunded < 1 && (
+        <p className={styles.short}>
+          You cannot pay for the first race. Swap something for a cheaper
+          option.
+        </p>
+      )}
+      <button
+        type="button"
+        className={styles.primary}
+        disabled={racesFunded < 1}
+        onClick={() => {
+          leaveBuilding();
+          onStart();
+          window.scrollTo({ top: 0 });
+        }}
+      >
+        Start the season
+      </button>
+    </div>
+  );
 
-  const goTo = (step: number) => {
-    setCurrent(step);
-    heading.current?.focus({ preventScroll: true });
-    window.scrollTo({ top: 0 });
+  const renderBuilding = (id: BuildingId) => {
+    const index = STEPS.findIndex((s) => s.building === id);
+    if (index < 0) {
+      return {
+        title: "The pit crew",
+        text: "Your crew practices in a pit box marked out in the car park. There is nothing to sign here before the season starts.",
+        body: null,
+      };
+    }
+    const { task, help, Step } = STEPS[index];
+    const next = progress.findIndex((p, i) => !p.done && i !== index);
+    return {
+      title: task,
+      text: help,
+      body: (
+        <>
+          <Step
+            opening={opening}
+            offers={offers}
+            onChoose={(change) => onChange(choose(opening, change, offers))}
+          />
+          {start ||
+            (progress[index].done && (
+              <div className={styles.actions}>
+                <a href={`#${STEPS[next].building}`} className={styles.primary}>
+                  Next: {STEPS[next].task}
+                </a>
+              </div>
+            ))}
+        </>
+      ),
+    };
   };
 
   return (
-    <div className={styles.shell}>
-      <header className={styles.bar}>
-        <h1>{opening.teamName}</h1>
-        <dl aria-live="polite">
-          <div>
-            <dt>Balance</dt>
-            <dd>{formatMoney(balance)}</dd>
-          </div>
-          <div data-low={racesFunded < 10 || undefined}>
-            <dt>Money lasts</dt>
-            <dd>
-              {racesFunded} of {CALENDAR_2026.length} races
-            </dd>
-          </div>
-        </dl>
-      </header>
-
-      <div className={styles.columns}>
-        <aside className={styles.side}>
-          <nav aria-label="Pre-season checklist">
-            <ol>
-              {STEPS.map((step, i) => (
-                <li key={step.building}>
-                  <button
-                    type="button"
-                    aria-current={i === current ? "step" : undefined}
-                    onClick={() => goTo(i)}
-                  >
-                    <span
-                      className={styles.check}
-                      data-done={progress[i].done || undefined}
-                      aria-hidden
-                    >
-                      {progress[i].done && "✓"}
-                    </span>
-                    <span>
-                      <strong>{step.task}</strong>
-                      <span>{progress[i].pick || step.building}</span>
-                    </span>
-                    {progress[i].done && (
-                      <span className={styles.hidden}>Done</span>
-                    )}
-                  </button>
-                </li>
-              ))}
-            </ol>
-          </nav>
+    <CampusLayout
+      teamName={opening.teamName}
+      balance={balance}
+      racesFunded={racesFunded}
+      listLabel="Pre-season checklist"
+      items={items}
+      mapTitle={start ? "Your team is ready" : "Welcome to your campus"}
+      mapText={
+        start
+          ? "Everyone is signed. You can still change your mind until the season starts."
+          : "Four jobs to do before the first race, each in its own building. Pick a building to go in."
+      }
+      mapAction={start}
+      renderBuilding={renderBuilding}
+      aside={
+        <>
           <section className={styles.ledger} aria-label="Budget">
             <dl>
               {lines.map((line) => (
@@ -141,51 +162,8 @@ export function Checklist({
             </p>
           </section>
           <RestartButton onRestart={onRestart} />
-        </aside>
-
-        <main className={styles.panel}>
-          <p className={styles.building}>{building}</p>
-          <h2 ref={heading} tabIndex={-1}>
-            {task}
-          </h2>
-          <p className={styles.help}>{help}</p>
-          <Step
-            opening={opening}
-            offers={offers}
-            onChoose={(change) => onChange(choose(opening, change, offers))}
-          />
-          <div className={styles.actions}>
-            {complete && racesFunded < 1 && (
-              <p className={styles.short}>
-                You cannot pay for the first race. Swap something for a cheaper
-                option.
-              </p>
-            )}
-            {complete ? (
-              <button
-                type="button"
-                className={styles.primary}
-                disabled={racesFunded < 1}
-                onClick={() => {
-                  onStart();
-                  window.scrollTo({ top: 0 });
-                }}
-              >
-                Start the season
-              </button>
-            ) : (
-              <button
-                type="button"
-                className={styles.primary}
-                disabled={!progress[current].done}
-                onClick={() => goTo(next)}
-              >
-                {next >= 0 ? `Next: ${STEPS[next].task}` : "Sign both drivers"}
-              </button>
-            )}
-          </div>
-        </main>
-      </div>
-    </div>
+        </>
+      }
+    />
   );
 }
