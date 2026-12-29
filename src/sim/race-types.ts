@@ -1,0 +1,194 @@
+import type { LapWeather } from "./weather.ts";
+import type {
+  CarRatings,
+  Compound,
+  DriverRatings,
+  Pace,
+  PlanStyle,
+  RaceEntry,
+  RacePlan,
+  Rating,
+  Track,
+} from "./types.ts";
+
+export type IncidentKind =
+  | "crash"
+  | "spin"
+  | "damage"
+  | "puncture"
+  | "breakdown"
+  | "car-trouble"
+  | "safety-car"
+  | "weather-change"
+  | "slow-stop"
+  | "teammates-fighting";
+
+export type DecisionOption =
+  | "pit"
+  | "carry-on"
+  | "retire"
+  | "slow-down"
+  | "push"
+  | "hold"
+  | "let-race"
+  | "team-order";
+
+export interface Incident {
+  id: number;
+  lap: number;
+  kind: IncidentKind;
+  driverIds: string[];
+  cause: string;
+  options: DecisionOption[];
+  advice?: DecisionOption;
+  decision?: DecisionOption;
+  /** Seconds lost at once. Knock-on effects show up in the lap times. */
+  timeLost: number;
+}
+
+export interface ResultRow {
+  position: number;
+  driverId: string;
+  teamId: string;
+  grid: number;
+  lapsCompleted: number;
+  totalTime: number;
+  /** Seconds behind the winner. */
+  gap: number;
+  lapsDown: number;
+  fastestLap: number | null;
+  stops: number;
+  points: number;
+  retired: string | null;
+}
+
+export interface LapRow {
+  driverId: string;
+  lap: number;
+  time: number;
+  position: number;
+  gapToLeader: number;
+  gapAhead: number;
+  compound: Compound;
+  tireAge: number;
+  tireWear: number;
+  pace: Pace;
+}
+
+export interface PitStopRow {
+  driverId: string;
+  lap: number;
+  from: Compound;
+  to: Compound;
+  /** Seconds stationary. */
+  stopTime: number;
+  error: boolean;
+  placesLost: number;
+}
+
+export interface ConditionsRow extends LapWeather {
+  lap: number;
+  safetyCar: boolean;
+}
+
+export interface StrategyRow {
+  driverId: string;
+  style: PlanStyle;
+  plannedStops: number[];
+  actualStops: number[];
+}
+
+export interface RatingsRow {
+  driverId: string;
+  teamId: string;
+  car: CarRatings;
+  driver: DriverRatings;
+  morale: Rating;
+}
+
+/** Everything the reports in HQ need, one array per table. */
+export interface RaceReport {
+  trackId: string;
+  seed: number;
+  results: ResultRow[];
+  laps: LapRow[];
+  pitStops: PitStopRow[];
+  incidents: Incident[];
+  conditions: ConditionsRow[];
+  strategy: StrategyRow[];
+  ratings: RatingsRow[];
+}
+
+/** Instructions from the pit wall for one lap, by driver id. */
+export interface RaceCommands {
+  pace?: Record<string, Pace>;
+  /** Pit this lap. "auto" lets the strategist pick the tires. */
+  pit?: Record<string, Compound | "auto">;
+  plan?: Record<string, RacePlan>;
+  /** Drivers told to let their teammate past. */
+  letPast?: string[];
+  /** Answers to pending incidents, by incident id. The advice is the default. */
+  decisions?: Record<number, DecisionOption>;
+}
+
+export interface RaceSetup {
+  seed: number;
+  track: Track;
+  entries: RaceEntry[];
+  /** The player's drivers. Their incidents wait for a decision. */
+  playerDriverIds?: string[];
+  /** Chosen plans by driver id. Everyone else picks their own. */
+  plans?: Record<string, RacePlan>;
+}
+
+export interface RaceCar {
+  entry: RaceEntry;
+  /** Fixed number of this car, used to pick its random streams. */
+  index: number;
+  isPlayer: boolean;
+  grid: number;
+  position: number;
+  totalTime: number;
+  lapsCompleted: number;
+  /** Seconds per lap from how the car suits the day. */
+  form: number;
+  compound: Compound;
+  tireAge: number;
+  tireWear: number;
+  compoundsUsed: Compound[];
+  plan: RacePlan;
+  stint: number;
+  /** True once events have made the original plan useless. */
+  offPlan: boolean;
+  pace: Pace;
+  /** Seconds per lap lost to damage. */
+  damage: number;
+  puncture: boolean;
+  /** Chance per lap that a wounded car gives up. */
+  failureChance: number;
+  pitRequest: Compound | "auto" | null;
+  /** Seconds the next stop takes on top, to fix damage. */
+  repairTime: number;
+  /** Last lap on which the crew looked at changing tires for the weather. */
+  weatherCheck: number;
+  stops: number[];
+  retired: string | null;
+}
+
+export interface RaceState {
+  setup: RaceSetup;
+  lap: number;
+  /** Cars still running, in race order. */
+  order: RaceCar[];
+  cars: RaceCar[];
+  weather: LapWeather[];
+  safetyCarLaps: number;
+  /** Player incidents to answer before the next lap. */
+  pending: Incident[];
+  lastTeammateFight: number;
+  finished: boolean;
+  laps: LapRow[];
+  pitStops: PitStopRow[];
+  incidents: Incident[];
+  conditions: ConditionsRow[];
+}
