@@ -383,7 +383,7 @@ The work runs in nine phases, from an empty project to the live site. Each phase
 
 - [x] Create a public GitHub repository and push the project
 - [x] Write a README with setup steps
-- [ ] Add GitHub Actions to run linting, tests and the build on every pull request
+- [x] Add GitHub Actions to run linting, tests and the build on every pull request
 - [x] Protect the main branch and create an issue for each task in this plan
 
 **Done when:** a pull request runs its checks and merges.
@@ -401,9 +401,9 @@ The work runs in nine phases, from an empty project to the live site. Each phase
 
 ### Phase 4: First playable game
 
-- [ ] Build team naming and the opening checklist
+- [x] Build team naming and the opening checklist
 - [ ] Build the campus map with clickable buildings
-- [ ] Build sponsor, driver, engine and technical director choices
+- [x] Build sponsor, driver, engine and technical director choices
 - [ ] Build race day: track view, strategy, live decisions and incidents
 - [ ] Show results and money, then move to the next race
 - [ ] Save to the browser for now

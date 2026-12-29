@@ -1,8 +1,14 @@
 :root {
   color-scheme: dark;
   --background: #14211c;
+  --surface: #1b2c25;
+  --surface-raised: #243a31;
+  --line: #3a5247;
   --text: #f1f4ec;
   --muted: #a9b8ae;
+  --accent: #f4b740;
+  --on-accent: #1d1704;
+  --warning: #ff9d80;
 }
 
 * {
@@ -17,21 +23,13 @@ body {
   line-height: 1.5;
 }
 
-.home {
-  display: grid;
-  align-content: center;
-  gap: 1rem;
-  min-height: 100dvh;
-  max-width: 40rem;
-  margin-inline: auto;
-  padding: 1.5rem;
+button,
+input {
+  font: inherit;
+  color: inherit;
 }
 
-.home h1 {
-  font-size: clamp(2.5rem, 8vw, 4.5rem);
-  line-height: 1;
-}
-
-.status {
-  color: var(--muted);
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
 }
