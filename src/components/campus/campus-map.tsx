@@ -4,401 +4,549 @@ import styles from "./campus-map.module.css";
 import {
   Box,
   Flat,
+  GROUND,
+  onLeftWall,
   project,
   Shape,
-  Windows,
+  Strip,
+  toPoints,
   type BoxColors,
   type BoxShape,
   type Point,
 } from "./iso";
 
-const WIDTH = 17;
-const DEPTH = 12;
-const CASE_HEIGHT = 7.2;
+const WIDTH = 18;
+const DEPTH = 13;
 
-const CONCRETE: BoxColors = {
-  top: "#e6e2d3",
-  left: "#c9c4b1",
-  right: "#a39f8e",
+// Gradients are defined once in <Defs>.
+const SHELL: BoxColors = {
+  top: "#3b4655",
+  left: "url(#shell-left)",
+  right: "url(#shell-right)",
 };
-const DARK: BoxColors = { top: "#56635e", left: "#46524d", right: "#36403c" };
-const BRICK: BoxColors = { top: "#d98a62", left: "#b96b47", right: "#935236" };
-const GLASS: BoxColors = { top: "#cfe3dd", left: "#6f9c96", right: "#547b77" };
-const YELLOW: BoxColors = { top: "#f7c95f", left: "#dba434", right: "#b58425" };
-const WHITE: BoxColors = { top: "#fbfaf4", left: "#e4e2d8", right: "#bfbdb2" };
+const GLASS: BoxColors = {
+  top: "#31485a",
+  left: "url(#glass-left)",
+  right: "url(#glass-right)",
+};
+const EDGE: BoxColors = { top: "#8fa5b8", left: "#e4f2ff", right: "#7f97ab" };
+const CARBON: BoxColors = { top: "#20262f", left: "#171c23", right: "#0e1217" };
+const TIRE: BoxColors = { top: "#46515f", left: "#2a313b", right: "#171c23" };
+const ORANGE: BoxColors = { top: "#ff8152", left: "#ff5a1f", right: "#b93a0d" };
 
-/** Some windows stay on, some switch, some are dark until night. */
-const windowClass = (i: number) =>
-  `${styles.window} ${[styles.night, styles.late, styles.night, styles.flicker, styles.late][(i * 7) % 5]}`;
-
-function Tree({ at: [x, y], size = 1 }: { at: Point; size?: number }) {
-  const [cx, cy] = project([x, y]);
+function Defs() {
+  const gradients: [id: string, from: string, to: string][] = [
+    ["shell-left", "#36404e", "#1b212a"],
+    ["shell-right", "#212832", "#0f1318"],
+    ["glass-left", "#5f8aa8", "#1d3140"],
+    ["glass-right", "#2f4a5d", "#101b24"],
+    ["dome", "#6f9dbd", "#14212c"],
+    ["roof", "#4c5a6b", "#262e39"],
+  ];
   return (
-    <g>
-      <ellipse
-        cx={cx + 5}
-        cy={cy + 1}
-        rx={12 * size}
-        ry={5 * size}
-        fill="#2f5a34"
-      />
-      <rect
-        x={cx - 1.5}
-        y={cy - 12 * size}
-        width={3}
-        height={12 * size}
-        fill="#6b4a32"
-      />
-      <ellipse
-        cx={cx}
-        cy={cy - 20 * size}
-        rx={11 * size}
-        ry={13 * size}
-        fill="#3f7d45"
-      />
-      <ellipse
-        cx={cx - 3 * size}
-        cy={cy - 24 * size}
-        rx={6.5 * size}
-        ry={7 * size}
-        fill="#5b9c57"
-      />
-    </g>
+    <defs>
+      {gradients.map(([id, from, to]) => (
+        <linearGradient key={id} id={id} x1="0" y1="0" x2="0.25" y2="1">
+          <stop offset="0" stopColor={from} />
+          <stop offset="1" stopColor={to} />
+        </linearGradient>
+      ))}
+      <radialGradient id="floor-light">
+        <stop offset="0" stopColor="#5f8aa8" stopOpacity="0.38" />
+        <stop offset="1" stopColor="#5f8aa8" stopOpacity="0" />
+      </radialGradient>
+      <pattern id="grid" width="1" height="1" patternUnits="userSpaceOnUse">
+        <path d="M1 0H0V1" fill="none" stroke="#2a3340" strokeWidth="0.025" />
+      </pattern>
+    </defs>
   );
 }
 
-/** Moves its contents back and forth, or along, between two grid points. */
-function Mover({
-  from,
-  to,
-  seconds,
-  delay = 0,
-  className,
-  children,
-}: {
-  from: Point;
-  to: Point;
-  seconds: number;
-  delay?: number;
-  className: string;
-  children: ReactNode;
-}) {
-  const [x1, y1] = project(from);
-  const [x2, y2] = project(to);
-  const style = {
-    "--from": `translate(${x1}px, ${y1}px)`,
-    "--to": `translate(${x2}px, ${y2}px)`,
-    animationDuration: `${seconds}s`,
-    animationDelay: `${-delay}s`,
-  } as CSSProperties;
-  return (
-    <g className={className} style={style}>
-      {children}
-    </g>
-  );
-}
+const TRACK = { x: 0.95, y: 0.95, width: 16.1, height: 11.1, rx: 2.6 };
 
-function Person({ color }: { color: string }) {
-  return (
-    <g>
-      <ellipse cx={0} cy={0} rx={3.5} ry={1.6} fill="#00000040" />
-      <rect x={-2.2} y={-9} width={4.4} height={9} rx={2} fill={color} />
-      <circle cx={0} cy={-11} r={2.4} fill="#e8c39e" />
-    </g>
-  );
-}
-
-/** A race truck, drawn around the grid point it stands on. */
-function Truck() {
-  return (
-    <g>
-      <Box x={-1.5} y={-0.3} w={1.5} d={0.6} h={0.75} z={0.12} colors={WHITE} />
-      <Shape
-        fill="#e4572e"
-        points={[
-          [-1.5, 0.3, 0.3],
-          [0, 0.3, 0.3],
-          [0, 0.3, 0.48],
-          [-1.5, 0.3, 0.48],
-        ]}
-      />
-      <Box
-        x={0.05}
-        y={-0.28}
-        w={0.45}
-        d={0.56}
-        h={0.55}
-        z={0.12}
-        colors={DARK}
-      />
-    </g>
-  );
-}
-
-function RaceCar({ x, y }: { x: number; y: number }) {
-  return (
-    <g>
-      <Box x={x} y={y} w={1.3} d={0.3} h={0.14} z={0.08} colors={YELLOW} />
-      <Box
-        x={x + 1.2}
-        y={y - 0.14}
-        w={0.14}
-        d={0.58}
-        h={0.06}
-        z={0.06}
-        colors={DARK}
-      />
-      <Box
-        x={x - 0.08}
-        y={y - 0.1}
-        w={0.14}
-        d={0.5}
-        h={0.28}
-        z={0.08}
-        colors={DARK}
-      />
-    </g>
-  );
-}
-
-function Hq() {
-  const base: BoxShape = { x: 1.6, y: 1.4, w: 3.2, d: 3, h: 1.1 };
-  const tower: BoxShape = { x: 2, y: 1.7, w: 2.3, d: 2.2, h: 3, z: 1.1 };
+function Ground() {
+  const slab = { width: WIDTH, height: DEPTH, rx: 1.6 };
+  const [, thickness] = project([0, 0, -0.55]);
   return (
     <>
-      <Box {...base} colors={CONCRETE} />
-      <Windows
-        box={base}
-        wall="left"
-        columns={5}
-        rows={1}
-        className={windowClass}
-      />
-      <Windows
-        box={base}
-        wall="right"
-        columns={5}
-        rows={1}
-        className={windowClass}
-      />
-      <Box {...tower} colors={GLASS} />
-      <Windows
-        box={tower}
-        wall="left"
-        columns={4}
-        rows={5}
-        className={windowClass}
-      />
-      <Windows
-        box={tower}
-        wall="right"
-        columns={4}
-        rows={5}
-        className={windowClass}
-      />
-      <Box x={2.5} y={2.2} w={0.9} d={0.8} h={0.35} z={4.1} colors={CONCRETE} />
+      {/* The slab's edge: the same outline, stacked from the bottom up. */}
+      {Array.from({ length: 9 }, (_, i) => (
+        <g key={i} transform={`translate(0 ${thickness * (1 - i / 9)})`}>
+          <rect
+            {...slab}
+            transform={GROUND}
+            fill={i === 0 ? "#ff5a1f" : "#0d1116"}
+          />
+        </g>
+      ))}
+      <g transform={GROUND}>
+        <rect {...slab} fill="#171c24" />
+        <rect {...slab} fill="url(#grid)" />
+        <ellipse cx="4.4" cy="4.2" rx="5" ry="5" fill="url(#floor-light)" />
+        <ellipse cx="11.7" cy="4.6" rx="5" ry="3.6" fill="url(#floor-light)" />
+        <ellipse cx="9" cy="9" rx="4" ry="3.4" fill="url(#floor-light)" />
+
+        {/* The test track that runs around the campus. */}
+        <rect {...TRACK} className={styles.trackEdge} />
+        <rect {...TRACK} className={styles.track} />
+        <rect {...TRACK} className={styles.trackLine} />
+        <rect
+          {...TRACK}
+          pathLength="100"
+          className={`${styles.trail} ${styles.white}`}
+        />
+        <rect {...TRACK} pathLength="100" className={styles.trail} />
+
+        {/* Lit paths between the buildings. */}
+        <path
+          className={styles.path}
+          d="M2 6.6H16M7.6 2V11M4.4 6.6V7.8M4.2 5.4V6.6M11.6 5.4V6.6M9.4 6.6V7.4M13.9 6.6V7.6"
+        />
+        <path pathLength="100" className={styles.pulse} d="M2 6.6H16" />
+        <path
+          pathLength="100"
+          className={`${styles.pulse} ${styles.slow}`}
+          d="M7.6 2V11"
+        />
+
+        {/* The marked-out pit box. */}
+        <rect x="12" y="8.9" width="3.8" height="1.9" fill="#0c0f14" />
+        <rect
+          x="12.15"
+          y="9.05"
+          width="3.5"
+          height="1.6"
+          className={styles.pitBox}
+        />
+      </g>
     </>
   );
 }
 
-function Development() {
-  const hall: BoxShape = { x: 8.6, y: 1.3, w: 5.8, d: 3, h: 1.35 };
-  const saw = [0, 1, 2, 3];
-  const step = hall.w / saw.length;
-  const back = hall.y;
-  const front = hall.y + hall.d;
+function Pine({ at: [x, y], size = 1 }: { at: Point; size?: number }) {
+  const [cx, cy] = project([x, y]);
+  const half = 7 * size;
+  const height = 26 * size;
+  return (
+    <g>
+      <path
+        d={`M${cx} ${cy - height}L${cx - half} ${cy - 3}L${cx} ${cy + 1}z`}
+        fill="#2c5a55"
+      />
+      <path
+        d={`M${cx} ${cy - height}L${cx + half} ${cy - 3}L${cx} ${cy + 1}z`}
+        fill="#16302f"
+      />
+    </g>
+  );
+}
+
+/** A race car seen from above, built up in thin layers. It points along x. */
+function RaceCar({ x, y }: { x: number; y: number }) {
+  const body =
+    "M2.55 .44L1.75 .36L1.4 .17L.75 .2L.3 .4L.05 .43V.57L.3 .6L.75 .8L1.4 .83L1.75 .64L2.55 .56z";
+  const layer = (z: number, fill: string, d: string) => {
+    const [dx, dy] = project([x, y, z]);
+    return (
+      <g key={z} transform={`translate(${dx} ${dy})`}>
+        <path transform={GROUND} d={d} fill={fill} />
+      </g>
+    );
+  };
+  const wheel = (dx: number, dy: number, w: number) => (
+    <Box x={x + dx} y={y + dy} w={w} d={0.2} h={0.3} colors={TIRE} />
+  );
+  return (
+    <g>
+      {layer(0.05, "#262d37", "M1.8 .15H.35V.85H1.8z")}
+      {wheel(0.2, -0.04, 0.42)}
+      {wheel(1.9, -0.02, 0.36)}
+      {[0.1, 0.14, 0.18, 0.22].map((z) => layer(z, "#b93a0d", body))}
+      {layer(0.26, "#ff5a1f", body)}
+      {layer(0.27, "#ff9a70", "M1.75 .4L2.55 .47V.5H1.75z")}
+      {layer(0.28, "#0a0c10", "M1.6 .5L1.35 .38H1.1V.62H1.35z")}
+      <Box
+        x={x + 0.35}
+        y={y + 0.44}
+        w={0.7}
+        d={0.12}
+        h={0.18}
+        z={0.26}
+        colors={ORANGE}
+      />
+      <Box x={x + 2.45} y={y} w={0.2} d={1} h={0.05} z={0.06} colors={ORANGE} />
+      {wheel(0.2, 0.84, 0.42)}
+      {wheel(1.9, 0.82, 0.36)}
+      <Box x={x - 0.05} y={y + 0.12} w={0.05} d={0.05} h={0.5} colors={TIRE} />
+      <Box x={x - 0.05} y={y + 0.83} w={0.05} d={0.05} h={0.5} colors={TIRE} />
+      <Box
+        x={x - 0.1}
+        y={y + 0.1}
+        w={0.24}
+        d={0.8}
+        h={0.06}
+        z={0.5}
+        colors={ORANGE}
+      />
+    </g>
+  );
+}
+
+/** A tower of glass floors, each turned a little from the one below. */
+function Hq() {
+  const podium: BoxShape = { x: 2.3, y: 2.3, w: 3.8, d: 3.1, h: 0.55 };
+  const floors = 10;
   return (
     <>
-      <Box {...hall} colors={CONCRETE} />
-      {/* Factory roof: a sloped panel and a wall of glass for each bay. */}
-      {saw.map((i) => {
-        const x = hall.x + i * step;
-        const low = hall.h;
-        const high = hall.h + 0.75;
+      <Box {...podium} colors={SHELL} />
+      <Strip
+        box={podium}
+        wall="left"
+        from={0.3}
+        to={3.5}
+        bottom={0.14}
+        top={0.36}
+        className={styles.lit}
+      />
+      <Strip
+        box={podium}
+        wall="right"
+        from={0.3}
+        to={2.8}
+        bottom={0.14}
+        top={0.36}
+        className={styles.dim}
+      />
+      {Array.from({ length: floors }, (_, i) => {
+        const sway = Math.sin(i * 0.62) * 0.3;
+        const size = 2.5 - i * 0.055;
+        const floor: BoxShape = {
+          x: 2.9 + sway,
+          y: 2.6 - sway * 0.6,
+          w: size,
+          d: size * 0.92,
+          h: 0.4,
+          z: 0.55 + i * 0.5,
+        };
+        const light = i % 3 === 1 ? styles.flicker : styles.lit;
         return (
           <g key={i}>
-            <Shape
-              fill="#b3543a"
-              points={[
-                [x, back, low],
-                [x + step, back, high],
-                [x + step, front, high],
-                [x, front, low],
-              ]}
-            />
-            <Shape
-              fill="#c9c4b1"
-              points={[
-                [x, front, low],
-                [x + step, front, low],
-                [x + step, front, high],
-              ]}
-            />
-            <polygon
-              className={`${styles.window} ${styles.late}`}
-              points={[
-                [x + step, back, low],
-                [x + step, front, low],
-                [x + step, front, high],
-                [x + step, back, high],
-              ]
-                .map((p) => project(p as Point).join(","))
-                .join(" ")}
+            <Box {...floor} colors={GLASS} />
+            {i % 4 !== 3 && (
+              <Strip
+                box={floor}
+                wall="left"
+                from={0.25 + (i % 3) * 0.3}
+                to={size - 0.2 - (i % 2) * 0.5}
+                bottom={0.1}
+                top={0.3}
+                className={light}
+              />
+            )}
+            {i % 3 !== 0 && (
+              <Strip
+                box={floor}
+                wall="right"
+                from={0.3}
+                to={size * 0.6}
+                bottom={0.1}
+                top={0.3}
+                className={styles.dim}
+              />
+            )}
+            <Box
+              {...floor}
+              x={floor.x - 0.06}
+              y={floor.y - 0.06}
+              w={size + 0.12}
+              d={size * 0.92 + 0.12}
+              h={0.09}
+              z={floor.z! + 0.4}
+              colors={EDGE}
             />
           </g>
         );
       })}
-      <Windows
-        box={{ ...hall, x: 8.7, w: 2.4 }}
-        wall="left"
-        columns={3}
-        rows={1}
-        className={windowClass}
-      />
+      <Mast at={[4, 3.6, 5.6]} height={1.1} />
+    </>
+  );
+}
+
+function Mast({ at: [x, y, z = 0], height }: { at: Point; height: number }) {
+  const [x1, y1] = project([x, y, z]);
+  const [x2, y2] = project([x, y, z + height]);
+  return (
+    <>
+      <line {...{ x1, y1, x2, y2 }} stroke="#8fa5b8" strokeWidth={1.5} />
+      <circle cx={x2} cy={y2} r={2.6} className={styles.beacon} />
+    </>
+  );
+}
+
+/** A wedge-shaped hall with the wind tunnel's fan in its side. */
+function Development() {
+  const [x1, x2, y1, y2] = [8.7, 15.4, 2.4, 5.4];
+  const [low, high] = [0.85, 2.2];
+  const roofAt = (x: number) => low + ((x - x1) / (x2 - x1)) * (high - low);
+  const box: BoxShape = { x: x1, y: y1, w: x2 - x1, d: y2 - y1, h: low };
+  return (
+    <>
       <Shape
-        fill="#46524d"
+        fill="url(#shell-left)"
         points={[
-          [11.7, front, 0],
-          [13.7, front, 0],
-          [13.7, front, 1],
-          [11.7, front, 1],
+          [x1, y2, 0],
+          [x2, y2, 0],
+          [x2, y2, high],
+          [x1, y2, low],
         ]}
       />
+      <Shape
+        fill="url(#shell-right)"
+        points={[
+          [x2, y1, 0],
+          [x2, y2, 0],
+          [x2, y2, high],
+          [x2, y1, high],
+        ]}
+      />
+      <Shape
+        fill="url(#roof)"
+        points={[
+          [x1, y1, low],
+          [x2, y1, high],
+          [x2, y2, high],
+          [x1, y2, low],
+        ]}
+      />
+      {[9.9, 11, 12.1, 13.2, 14.3].map((x) => (
+        <Shape
+          key={x}
+          fill="#0f1318"
+          points={[
+            [x, y1 + 0.4, roofAt(x)],
+            [x + 0.45, y1 + 0.4, roofAt(x + 0.45)],
+            [x + 0.45, y2 - 0.4, roofAt(x + 0.45)],
+            [x, y2 - 0.4, roofAt(x)],
+          ]}
+        />
+      ))}
+      <polyline
+        className={styles.edge}
+        points={toPoints([
+          [x1, y2, low],
+          [x2, y2, high],
+          [x2, y1, high],
+        ])}
+      />
+      <Strip
+        box={box}
+        wall="left"
+        from={0.4}
+        to={3.9}
+        bottom={0.28}
+        top={0.6}
+        className={styles.lit}
+      />
+      <Strip
+        box={{ ...box, h: high }}
+        wall="right"
+        from={0.4}
+        to={2.6}
+        bottom={1.5}
+        top={1.75}
+        className={styles.dim}
+      />
+      <g transform={onLeftWall([14.1, y2, 0.98])}>
+        <circle r="0.8" fill="#07090c" />
+        <circle r="0.76" className={styles.fanRing} />
+        <g className={styles.fan}>
+          {Array.from({ length: 7 }, (_, i) => (
+            <path
+              key={i}
+              d="M0 0.12 L0.16 0.68 L-0.1 0.7 z"
+              fill="#8fb4cf"
+              transform={`rotate(${(i * 360) / 7})`}
+            />
+          ))}
+        </g>
+        <circle r="0.13" fill="#e4f2ff" />
+      </g>
     </>
   );
 }
 
+/** Three slabs, stacked off-center. */
 function Staff() {
-  const lower: BoxShape = { x: 1.4, y: 7.9, w: 3.6, d: 2.7, h: 1.2 };
-  const upper: BoxShape = { x: 1.4, y: 7.9, w: 2.3, d: 2.7, h: 1, z: 1.2 };
-  return (
-    <>
-      <Box {...lower} colors={BRICK} />
-      <Windows
-        box={lower}
+  const slabs: BoxShape[] = [
+    { x: 2.4, y: 8, w: 3.6, d: 2.6, h: 0.85 },
+    { x: 3, y: 7.8, w: 3.7, d: 2.1, h: 0.75, z: 0.95 },
+    { x: 2.6, y: 8, w: 2.5, d: 2.2, h: 0.65, z: 1.8 },
+  ];
+  return slabs.map((slab, i) => (
+    <g key={i}>
+      <Box {...slab} colors={SHELL} />
+      <Strip
+        box={slab}
         wall="left"
-        columns={5}
-        rows={1}
-        className={windowClass}
+        from={0.25}
+        to={slab.w - 0.25}
+        bottom={0.22}
+        top={slab.h - 0.2}
+        className={i === 1 ? styles.flicker : styles.lit}
       />
-      <Windows
-        box={lower}
+      <Strip
+        box={slab}
         wall="right"
-        columns={4}
-        rows={1}
-        className={windowClass}
+        from={0.25}
+        to={slab.d - 0.25}
+        bottom={0.22}
+        top={slab.h - 0.2}
+        className={styles.dim}
       />
-      <Flat x={3.8} y={8} w={1.1} d={2.5} z={1.21} fill="#6fa565" />
-      <Box {...upper} colors={BRICK} />
-      <Windows
-        box={upper}
-        wall="left"
-        columns={3}
-        rows={1}
-        className={windowClass}
+      <polyline
+        className={styles.edge}
+        points={toPoints([
+          [slab.x, slab.y + slab.d, (slab.z ?? 0) + slab.h],
+          [slab.x + slab.w, slab.y + slab.d, (slab.z ?? 0) + slab.h],
+          [slab.x + slab.w, slab.y, (slab.z ?? 0) + slab.h],
+        ])}
       />
-      <Windows
-        box={upper}
-        wall="right"
-        columns={4}
-        rows={1}
-        className={windowClass}
-      />
-    </>
-  );
+    </g>
+  ));
 }
 
+/** The simulator dome. */
 function Drivers() {
-  const hall: BoxShape = { x: 8, y: 7.9, w: 3, d: 2.3, h: 1.15 };
-  const deck: BoxShape = { x: 8.4, y: 7.9, w: 2.6, d: 1.6, h: 0.75, z: 1.27 };
+  const [cx, cy] = project([9.4, 9.2]);
+  const base = 1.72 * Math.SQRT2;
+  const [baseX, baseY] = [base * 26, base * 15];
+  const [rx, ry, height] = [56, 32, 52];
   return (
-    <>
-      <Box {...hall} colors={DARK} />
-      <Windows
-        box={hall}
-        wall="left"
-        columns={4}
-        rows={1}
-        className={windowClass}
+    <g transform={`translate(${cx} ${cy})`}>
+      <path
+        d={`M${-baseX} -9V0A${baseX} ${baseY} 0 0 0 ${baseX} 0V-9z`}
+        fill="url(#shell-left)"
       />
-      <Windows
-        box={hall}
-        wall="right"
-        columns={3}
-        rows={1}
-        className={windowClass}
+      <ellipse cy={-9} rx={baseX} ry={baseY} fill="#3b4655" />
+      <path
+        className={styles.edge}
+        d={`M${-baseX} -9A${baseX} ${baseY} 0 0 0 ${baseX} -9`}
       />
-      <Box x={7.9} y={7.8} w={3.2} d={2.5} h={0.12} z={1.15} colors={YELLOW} />
-      <Box {...deck} colors={WHITE} />
-      <Windows
-        box={deck}
-        wall="left"
-        columns={4}
-        rows={1}
-        className={windowClass}
-      />
-      <Windows
-        box={deck}
-        wall="right"
-        columns={2}
-        rows={1}
-        className={windowClass}
-      />
-      <RaceCar x={8.7} y={10.8} />
-    </>
+      <g transform="translate(0 -9)">
+        <path
+          d={`M${-rx} 0A${rx} ${ry} 0 0 0 ${rx} 0A${rx} ${height} 0 0 0 ${-rx} 0z`}
+          fill="url(#dome)"
+        />
+        {[0.32, 0.62, 0.86].map((up) => {
+          const around = Math.sqrt(1 - up ** 2);
+          return (
+            <path
+              key={up}
+              className={styles.rib}
+              d={`M${-rx * around} ${-height * up}A${rx * around} ${ry * around} 0 0 0 ${rx * around} ${-height * up}`}
+            />
+          );
+        })}
+        {[-62, -36, -12, 12, 36, 62].map((degrees) => {
+          const angle = (degrees * Math.PI) / 180;
+          const x = rx * Math.sin(angle);
+          const y = ry * Math.cos(angle);
+          return (
+            <path
+              key={degrees}
+              className={styles.rib}
+              d={`M${x.toFixed(1)} ${y.toFixed(1)}Q${x.toFixed(1)} ${(y - height * 0.95).toFixed(1)} 0 ${-height}`}
+            />
+          );
+        })}
+        <path
+          className={styles.flicker}
+          d={`M${-rx * 0.8} ${ry * 0.6 - 2}A${rx} ${ry} 0 0 0 ${rx * 0.8} ${ry * 0.6 - 2}V${ry * 0.6 - 10}A${rx} ${ry} 0 0 1 ${-rx * 0.8} ${ry * 0.6 - 10}z`}
+        />
+      </g>
+    </g>
   );
 }
 
 function Practice() {
+  const garage: BoxShape = { x: 12, y: 7.6, w: 3.8, d: 0.9, h: 1 };
   return (
     <>
-      <Flat x={12.6} y={7.6} w={3.6} d={3.6} fill="#4c5653" />
-      {/* The marked-out pit box, with a practice car waiting in it. */}
-      {[
-        { x: 13, y: 9.3, w: 2.8, d: 0.08 },
-        { x: 13, y: 10.6, w: 2.8, d: 0.08 },
-        { x: 13, y: 9.3, w: 0.08, d: 1.38 },
-        { x: 15.72, y: 9.3, w: 0.08, d: 1.38 },
-      ].map((line) => (
-        <Flat key={`${line.x}-${line.y}-${line.w}`} {...line} fill="#f7c95f" />
+      <Box {...garage} colors={SHELL} />
+      {[0.2, 1.4, 2.6].map((from) => (
+        <Strip
+          key={from}
+          box={garage}
+          wall="left"
+          from={from}
+          to={from + 1}
+          bottom={0}
+          top={0.7}
+          className={styles.lit}
+        />
       ))}
-      <Box x={12.9} y={7.8} w={3} d={0.9} h={0.7} colors={WHITE} />
-      <Box x={12.8} y={7.7} w={3.2} d={1.1} h={0.1} z={0.7} colors={BRICK} />
-      <RaceCar x={13.7} y={9.85} />
-      {(
-        [
-          [13.5, 9.6],
-          [15.2, 9.6],
-          [13.5, 10.5],
-          [15.2, 10.5],
-        ] satisfies Point[]
-      ).map((spot) => {
-        const [x, y] = project(spot);
+      <RaceCar x={12.45} y={9.35} />
+      <Box x={15.45} y={9} w={0.1} d={0.1} h={1.5} colors={EDGE} />
+      <Box x={15.45} y={10.65} w={0.1} d={0.1} h={1.5} colors={EDGE} />
+      <Box x={15.41} y={9} w={0.18} d={1.75} h={0.2} z={1.5} colors={CARBON} />
+      {/* Start lights: they come on one by one, then go out together. */}
+      {[0, 1, 2, 3, 4].map((i) => {
+        const [x, y] = project([15.59, 9.25 + i * 0.32, 1.6]);
         return (
-          <g key={spot.join()} transform={`translate(${x} ${y})`}>
-            <Person color="#e4572e" />
-          </g>
+          <circle
+            key={i}
+            cx={x}
+            cy={y}
+            r={2.7}
+            className={styles.startLight}
+            style={{ animationDelay: `${i * 0.7 - 9}s` }}
+          />
         );
       })}
     </>
   );
 }
 
-/** Building art, with the grid point its name hangs over. */
-const ART: Record<BuildingId, { Art: () => ReactNode; label: Point }> = {
-  hq: { Art: Hq, label: [3.1, 2.8, 5.3] },
-  development: { Art: Development, label: [11.5, 2.8, 3.1] },
-  staff: { Art: Staff, label: [3, 9.2, 3.1] },
-  drivers: { Art: Drivers, label: [9.5, 9, 3] },
-  practice: { Art: Practice, label: [14.4, 8.3, 1.8] },
-};
+interface Site {
+  Art: () => ReactNode;
+  label: string;
+  /** Where the label's line meets the building. */
+  roof: Point;
+  /** The plot, lit up when the building is pointed at. */
+  plot: { x: number; y: number; w: number; d: number };
+}
 
-const LABEL_LINES: Record<BuildingId, string[]> = {
-  hq: ["HQ"],
-  development: ["Development"],
-  staff: ["Staff"],
-  drivers: ["Drivers"],
-  practice: ["Pit practice"],
+const SITES: Record<BuildingId, Site> = {
+  hq: {
+    Art: Hq,
+    label: "HQ",
+    roof: [4, 3.6, 6.7],
+    plot: { x: 2, y: 2, w: 4.4, d: 3.7 },
+  },
+  development: {
+    Art: Development,
+    label: "Development",
+    roof: [13.4, 3.4, 1.9],
+    plot: { x: 8.4, y: 2.1, w: 7.3, d: 3.6 },
+  },
+  staff: {
+    Art: Staff,
+    label: "Staff",
+    roof: [3.4, 8.8, 2.45],
+    plot: { x: 2.1, y: 7.5, w: 4.9, d: 3.4 },
+  },
+  drivers: {
+    Art: Drivers,
+    label: "Drivers",
+    roof: [9.4, 9.2, 2.15],
+    plot: { x: 7.9, y: 7.4, w: 3.3, d: 3.6 },
+  },
+  practice: {
+    Art: Practice,
+    label: "Pit practice",
+    roof: [12.7, 8, 1],
+    plot: { x: 11.7, y: 7.3, w: 4.4, d: 3.8 },
+  },
 };
 
 function BuildingLink({
@@ -408,234 +556,92 @@ function BuildingLink({
   id: BuildingId;
   status?: "todo" | "done";
 }) {
-  const { Art, label } = ART[id];
-  const [x, y] = project(label);
+  const { Art, label, roof, plot } = SITES[id];
+  const [x, y] = project(roof);
   const { name } = BUILDINGS.find((b) => b.id === id)!;
   const suffix = { todo: ", task waiting", done: ", task done" };
   return (
     <a
       href={`#${id}`}
-      className={styles.building}
+      className={styles.site}
+      data-status={status}
       aria-label={name + (status ? suffix[status] : "")}
     >
+      <Flat {...plot} fill="transparent" />
+      <rect
+        transform={GROUND}
+        x={plot.x}
+        y={plot.y}
+        width={plot.w}
+        height={plot.d}
+        rx={0.35}
+        className={styles.plot}
+      />
       <Art />
-      <text x={x} y={y} className={styles.label}>
-        {LABEL_LINES[id]}
-      </text>
-      {status === "todo" && (
-        <path
-          className={styles.pin}
-          d={`M${x} ${y - 24} l-9 -13 a10.5 10.5 0 1 1 18 0 z`}
-        />
-      )}
+      <g className={styles.callout}>
+        <line x1={x} y1={y} x2={x} y2={y - 26} />
+        <circle cx={x} cy={y - 26} r={status === "todo" ? 5 : 2.5} />
+        <text x={x} y={y - 38}>
+          {label}
+        </text>
+      </g>
     </a>
   );
 }
 
-/** The case is drawn in two halves, behind and in front of the campus. */
-function GlassCase({ side }: { side: "back" | "front" }) {
-  const corner = (x: number, y: number): [Point, Point] => [
-    [x, y, 0],
-    [x, y, CASE_HEIGHT],
-  ];
-  const lines: [Point, Point][] =
-    side === "back"
-      ? [
-          corner(0, 0),
-          [
-            [0, 0, CASE_HEIGHT],
-            [WIDTH, 0, CASE_HEIGHT],
-          ],
-          [
-            [0, 0, CASE_HEIGHT],
-            [0, DEPTH, CASE_HEIGHT],
-          ],
-        ]
-      : [
-          corner(WIDTH, 0),
-          corner(0, DEPTH),
-          corner(WIDTH, DEPTH),
-          [
-            [WIDTH, 0, CASE_HEIGHT],
-            [WIDTH, DEPTH, CASE_HEIGHT],
-          ],
-          [
-            [0, DEPTH, CASE_HEIGHT],
-            [WIDTH, DEPTH, CASE_HEIGHT],
-          ],
-        ];
-  return (
-    <g className={styles.glass}>
-      {side === "front" && (
-        <Shape
-          fill="#ffffff0d"
-          points={[
-            [1.2, DEPTH, CASE_HEIGHT],
-            [3.4, DEPTH, CASE_HEIGHT],
-            [2, DEPTH, 0],
-            [0, DEPTH, 0],
-            [0, DEPTH, 3],
-          ]}
-        />
-      )}
-      {lines.map(([a, b]) => {
-        const [x1, y1] = project(a);
-        const [x2, y2] = project(b);
-        return <line key={[x1, y1, x2, y2].join()} {...{ x1, y1, x2, y2 }} />;
-      })}
-    </g>
-  );
-}
+const VIEW = { x: -362, y: -152, width: 854, height: 652 };
 
-function Ground() {
-  const layer = (top: number, bottom: number, left: string, right: string) => (
-    <Box
-      x={0}
-      y={0}
-      w={WIDTH}
-      d={DEPTH}
-      z={bottom}
-      h={top - bottom}
-      colors={{ top: "#6fa565", left, right }}
-    />
-  );
-  return (
-    <>
-      {layer(-1, -1.6, "#8d8672", "#6f6957")}
-      {layer(-0.25, -1, "#6b4a32", "#523826")}
-      {layer(0, -0.25, "#4f8a4b", "#3d6e3c")}
-      <Flat x={0} y={5.2} w={WIDTH} d={1.5} fill="#59635f" />
-      <Flat x={5.8} y={6.7} w={1.4} d={DEPTH - 6.7} fill="#59635f" />
-      {Array.from({ length: 11 }, (_, i) => (
-        <Flat
-          key={i}
-          x={0.5 + i * 1.5}
-          y={5.92}
-          w={0.7}
-          d={0.07}
-          fill="#d9d6c5"
-        />
-      ))}
-      {/* Paths from the road to each door. */}
-      <Flat x={2.9} y={4.4} w={0.6} d={0.8} fill="#cfc6a8" />
-      <Flat x={11.7} y={4.3} w={2} d={0.9} fill="#8b918a" />
-      <Flat x={2.7} y={6.7} w={0.6} d={1.2} fill="#cfc6a8" />
-      <Flat x={9.2} y={6.7} w={0.6} d={1.2} fill="#cfc6a8" />
-      <Flat x={13.9} y={6.7} w={1.2} d={0.9} fill="#4c5653" />
-      <ellipse
-        cx={project([6.7, 2.4])[0]}
-        cy={project([6.7, 2.4])[1]}
-        rx={34}
-        ry={18}
-        fill="#5fa3a8"
-      />
-      <ellipse
-        cx={project([6.7, 2.4])[0] - 6}
-        cy={project([6.7, 2.4])[1] - 4}
-        rx={16}
-        ry={6}
-        fill="#8cc5c4"
-      />
-    </>
-  );
+/** Moves the view so a building fills the frame. */
+function cameraFor(focus: BuildingId | null): CSSProperties {
+  if (!focus) return { transform: "none" };
+  const { plot } = SITES[focus];
+  const lift = focus === "hq" ? 2.6 : 0.8;
+  const [x, y] = project([plot.x + plot.w / 2, plot.y + plot.d / 2, lift]);
+  const [cx, cy] = [VIEW.x + VIEW.width / 2, VIEW.y + VIEW.height / 2];
+  const zoom = focus === "hq" ? 2.3 : 2.7;
+  return {
+    transform: `translate(${cx - x * zoom}px, ${cy - y * zoom}px) scale(${zoom})`,
+  };
 }
-
-const PADDING = 14;
-const [LEFT] = project([0, DEPTH]);
-const [RIGHT] = project([WIDTH, 0]);
-const [, TOP] = project([0, 0, CASE_HEIGHT]);
-const [, BOTTOM] = project([WIDTH, DEPTH, -1.6]);
-const VIEW_BOX = [
-  LEFT - PADDING,
-  TOP - PADDING,
-  RIGHT - LEFT + PADDING * 2,
-  BOTTOM - TOP + PADDING * 2,
-].join(" ");
 
 export function CampusMap({
   status = {},
+  focus = null,
+  labels = true,
 }: {
   status?: Partial<Record<BuildingId, "todo" | "done">>;
+  /** The building to zoom in on, or null for the whole campus. */
+  focus?: BuildingId | null;
+  labels?: boolean;
 }) {
-  const building = (id: BuildingId) => (
-    <BuildingLink id={id} status={status[id]} />
-  );
+  const site = (id: BuildingId) => <BuildingLink id={id} status={status[id]} />;
   return (
     <svg
-      viewBox={VIEW_BOX}
+      viewBox={`${VIEW.x} ${VIEW.y} ${VIEW.width} ${VIEW.height}`}
       className={styles.map}
+      data-unlabeled={focus !== null || !labels || undefined}
       role="group"
       aria-label="Campus map"
     >
-      <GlassCase side="back" />
-      <Ground />
-
-      {/* Drawn from the back of the case to the front. */}
-      <Tree at={[0.7, 0.8]} size={1.1} />
-      <Tree at={[5.6, 0.7]} />
-      <Tree at={[7.7, 0.8]} size={1.2} />
-      <Tree at={[15.8, 0.8]} />
-      {building("hq")}
-      {building("development")}
-      <Tree at={[0.8, 4.4]} size={0.9} />
-      <Tree at={[7.7, 4.2]} size={0.8} />
-      <Tree at={[15.9, 3.6]} size={1.1} />
-
-      <Mover
-        className={styles.drive}
-        from={[1.6, 5.55]}
-        to={[16.4, 5.55]}
-        seconds={26}
-      >
-        <Truck />
-      </Mover>
-      <Mover
-        className={styles.walk}
-        from={[3.2, 6.45]}
-        to={[9.5, 6.45]}
-        seconds={34}
-      >
-        <Person color="#f7c95f" />
-      </Mover>
-      <Mover
-        className={styles.walk}
-        from={[12.4, 6.5]}
-        to={[10, 6.5]}
-        seconds={19}
-        delay={6}
-      >
-        <Person color="#cfe3dd" />
-      </Mover>
-      <Mover
-        className={styles.walk}
-        from={[3.2, 4.5]}
-        to={[3.2, 5.1]}
-        seconds={9}
-        delay={3}
-      >
-        <Person color="#e4572e" />
-      </Mover>
-
-      <Tree at={[0.6, 7.3]} />
-      <Tree at={[7.5, 7.2]} size={0.7} />
-      {building("staff")}
-      {building("drivers")}
-      {building("practice")}
-      <Mover
-        className={styles.walk}
-        from={[6.5, 7.4]}
-        to={[6.5, 11.4]}
-        seconds={22}
-        delay={9}
-      >
-        <Person color="#fbfaf4" />
-      </Mover>
-      <Tree at={[0.8, 11.2]} size={1.1} />
-      <Tree at={[4.9, 11.3]} size={0.9} />
-      <Tree at={[11.9, 11.3]} />
-      <Tree at={[16.5, 11.5]} size={0.8} />
-
-      <GlassCase side="front" />
+      <Defs />
+      <g className={styles.camera} style={cameraFor(focus)}>
+        <Ground />
+        {/* Drawn from the back of the campus to the front. */}
+        <Pine at={[7.2, 2.2]} size={0.9} />
+        <Pine at={[7.9, 2.9]} size={1.1} />
+        {site("hq")}
+        {site("development")}
+        <Pine at={[7, 4.6]} />
+        <Pine at={[2.2, 6.1]} size={0.8} />
+        <Pine at={[15.9, 6]} size={0.9} />
+        <Pine at={[7.2, 7.4]} size={0.8} />
+        {site("staff")}
+        {site("drivers")}
+        {site("practice")}
+        <Pine at={[7.3, 10.7]} />
+        <Pine at={[11.4, 10.9]} size={0.9} />
+        <Pine at={[2.6, 11.2]} size={0.8} />
+      </g>
     </svg>
   );
 }

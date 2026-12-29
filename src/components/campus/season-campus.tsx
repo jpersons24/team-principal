@@ -7,7 +7,8 @@ import { formatMoney } from "@/game/money";
 import { racesFunded } from "@/game/opening";
 import type { Rating, SaveGame } from "@/sim/types";
 import styles from "../game.module.css";
-import { describeTarget } from "../opening/steps";
+import { Ratings } from "../opening/option-card";
+import { describeTarget, ratingList } from "../opening/steps";
 import type { BuildingId } from "./buildings";
 import { CampusLayout, DEPARTMENTS } from "./campus-layout";
 
@@ -16,10 +17,19 @@ function mood(score: Rating): string {
   return score >= 40 ? `${score}, uneasy` : `${score}, unhappy`;
 }
 
-function Rows({ title, rows }: { title?: string; rows: [string, string][] }) {
+function Rows({
+  title,
+  ratings,
+  rows,
+}: {
+  title?: string;
+  ratings?: [string, number][];
+  rows: [string, string][];
+}) {
   return (
     <section className={styles.rows}>
       {title && <h3>{title}</h3>}
+      {ratings && <Ratings items={ratings} />}
       <dl className={styles.summary}>
         {rows.map(([label, value]) => (
           <div key={label}>
@@ -37,10 +47,10 @@ const seasons = (count: number) =>
 
 export function SeasonCampus({
   save,
-  aside,
+  extra,
 }: {
   save: SaveGame;
-  aside: ReactNode;
+  extra: ReactNode;
 }) {
   const team = save.teams.find((t) => t.id === save.playerTeamId)!;
   const race = CALENDAR_2026[save.racesCompleted];
@@ -92,10 +102,13 @@ export function SeasonCampus({
       text: "A small workshop for now. This is where new parts will be designed and built.",
       body: (
         <Rows
+          ratings={[
+            ["Aero", team.car.aero],
+            ["Engine", team.car.engine],
+            ["Reliability", team.car.reliability],
+          ]}
           rows={[
-            ["Aero", String(team.car.aero)],
-            ["Engine", `${team.car.engine}, from ${team.engineSupplier}`],
-            ["Reliability", String(team.car.reliability)],
+            ["Engine supplier", team.engineSupplier],
             ["Workshop mood", mood(save.morale.development)],
           ]}
         />
@@ -108,18 +121,17 @@ export function SeasonCampus({
         <>
           <Rows
             title={`${save.technicalDirector.name}, technical director`}
-            rows={[
-              ["Skill", String(save.technicalDirector.skill)],
-              ["Temperament", save.technicalDirector.temperament],
-            ]}
+            ratings={[["Skill", save.technicalDirector.skill]]}
+            rows={[["Temperament", save.technicalDirector.temperament]]}
           />
           <Rows
             title="Race team"
-            rows={[
-              ["Strategist", String(team.staff.strategist)],
-              ["Race engineers", team.staff.raceEngineers.join(" and ")],
-              ["Mood", mood(save.morale.raceTeam)],
+            ratings={[
+              ["Strategist", team.staff.strategist],
+              ["Race engineer 1", team.staff.raceEngineers[0]],
+              ["Race engineer 2", team.staff.raceEngineers[1]],
             ]}
+            rows={[["Mood", mood(save.morale.raceTeam)]]}
           />
           <Rows title="Office" rows={[["Mood", mood(save.morale.office)]]} />
         </>
@@ -131,19 +143,14 @@ export function SeasonCampus({
       body: team.driverIds.map((id) => {
         const driver = save.drivers.find((d) => d.id === id)!;
         const contract = save.driverContracts[id];
-        const { ratings } = driver;
         return (
           <Rows
             key={id}
             title={driver.name}
+            ratings={ratingList(driver.ratings)}
             rows={[
               ["Signed as", DRIVER_TYPES[DRIVER_POOL_TYPES[id]].label],
               ["Mood", mood(save.morale.drivers[id])],
-              ["Pace", String(ratings.pace)],
-              ["Consistency", String(ratings.consistency)],
-              ["Tires", String(ratings.tireManagement)],
-              ["Wet", String(ratings.wetWeather)],
-              ["Feedback", String(ratings.feedback)],
               [
                 "Status",
                 contract.status === "number-one" ? "Number one" : "Equal",
@@ -159,10 +166,8 @@ export function SeasonCampus({
       text: "Practice happens in a pit box marked out in the car park. Skilled crews are quicker and make fewer mistakes.",
       body: (
         <Rows
-          rows={[
-            ["Skill", String(team.staff.pitCrew)],
-            ["Mood", mood(save.morale.pitCrew)],
-          ]}
+          ratings={[["Skill", team.staff.pitCrew]]}
+          rows={[["Mood", mood(save.morale.pitCrew)]]}
         />
       ),
     },
@@ -173,9 +178,9 @@ export function SeasonCampus({
       teamName={team.name}
       balance={save.balance}
       racesFunded={funded}
-      listLabel="Campus"
+      dockLabel="Campus"
       items={DEPARTMENTS}
-      aside={aside}
+      mapExtra={extra}
       mapTitle={`Next: ${race.grandPrix}`}
       mapText={`${race.circuit}, ${raceDate}, ${race.laps} laps. Race day is still being built, but you can look around your campus.`}
       renderBuilding={(id) => places[id]}

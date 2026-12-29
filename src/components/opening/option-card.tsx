@@ -55,6 +55,27 @@ export function OptionCard({
   );
 }
 
+/** Ratings out of 100, with bars so offers can be compared at a glance. */
+export function Ratings({
+  items,
+}: {
+  items: [label: string, value: number][];
+}) {
+  return (
+    <span className={styles.ratings}>
+      {items.map(([label, value]) => (
+        <span key={label}>
+          <span className={styles.factLabel}>{label} </span>
+          <span className={styles.ratingValue}>{value}</span>
+          <span className={styles.track} aria-hidden>
+            <span style={{ width: `${value}%` }} />
+          </span>
+        </span>
+      ))}
+    </span>
+  );
+}
+
 export function Facts({ items }: { items: [label: string, value: string][] }) {
   return (
     <span className={styles.facts}>

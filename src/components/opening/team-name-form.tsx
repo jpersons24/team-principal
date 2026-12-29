@@ -4,6 +4,7 @@ import { useState } from "react";
 import { STARTING_BUDGET } from "@/data/economy";
 import { formatMoney } from "@/game/money";
 import { teamNameProblem } from "@/game/opening";
+import { CampusMap } from "../campus/campus-map";
 import styles from "../game.module.css";
 
 export function TeamNameForm({
@@ -15,7 +16,10 @@ export function TeamNameForm({
   const [problem, setProblem] = useState<string | null>(null);
 
   return (
-    <main className={styles.title}>
+    <main className={`${styles.title} ${styles.withCampus}`}>
+      <div className={styles.titleCampus} inert aria-hidden>
+        <CampusMap labels={false} />
+      </div>
       <h1>Team Principal</h1>
       <p className={styles.lead}>
         You have the newest team on the grid and the smallest budget. Your

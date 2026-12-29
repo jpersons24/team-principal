@@ -44,7 +44,7 @@ function Season({ opening }: { opening: Opening }) {
     );
   }
   return (
-    <SeasonCampus save={save} aside={<RestartButton onRestart={restart} />} />
+    <SeasonCampus save={save} extra={<RestartButton onRestart={restart} />} />
   );
 }
 

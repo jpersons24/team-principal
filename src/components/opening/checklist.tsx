@@ -12,7 +12,7 @@ import {
   type Opening,
 } from "@/game/opening";
 import { buildingById, type BuildingId } from "../campus/buildings";
-import { CampusLayout, type SideItem } from "../campus/campus-layout";
+import { CampusLayout, type DockItem } from "../campus/campus-layout";
 import { leaveBuilding } from "../campus/use-building";
 import styles from "../game.module.css";
 import { RestartButton } from "./restart-button";
@@ -65,7 +65,7 @@ export function Checklist({
     { done: Boolean(picks.director), pick: picks.director?.name },
     { done: signed.length === 2, pick: signed.join(", ") },
   ];
-  const items = STEPS.map(({ building, task }, i): SideItem => ({
+  const items = STEPS.map(({ building, task }, i): DockItem => ({
     building,
     title: task,
     detail: progress[i].pick || buildingById(building).name,
@@ -135,7 +135,7 @@ export function Checklist({
       teamName={opening.teamName}
       balance={balance}
       racesFunded={racesFunded}
-      listLabel="Pre-season checklist"
+      dockLabel="Pre-season checklist"
       items={items}
       mapTitle={start ? "Your team is ready" : "Welcome to your campus"}
       mapText={
@@ -143,10 +143,10 @@ export function Checklist({
           ? "Everyone is signed. You can still change your mind until the season starts."
           : "Four jobs to do before the first race, each in its own building. Pick a building to go in."
       }
-      mapAction={start}
       renderBuilding={renderBuilding}
-      aside={
+      mapExtra={
         <>
+          {start}
           <section className={styles.ledger} aria-label="Budget">
             <dl>
               {lines.map((line) => (

@@ -8,7 +8,7 @@ import { BUILDINGS, buildingById, type BuildingId } from "./buildings";
 import { CampusMap } from "./campus-map";
 import { useBuilding } from "./use-building";
 
-export interface SideItem {
+export interface DockItem {
   building: BuildingId;
   title: string;
   detail: string;
@@ -16,28 +16,37 @@ export interface SideItem {
   done?: boolean;
 }
 
-/** The frame around the whole game: money on top, places to go, and the map. */
+/** One tick for each race of the season, lit while there is money for it. */
+function SeasonMeter({ funded }: { funded: number }) {
+  return (
+    <span className={styles.meter} aria-hidden>
+      {CALENDAR_2026.map((race, i) => (
+        <span key={race.id} data-on={i < funded || undefined} />
+      ))}
+    </span>
+  );
+}
+
+/** The frame around the whole game: money on top, the campus, and the dock. */
 export function CampusLayout({
   teamName,
   balance,
   racesFunded,
-  listLabel,
+  dockLabel,
   items,
-  aside,
   mapTitle,
   mapText,
-  mapAction,
+  mapExtra,
   renderBuilding,
 }: {
   teamName: string;
   balance: number;
   racesFunded: number;
-  listLabel: string;
-  items: SideItem[];
-  aside: ReactNode;
+  dockLabel: string;
+  items: DockItem[];
   mapTitle: string;
   mapText: string;
-  mapAction?: ReactNode;
+  mapExtra?: ReactNode;
   renderBuilding: (id: BuildingId) => {
     title: string;
     text: string;
@@ -64,7 +73,7 @@ export function CampusLayout({
   const place = current && renderBuilding(current);
 
   return (
-    <div className={styles.shell}>
+    <div className={styles.shell} data-inside={current !== null || undefined}>
       <header className={styles.bar}>
         <h1>{teamName}</h1>
         <dl aria-live="polite">
@@ -76,75 +85,64 @@ export function CampusLayout({
             <dt>Money lasts</dt>
             <dd>
               {racesFunded} of {CALENDAR_2026.length} races
+              <SeasonMeter funded={racesFunded} />
             </dd>
           </div>
         </dl>
       </header>
 
-      <div className={styles.columns} data-map={!current || undefined}>
-        <aside className={styles.side}>
-          <nav aria-label={listLabel}>
-            <ul>
-              <li className={styles.campusLink}>
-                <a href="#campus" aria-current={current ? undefined : "page"}>
-                  <strong>Campus map</strong>
-                </a>
-              </li>
-              {items.map(({ building, title, detail, done }) => (
-                <li key={building}>
-                  <a
-                    href={`#${building}`}
-                    aria-current={building === current ? "page" : undefined}
-                  >
-                    {done !== undefined && (
-                      <span
-                        className={styles.check}
-                        data-done={done || undefined}
-                        aria-hidden
-                      >
-                        {done && "✓"}
-                      </span>
-                    )}
-                    <span>
-                      <strong>{title}</strong>
-                      <span className={styles.itemDetail}>{detail}</span>
-                    </span>
-                    {done && <span className={styles.hidden}>Done</span>}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </nav>
-          {aside}
-        </aside>
-
-        <main className={styles.panel}>
-          {current && place ? (
-            <>
-              <p className={styles.building}>{buildingById(current).name}</p>
-              <h2 ref={heading} tabIndex={-1}>
-                {place.title}
-              </h2>
-              <p className={styles.help}>{place.text}</p>
-              {place.body}
-            </>
-          ) : (
-            <>
-              <h2 ref={heading} tabIndex={-1}>
-                {mapTitle}
-              </h2>
-              <p className={styles.help}>{mapText}</p>
-              {mapAction}
-              <CampusMap status={status} />
-            </>
-          )}
-        </main>
+      {/* Zoomed in, the map is only a backdrop; the dock does the moving. */}
+      <div className={styles.stage} inert={current !== null}>
+        <CampusMap status={status} focus={current} />
       </div>
+
+      {current && place ? (
+        <main key={current} className={styles.panel}>
+          <a href="#campus" className={styles.back}>
+            Back to campus
+          </a>
+          <p className={styles.place}>{buildingById(current).name}</p>
+          <h2 ref={heading} tabIndex={-1}>
+            {place.title}
+          </h2>
+          <p className={styles.help}>{place.text}</p>
+          {place.body}
+        </main>
+      ) : (
+        <main className={styles.intro}>
+          <h2 ref={heading} tabIndex={-1}>
+            {mapTitle}
+          </h2>
+          <p className={styles.help}>{mapText}</p>
+          {mapExtra}
+        </main>
+      )}
+
+      <nav className={styles.dock} aria-label={dockLabel}>
+        <ul>
+          {items.map(({ building, title, detail, done }) => (
+            <li key={building}>
+              <a
+                href={`#${building}`}
+                aria-current={building === current ? "page" : undefined}
+                data-done={done}
+              >
+                <span className={styles.dockShort}>
+                  {buildingById(building).short}
+                </span>
+                <span className={styles.dockTitle}>{title}</span>
+                <span className={styles.dockDetail}>{detail}</span>
+                {done && <span className={styles.hidden}>Done</span>}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
     </div>
   );
 }
 
 /** Every building with what it is for, once the checklist is out of the way. */
-export const DEPARTMENTS: SideItem[] = BUILDINGS.map(
+export const DEPARTMENTS: DockItem[] = BUILDINGS.map(
   ({ id, name, purpose }) => ({ building: id, title: name, detail: purpose }),
 );

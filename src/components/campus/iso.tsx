@@ -115,42 +115,47 @@ export function Box({
   );
 }
 
-/** A grid of windows on one wall of a box. */
-export function Windows({
-  box: { x, y, w, d, h, z = 0 },
+/** A strip of glass or light along one wall of a box. */
+export function Strip({
+  box: { x, y, w, d, z = 0 },
   wall,
-  columns,
-  rows,
+  from = 0,
+  to,
+  bottom,
+  top,
   className,
 }: {
   box: BoxShape;
   wall: "left" | "right";
-  columns: number;
-  rows: number;
-  /** Class for the nth window, so some can light up at different times. */
-  className: (index: number) => string;
+  /** Where the strip starts and ends along the wall. */
+  from?: number;
+  to?: number;
+  /** Height above the foot of the box. */
+  bottom: number;
+  top: number;
+  className: string;
 }) {
-  const length = wall === "left" ? w : d;
-  const cellWidth = length / columns;
-  const cellHeight = h / rows;
+  const end = to ?? (wall === "left" ? w : d);
   const at = (along: number, up: number): Point =>
     wall === "left" ? [x + along, y + d, z + up] : [x + w, y + along, z + up];
-  return Array.from({ length: columns * rows }, (_, i) => {
-    const left = (i % columns) * cellWidth + cellWidth * 0.18;
-    const right = left + cellWidth * 0.64;
-    const bottom = Math.floor(i / columns) * cellHeight + cellHeight * 0.28;
-    const top = bottom + cellHeight * 0.48;
-    return (
-      <polygon
-        key={i}
-        className={className(i + (wall === "left" ? 0 : 3))}
-        points={toPoints([
-          at(left, bottom),
-          at(right, bottom),
-          at(right, top),
-          at(left, top),
-        ])}
-      />
-    );
-  });
+  return (
+    <polygon
+      className={className}
+      points={toPoints([
+        at(from, bottom),
+        at(end, bottom),
+        at(end, top),
+        at(from, top),
+      ])}
+    />
+  );
+}
+
+/** Lets plain SVG shapes be drawn flat on the ground, in grid units. */
+export const GROUND = `matrix(${UNIT_X} ${UNIT_Y} ${-UNIT_X} ${UNIT_Y} 0 0)`;
+
+/** The same for a left-facing wall, with the origin at the given point. */
+export function onLeftWall(origin: Point): string {
+  const [x, y] = project(origin);
+  return `matrix(${UNIT_X} ${UNIT_Y} 0 ${-UNIT_Z} ${x} ${y})`;
 }

@@ -1,163 +1,262 @@
 .map {
   display: block;
   width: 100%;
-  height: auto;
-  max-height: calc(100dvh - 8rem);
+  height: 100%;
+  overflow: visible;
 }
 
-.glass {
-  pointer-events: none;
+.camera {
+  transition: transform 900ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.glass line {
-  stroke: #cfe3dd66;
-  stroke-width: 2;
+/* Light */
+
+.lit {
+  fill: #d8ecff;
+}
+
+.dim {
+  fill: #7ba3bf;
+}
+
+.flicker {
+  fill: #d8ecff;
+  animation: flicker 11s steps(1) infinite;
+}
+
+.edge {
+  fill: none;
+  stroke: #e4f2ff;
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+}
+
+.rib {
+  fill: none;
+  stroke: #cfe6f8;
+  stroke-width: 0.8;
+  opacity: 0.55;
+}
+
+.beacon {
+  fill: var(--accent);
+  animation: blink 2.4s infinite;
+}
+
+.startLight {
+  fill: #3a1712;
+  animation: start-light 9s steps(1) infinite;
+}
+
+.fan {
+  animation: spin 1.8s linear infinite;
+}
+
+.fanRing {
+  fill: none;
+  stroke: #d8ecff;
+  stroke-width: 0.06;
+}
+
+/* Track and paths, measured in grid units */
+
+.track,
+.trackEdge,
+.trackLine,
+.trail,
+.path,
+.pulse,
+.pitBox {
+  fill: none;
+}
+
+.track {
+  stroke: #0a0c10;
+  stroke-width: 0.62;
+}
+
+.trackEdge {
+  stroke: #4a586a;
+  stroke-width: 0.7;
+}
+
+.trackLine {
+  stroke: #333e4c;
+  stroke-width: 0.03;
+  stroke-dasharray: 0.4 0.4;
+}
+
+.trail {
+  stroke: var(--accent);
+  stroke-width: 0.2;
   stroke-linecap: round;
+  stroke-dasharray: 7 93;
+  animation: lap 7s linear infinite;
+}
+
+.trail.white {
+  stroke: #f2f8ff;
+  stroke-width: 0.14;
+  animation-duration: 7.9s;
+}
+
+.path {
+  stroke: #41536a;
+  stroke-width: 0.1;
+}
+
+.pulse {
+  stroke: #d8ecff;
+  stroke-width: 0.1;
+  stroke-dasharray: 5 95;
+  animation: lap 6s linear infinite;
+}
+
+.pulse.slow {
+  animation-duration: 9s;
+}
+
+.pitBox {
+  stroke: var(--accent);
+  stroke-width: 0.07;
 }
 
 /* Buildings */
 
-.building {
+.site {
   cursor: pointer;
   outline: none;
-  transition: transform 160ms ease-out;
 }
 
-.building:hover,
-.building:focus-visible {
-  transform: translateY(-5px);
+.plot {
+  fill: transparent;
+  stroke: #3a4757;
+  stroke-width: 0.05;
+  transition:
+    fill 160ms,
+    stroke 160ms;
 }
 
-.label {
-  fill: #fff;
-  stroke: #14211c;
-  stroke-width: 6;
+.site[data-status="todo"] .plot {
+  stroke: var(--accent);
+}
+
+.site:hover .plot,
+.site:focus-visible .plot {
+  fill: #ff5a1f40;
+  stroke: var(--accent-text);
+  stroke-width: 0.1;
+}
+
+.callout {
+  transition: opacity 300ms;
+}
+
+.callout line {
+  stroke: var(--line-strong);
+  stroke-width: 1;
+}
+
+.callout circle {
+  fill: var(--light);
+}
+
+.callout text {
+  fill: var(--text);
+  stroke: var(--background);
+  stroke-width: 5;
   stroke-linejoin: round;
   paint-order: stroke;
-  font-size: 19px;
-  font-weight: 700;
+  font-size: 16px;
+  font-weight: 600;
+  font-stretch: 112%;
   text-anchor: middle;
 }
 
-.building:hover .label,
-.building:focus-visible .label {
+.site[data-status="todo"] .callout circle {
   fill: var(--accent);
+  animation: blink 2.4s infinite;
 }
 
-.building:focus-visible .label {
+.site:hover .callout text,
+.site:focus-visible .callout text {
+  fill: var(--accent-text);
+}
+
+.site:focus-visible .callout text {
   text-decoration: underline;
-  text-decoration-thickness: 3px;
   text-underline-offset: 4px;
 }
 
-.pin {
-  fill: var(--accent);
-  stroke: #14211c;
-  stroke-width: 2;
+.map[data-unlabeled] .callout {
+  opacity: 0;
 }
 
-/* Windows light up as the campus passes through its day. */
-
-.window {
-  fill: #2f4a48;
-  animation: lights 70s infinite;
+@keyframes lap {
+  to {
+    stroke-dashoffset: -100;
+  }
 }
 
-.late {
-  animation-delay: -8s;
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
-.flicker {
-  animation-duration: 23s;
+@keyframes blink {
+  50% {
+    opacity: 0.35;
+  }
 }
 
-@keyframes lights {
+@keyframes flicker {
   0%,
-  45% {
-    fill: #2f4a48;
-  }
-
-  50%,
-  92% {
-    fill: #ffd97a;
-  }
-
-  97%,
   100% {
-    fill: #2f4a48;
+    fill: #d8ecff;
+  }
+
+  38% {
+    fill: #35506a;
+  }
+
+  61% {
+    fill: #d8ecff;
+  }
+
+  74% {
+    fill: #7ba3bf;
   }
 }
 
-/* Traffic */
-
-.drive {
-  transform: var(--from);
-  animation: drive linear infinite;
-}
-
-.walk {
-  transform: var(--from);
-  animation: walk ease-in-out infinite alternate;
-}
-
-@keyframes drive {
+@keyframes start-light {
   0% {
-    transform: var(--from);
-    opacity: 0;
+    fill: #ff2e1f;
   }
 
-  4% {
-    opacity: 1;
-  }
-
-  96% {
-    opacity: 1;
-  }
-
+  55%,
   100% {
-    transform: var(--to);
-    opacity: 0;
-  }
-}
-
-@keyframes walk {
-  0%,
-  8% {
-    transform: var(--from);
-  }
-
-  92%,
-  100% {
-    transform: var(--to);
-  }
-}
-
-@media (max-width: 56rem) {
-  .map {
-    max-height: none;
+    fill: #3a1712;
   }
 }
 
 /* The map shrinks on phones, so its lettering grows to stay readable. */
-@media (max-width: 34rem) {
-  .label {
-    font-size: 30px;
-    stroke-width: 8;
+@media (max-width: 56rem) {
+  .callout text {
+    font-size: 25px;
+    stroke-width: 7;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .building {
+  .camera,
+  .plot,
+  .callout {
     transition: none;
   }
 
-  .window,
-  .drive,
-  .walk {
+  .map *,
+  .map *::before {
     animation: none;
-  }
-
-  .late {
-    fill: #ffd97a;
   }
 }
