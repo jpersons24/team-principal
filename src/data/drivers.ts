@@ -68,11 +68,11 @@ export const DRIVER_POOL: Driver[] = (
     ["BRO", "Luke Browning", 2002, 77, 77, 75, 76, 77, 85],
     ["CRA", "Jak Crawford", 2005, 76, 76, 75, 74, 75, 85],
     ["VAN", "Stoffel Vandoorne", 1992, 76, 83, 80, 77, 87, 81],
-    ["DOO", "Jack Doohan", 2003, 77, 68, 73, 73, 74, 82],
+    ["DOO", "Jack Doohan", 2003, 74, 68, 73, 73, 74, 82],
     ["HIR", "Ryo Hirakawa", 1994, 74, 82, 82, 76, 82, 80],
     ["ARO", "Paul Aron", 2004, 76, 78, 76, 75, 75, 84],
     ["MAI", "Kush Maini", 2000, 71, 70, 72, 70, 70, 76],
-    ["ZHO", "Zhou Guanyu", 1999, 77, 80, 80, 75, 77, 79],
+    ["ZHO", "Zhou Guanyu", 1999, 73, 80, 80, 75, 77, 79],
     ["HER", "Colton Herta", 2000, 79, 70, 72, 71, 74, 84],
   ] satisfies Row[]
 ).map((row) => toDriver(row));

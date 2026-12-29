@@ -93,12 +93,12 @@ export const RIVAL_TEAMS: Team[] = [
   },
 ];
 
-/** Stand-in for the player's team until the opening checklist exists. */
+/** A typical new team, for tests and the command line. */
 export const SAMPLE_PLAYER_TEAM: Team = {
   id: "player",
   name: "New Team",
   engineSupplier: "Ferrari",
-  car: { aero: 58, engine: 84, reliability: 72 },
+  car: { aero: 62, engine: 85, reliability: 73 },
   staff: { strategist: 60, raceEngineers: [62, 60], pitCrew: 58 },
   driverIds: ["tsu", "zho"],
 };

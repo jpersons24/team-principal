@@ -37,5 +37,6 @@ Then open http://localhost:3000.
 | `src/app`        | Pages                                                   |
 | `src/components` | Shared interface pieces                                 |
 | `src/sim`        | The simulation: plain TypeScript, no React, seeded only |
-| `src/data`       | Teams, drivers, tracks and calendar                     |
+| `src/game`       | Game rules: offers, budget and the opening checklist    |
+| `src/data`       | Teams, drivers, calendar and all prices                 |
 | `src/db`         | Supabase login and saves                                |

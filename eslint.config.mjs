@@ -8,8 +8,8 @@ const eslintConfig = defineConfig([
   ...nextTs,
   prettier,
   {
-    // The simulation must stay pure so races can be replayed and tested.
-    files: ["src/sim/**/*.ts"],
+    // Rules and simulation stay pure so games can be replayed and tested.
+    files: ["src/game/**/*.ts", "src/sim/**/*.ts"],
     rules: {
       "no-restricted-imports": [
         "error",

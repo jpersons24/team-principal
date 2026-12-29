@@ -116,6 +116,25 @@ export interface SponsorContract {
   racesLeft: number;
 }
 
+// People under contract
+
+export interface TechnicalDirector {
+  name: string;
+  skill: Rating;
+  /** For a season. */
+  salary: number;
+  temperament: string;
+}
+
+export interface DriverContract {
+  /** For a season. Negative when the driver's backers pay the team. */
+  salary: number;
+  seasonsLeft: number;
+  /** Paid to the driver for each points finish. */
+  pointsBonus: number;
+  status: "equal" | "number-one";
+}
+
 // Saves
 
 export interface SaveGame {
@@ -132,6 +151,9 @@ export interface SaveGame {
   playerTeamId: string;
   teams: Team[];
   drivers: Driver[];
+  technicalDirector: TechnicalDirector;
+  /** The player's drivers, by driver id. */
+  driverContracts: Record<string, DriverContract>;
   morale: {
     drivers: Record<string, Rating>;
     development: Rating;
