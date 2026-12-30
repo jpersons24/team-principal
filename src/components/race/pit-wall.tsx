@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { TIRE_NAMES } from "@/game/race-messages";
 import type { DriverCard, Rival } from "@/game/race-view";
+import { SWAP_GAP } from "@/sim/race";
 import { ALL_COMPOUNDS } from "@/sim/tires";
 import type { Compound, Pace } from "@/sim/types";
 import { DriverStrategy } from "./driver-strategy";
@@ -61,6 +62,33 @@ function Gap({
               : change === 0
                 ? "Steady"
                 : `${change > 0 ? "+" : "−"}${Math.abs(change).toFixed(1)} a lap`}
+        </span>
+      </dd>
+    </div>
+  );
+}
+
+/** The latest lap time, and how much it differs from the lap before. */
+function LastLap({ lap }: { lap: DriverCard["lastLap"] }) {
+  const change = lap?.change ?? null;
+  const rounded = change === null ? null : Math.round(change * 10) / 10;
+  return (
+    <div>
+      <dt>Last lap</dt>
+      <dd>
+        <strong>{lap?.time ?? "–"}</strong>
+        <span
+          className={styles.trend}
+          data-news={rounded ? (rounded < 0 ? "good" : "bad") : undefined}
+        >
+          {rounded === null
+            ? "\u00a0"
+            : rounded === 0
+              ? "Same"
+              : `${rounded > 0 ? "+" : "−"}${Math.abs(rounded).toFixed(1)} s`}
+          {rounded !== null && (
+            <span className={styles.hidden}> compared with the lap before</span>
+          )}
         </span>
       </dd>
     </div>
@@ -186,6 +214,7 @@ export function PitWallCard({
             <Gap label="Ahead" rival={driver.ahead} chasing />
             <Gap label="Behind" rival={driver.behind} chasing={false} />
             <Gap label="Leader" rival={driver.leader} chasing />
+            <LastLap lap={driver.lastLap} />
           </dl>
           <div
             className={styles.tireLife}
@@ -217,15 +246,24 @@ export function PitWallCard({
           >
             {stopLine(driver)}
           </p>
-          {driver.teammateBehind && (
-            <button
-              type="button"
-              className={styles.order}
-              aria-pressed={driver.lettingPast}
-              onClick={() => store.letPast(id, !driver.lettingPast)}
-            >
-              Let {driver.teammateBehind} past
-            </button>
+          {driver.letPast && (
+            <div className={styles.teamOrder}>
+              <button
+                type="button"
+                className={styles.order}
+                aria-pressed={driver.letPast.ordered}
+                onClick={() => store.letPast(id, !driver.letPast!.ordered)}
+              >
+                {driver.letPast.ordered ? "Letting" : "Let"}{" "}
+                {driver.letPast.name} past
+              </button>
+              {driver.letPast.ordered && !driver.letPast.close && (
+                <p className={styles.muted}>
+                  {driver.letPast.name} goes through once within {SWAP_GAP}{" "}
+                  seconds.
+                </p>
+              )}
+            </div>
           )}
         </>
       )}

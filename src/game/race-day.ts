@@ -157,7 +157,7 @@ const noOrders = (): Orders => ({
   stints: {},
   cheapStop: [],
   decisions: {},
-  letPast: [],
+  letPast: {},
 });
 
 export function startRace(
@@ -694,9 +694,15 @@ export function switchPlan(
   });
 }
 
-/** Tells a driver to let the teammate right behind them through. */
+/**
+ * Tells a driver to let their teammate through, or takes that back. It starts
+ * on this lap if there is time, and stands until the teammate is ahead.
+ */
 export function letPast(race: LiveRace, driverId: string, on: boolean): void {
-  race.queued.letPast = on ? [driverId] : [];
+  const lap = Math.min(nextCall(race, driverId), race.state.lap + 1);
+  order(race, lap, (orders) => {
+    orders.letPast[driverId] = on;
+  });
 }
 
 /**

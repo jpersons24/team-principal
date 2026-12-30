@@ -43,6 +43,16 @@ export function DriverStrategy({
         value={driver.plan}
         onChange={(style) => store.switchPlan(id, style)}
       />
+      {driver.fastest && (
+        <p className={styles.fastestLine}>
+          <strong>Fastest from here</strong> {driver.fastest.text}{" "}
+          <span className={styles.muted}>
+            {driver.fastest.slower < 2
+              ? "Your plan should be about as quick."
+              : `Your plan should be about ${driver.fastest.slower} seconds slower.`}
+          </span>
+        </p>
+      )}
       <ol>
         {stints.map((stint, i) => {
           const { compound, endLap, canMove, earliest, latest, used } = stint;

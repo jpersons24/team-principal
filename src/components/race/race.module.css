@@ -610,6 +610,38 @@
   opacity: 0;
 }
 
+.fastest {
+  margin-block: 1.5rem;
+}
+
+.fastest h3 {
+  font-weight: 650;
+}
+
+.fastest ol {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 1rem 1.5rem;
+  margin: 0.6rem 0;
+  padding: 0.9rem 0;
+  border-block: 1px solid var(--line);
+  list-style: none;
+}
+
+.fastest > p {
+  font-size: 0.9rem;
+}
+
+.fastestLine {
+  margin-block: 0.75rem;
+  font-size: 0.9rem;
+}
+
+.teamOrder p {
+  margin-top: 0.35rem;
+  font-size: 0.85rem;
+}
+
 .planHead {
   display: flex;
   justify-content: space-between;
@@ -1042,8 +1074,8 @@
 
 .gaps {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.75rem;
+  grid-template-columns: 1.05fr 1.1fr 1.15fr 0.9fr;
+  gap: 0.5rem;
   margin: 0;
   font-variant-numeric: tabular-nums;
 }
@@ -1051,7 +1083,7 @@
 .gaps dt {
   overflow: hidden;
   color: var(--muted);
-  font-size: 0.8rem;
+  font-size: 0.75rem;
   white-space: nowrap;
 }
 
@@ -1066,7 +1098,8 @@
 .trend {
   display: block;
   color: var(--muted);
-  font-size: 0.8rem;
+  font-size: 0.75rem;
+  white-space: nowrap;
 }
 
 .trend[data-news="good"] {

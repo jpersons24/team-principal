@@ -64,7 +64,10 @@ export interface Track {
   /** 1 is average. */
   tireWear: number;
   rainChance: number;
-  /** Chance that a car stopped on track brings out the safety car. */
+  /**
+   * How easily trouble brings out the safety car, from 0 to 1. Walls close to
+   * the track turn more mistakes into crashes, which always do.
+   */
   safetyCarChance: number;
 }
 

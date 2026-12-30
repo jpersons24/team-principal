@@ -1,5 +1,5 @@
 import type { RaceCar } from "../sim/race-types.ts";
-import { createReport, replan } from "../sim/race.ts";
+import { createReport, replan, SWAP_GAP } from "../sim/race.ts";
 import {
   bestCompoundClass,
   INTERMEDIATE_LIMIT,
@@ -13,6 +13,7 @@ import type {
   Stint,
 } from "../sim/types.ts";
 import { nextWetness } from "../sim/weather.ts";
+import { fastestRest, type FastestFromHere } from "./fastest.ts";
 import { checkPlan, stopsByStyle } from "./pit-advice.ts";
 import { MOST_STINTS } from "./plan-editor.ts";
 import {
@@ -20,6 +21,7 @@ import {
   comingStop,
   currentPlan,
   currentStyle,
+  hasShown,
   homeAt,
   lapsDone,
   nextCall,
@@ -111,9 +113,21 @@ export interface DriverCard {
   /** The strategist's tires for the next stop. */
   suggested: Compound;
   damage: number;
-  /** The teammate right behind, who could be let past. */
-  teammateBehind: string | null;
-  lettingPast: boolean;
+  /** The teammate right behind, or one the driver has been told to let past. */
+  letPast: {
+    name: string;
+    ordered: boolean;
+    /** Close enough for it to happen, going by the gap on the road. */
+    close: boolean;
+  } | null;
+  /** The last lap the driver was seen to finish. */
+  lastLap: {
+    time: string;
+    /** Seconds slower than the lap before, or quicker if below 0. */
+    change: number | null;
+  } | null;
+  /** The fastest way to finish the race from here, and how the plan compares. */
+  fastest: FastestFromHere | null;
 }
 
 export interface PlanRow extends PlannedStint {
@@ -206,6 +220,57 @@ function gapTrend(
   return (gapAfter(last) - gapAfter(from)) / (last - from);
 }
 
+/** 81.234 seconds as 1:21.2, the way a pit board shows it. */
+const lapTime = (seconds: number): string => {
+  const tenths = Math.round(seconds * 10);
+  const rest = ((tenths % 600) / 10).toFixed(1).padStart(4, "0");
+  return `${Math.floor(tenths / 600)}:${rest}`;
+};
+
+function lastLapOf(race: LiveRace, driverId: string): DriverCard["lastLap"] {
+  const legs = race.legs[driverId];
+  const last = legs.findLastIndex(
+    (leg) => leg.end <= race.clock && leg.stoppedAt === null,
+  );
+  if (last < 0) return null;
+  const time = (i: number) => legs[i].end - legs[i].start;
+  return {
+    time: lapTime(time(last)),
+    change: last > 0 ? time(last) - time(last - 1) : null,
+  };
+}
+
+/** Whether a driver can be told to let their teammate past, or has been. */
+function teamOrder(
+  race: LiveRace,
+  own: Spot,
+  running: Spot[],
+): DriverCard["letPast"] {
+  const at = running.indexOf(own);
+  const { car } = own;
+  if (at < 0 || own.place.status === "home") return null;
+  const { id } = car.entry.driver;
+  const { swaps } = race.state;
+  // Worked out for this lap already, but not seen to the end yet.
+  const underWay = swaps.some(
+    (s) => s.driverId === id && !hasShown(race, id, s.lap),
+  );
+  const ordered = race.queued.letPast[id] ?? (car.lettingPast || underWay);
+  const right = running[at + 1];
+  const mate = ordered
+    ? running.find((o) => o !== own && o.car.isPlayer)
+    : right?.car.isPlayer
+      ? right
+      : undefined;
+  if (!mate) return null;
+  const gap = Number(gapBetween(race, own, mate));
+  return {
+    name: surname(mate.car.entry.driver.name),
+    ordered,
+    close: underWay || (mate === right && gap <= SWAP_GAP),
+  };
+}
+
 /** Everything on the race screen, except where the dots are. */
 export function raceView(race: LiveRace): RaceView {
   const { state } = race;
@@ -279,9 +344,6 @@ export function raceView(race: LiveRace): RaceView {
         };
       };
       const row = lastLap(car);
-      const inOrder = state.order.indexOf(car);
-      const behind = state.order[inOrder + 1];
-      const teammate = inOrder >= 0 && behind?.isPlayer ? behind : null;
       return {
         driverId: id,
         name,
@@ -299,8 +361,8 @@ export function raceView(race: LiveRace): RaceView {
         plan: currentStyle(race, id),
         ...pitWall(race, car, place),
         damage: knownDamage(race, car),
-        teammateBehind: teammate && surname(teammate.entry.driver.name),
-        lettingPast: race.queued.letPast.includes(id),
+        letPast: teamOrder(race, entry, running),
+        lastLap: lastLapOf(race, id),
       };
     });
 
@@ -396,6 +458,7 @@ function pitWall(race: LiveRace, car: RaceCar, place: Place) {
   return {
     stints,
     planProblem: check?.problem ?? null,
+    fastest: racing ? fastestRest(race, id, plan) : null,
     canAddStop:
       plan.length < MOST_STINTS &&
       plan.some((stint, i) => stint.endLap - from(i) >= 2),

@@ -7,12 +7,15 @@ import type {
   RaceReport,
   RaceSetup,
   RaceState,
+  SafetyCarCall,
 } from "./race-types.ts";
 import { gaussian, rngFor } from "./rng.ts";
 import {
+  fastestPlans,
   forecastWetStints,
   recommendPlans,
   type Situation,
+  type TimedPlan,
 } from "./strategy.ts";
 import {
   bestCompoundClass,
@@ -66,8 +69,15 @@ const PACE_RISK: Record<Pace, number> = {
 };
 /** The share of the usual time a trip through the pits costs then. */
 const CHEAP_STOP = 0.5;
+/** The share of mistakes that end in a crash, where the track is all walls. */
+const CRASH_SHARE = 0.35;
 /** How much of a rival's chance to pass is left against a defending driver. */
 const DEFENDED = 0.25;
+
+/** A driver gives up a place to a teammate who is within this many seconds. */
+export const SWAP_GAP = 2;
+/** Laps a driver stays behind a teammate they have let past. */
+const SWAP_HOLDS = 3;
 
 /** The pit lane begins this far around the lap. */
 export const PIT_ENTRY = 0.96;
@@ -146,6 +156,57 @@ export function plansFor(
   });
 }
 
+/** The fastest plans from the grid for one car, one for each number of stops. */
+export function fastestFromGrid(
+  setup: RaceSetup,
+  index: number,
+  wetness: number[],
+): TimedPlan[] {
+  const entry = setup.entries[index];
+  const weather = createWeather(setup.seed, setup.track);
+  return fastestPlans(setup.track, entry, wetness, {
+    lap: 0,
+    wear: 0,
+    used: [],
+    wetStints: forecast(setup, weather, entry, 0),
+  });
+}
+
+/** The same from the middle of a race, on the tires that are on the car. */
+export function fastestFromHere(
+  state: RaceState,
+  car: RaceCar,
+  wetness: number[],
+  stopNowSaves: number,
+): TimedPlan[] {
+  const { track } = state.setup;
+  const now = situationOf(state, car);
+  return fastestPlans(track, car.entry, wetness, now, stopNowSaves);
+}
+
+/** Where a car stands, for a new plan. See replan for the tires. */
+function situationOf(
+  { setup, lap, weather }: RaceState,
+  car: RaceCar,
+  fitting?: Compound | null,
+): Situation {
+  const stopping = fitting !== undefined;
+  const fitted = stopping ? (fitting ?? undefined) : car.compound;
+  const wetStints = forecast(setup, weather, car.entry, lap);
+  if (wetStints.length === 0 && fitted && !isDry(fitted)) {
+    // Wet tires on a dry track: off at once, unless the player asked for them.
+    const endLap = Math.min(setup.track.laps, lap + (stopping ? 6 : 1));
+    wetStints.push({ compound: fitted, endLap });
+  }
+  return {
+    lap,
+    fitted,
+    wear: stopping ? 0 : car.tireWear,
+    used: car.compoundsUsed,
+    wetStints,
+  };
+}
+
 /**
  * A new plan from here to the flag, for the tires that are on the car. During a
  * stop, pass the tires being fitted, or null to let the strategist choose.
@@ -156,22 +217,8 @@ export function replan(
   style: PlanStyle,
   fitting?: Compound | null,
 ): RacePlan {
-  const { setup, lap, weather } = state;
-  const stopping = fitting !== undefined;
-  const fitted = stopping ? (fitting ?? undefined) : car.compound;
-  const wetStints = forecast(setup, weather, car.entry, lap);
-  if (wetStints.length === 0 && fitted && !isDry(fitted)) {
-    // Wet tires on a dry track: off at once, unless the player asked for them.
-    const endLap = Math.min(setup.track.laps, lap + (stopping ? 6 : 1));
-    wetStints.push({ compound: fitted, endLap });
-  }
-  const now: Situation = {
-    lap,
-    fitted,
-    wear: stopping ? 0 : car.tireWear,
-    used: car.compoundsUsed,
-    wetStints,
-  };
+  const { setup, lap } = state;
+  const now = situationOf(state, car, fitting);
   const rng = rngFor(setup.seed, STREAM.replan, car.index, lap);
   return recommendPlans(setup.track, car.entry, rng, now)[style];
 }
@@ -226,6 +273,8 @@ export function createRace(setup: RaceSetup): RaceState {
       repairTime: 0,
       weatherCheck: -10,
       stops: [],
+      lettingPast: false,
+      staysBehindUntil: 0,
       retired: null,
     };
   });
@@ -262,6 +311,8 @@ export function createRace(setup: RaceSetup): RaceState {
     pitStops: [],
     incidents: [],
     conditions: [],
+    safetyCars: [],
+    swaps: [],
     answers: {},
     planned: {},
     caution: null,
@@ -286,6 +337,8 @@ export function copyRace(state: RaceState): RaceState {
     laps: [...state.laps],
     pitStops: [...state.pitStops],
     conditions: [...state.conditions],
+    safetyCars: [...state.safetyCars],
+    swaps: [...state.swaps],
     replans: [...state.replans],
   };
 }
@@ -348,12 +401,12 @@ function decide(
   state: RaceState,
   incident: Incident,
   option: DecisionOption,
-): string | null {
+): void {
   incident.decision = option;
   const car = state.order.find(
     (c) => c.entry.driver.id === incident.driverIds[0],
   );
-  if (!car) return null;
+  if (!car) return;
   switch (option) {
     case "pit":
       car.pitRequest = "auto";
@@ -374,12 +427,12 @@ function decide(
       car.pace = "push";
       break;
     case "team-order":
-      return car.entry.driver.id;
+      car.lettingPast = true;
+      break;
     case "hold":
     case "let-race":
       break;
   }
-  return null;
 }
 
 function retire(car: RaceCar, reason: string): void {
@@ -564,12 +617,14 @@ function rollEvents(state: RaceState, car: RaceCar): number {
     (isLow(entry.morale) ? 1.3 : 1);
   if (mistake < mistakeChance) {
     const cause = state.lap === 1 ? "First-lap contact" : "Driver error";
-    if (outcome < 0.35) {
+    if (outcome < track.safetyCarChance * CRASH_SHARE) {
       addIncident(state, "crash", [car], cause);
       retire(car, "Crash");
       return track.baseLap * 0.5;
     }
-    if (outcome < 0.6) return damageCar(state, car, cause, size);
+    if (outcome < 0.25 + track.safetyCarChance * CRASH_SHARE) {
+      return damageCar(state, car, cause, size);
+    }
     const lost = 3 + size * 9;
     addIncident(state, "spin", [car], cause, lost);
     return lost;
@@ -666,12 +721,34 @@ function racingLap(
   };
 }
 
+/** The front driver has been told to move over, and the teammate is there. */
+const letsPast = (front: LapOutcome, rear: LapOutcome): boolean =>
+  front.car.lettingPast &&
+  !rear.pitted &&
+  !rear.slow &&
+  rear.car.totalTime - front.car.totalTime <= SWAP_GAP;
+
+/** Notes who has let their teammate through, and drops orders out of date. */
+function settleSwaps(state: RaceState, pitted: Set<RaceCar>): void {
+  for (const car of state.cars) {
+    if (!car.lettingPast) continue;
+    const mate = state.order.find(
+      (c) => c !== car && c.entry.teamId === car.entry.teamId,
+    );
+    if (!car.retired && mate && mate.position > car.position) continue;
+    car.lettingPast = false;
+    if (car.retired || !mate || pitted.has(car)) continue;
+    car.staysBehindUntil = state.lap + SWAP_HOLDS;
+    state.swaps.push({
+      lap: state.lap,
+      driverId: car.entry.driver.id,
+      teammateId: mate.entry.driver.id,
+    });
+  }
+}
+
 /** Lets cars pass where they can, and holds them up where they cannot. */
-function resolvePasses(
-  state: RaceState,
-  outcomes: LapOutcome[],
-  letPast: Set<string>,
-): LapOutcome[] {
+function resolvePasses(state: RaceState, outcomes: LapOutcome[]): LapOutcome[] {
   const { seed, track } = state.setup;
   const total = (o: LapOutcome) => o.car.totalTime + o.time;
   const result: LapOutcome[] = [];
@@ -679,10 +756,18 @@ function resolvePasses(
   for (const attacker of outcomes) {
     const rng = rngFor(seed, STREAM.overtake, attacker.car.index, state.lap);
     let slot = result.length;
-    while (slot > 0 && total(attacker) < total(result[slot - 1])) {
+    let gaveWay: LapOutcome | null = null;
+    while (slot > 0) {
       const defender = result[slot - 1];
       const teammates = defender.car.entry.teamId === attacker.car.entry.teamId;
-      const waved = teammates && letPast.has(defender.car.entry.driver.id);
+      const troubled = defender.pitted || defender.slow;
+      if (teammates && letsPast(defender, attacker)) {
+        gaveWay = defender;
+        slot--;
+        continue;
+      }
+      if (total(attacker) >= total(defender)) break;
+      const holdsBack = teammates && attacker.car.staysBehindUntil >= state.lap;
       const advantage = defender.time - attacker.time;
       const chance =
         state.lap === 1
@@ -690,7 +775,7 @@ function resolvePasses(
           : track.overtaking *
             Math.min(1.4, 0.2 + advantage * 0.6) *
             (defender.car.pace === "defend" ? DEFENDED : 1);
-      if (defender.pitted || defender.slow || waved || rng() < chance) {
+      if (troubled || (rng() < chance && !holdsBack)) {
         slot--;
         continue;
       }
@@ -705,6 +790,11 @@ function resolvePasses(
         );
       }
       break;
+    }
+    if (gaveWay) {
+      // Lifts off until the teammate is through, however quick they both are.
+      const behind = Math.min(total(attacker) + 0.4, total(gaveWay) + 4);
+      gaveWay.time += Math.max(0, behind - total(gaveWay));
     }
     result.splice(slot, 0, attacker);
   }
@@ -777,17 +867,42 @@ function holdOrder(state: RaceState, outcomes: LapOutcome[]): LapOutcome[] {
   return onTheRoad.sort((a, b) => total(a) - total(b));
 }
 
-/** Decides whether a stopped car needs the safety car. */
+/**
+ * Decides whether the safety car comes out, and why. A crash always brings it
+ * out. A car that broke down or debris on the track may do so.
+ */
 function checkSafetyCar(state: RaceState, stopped: RaceCar[]): boolean {
   const { seed, track } = state.setup;
   if (state.safetyCarLaps > 0 || state.lap >= track.laps - 1) return false;
   const rng = rngFor(seed, STREAM.safetyCar, state.lap);
-  const called = stopped.some((car) => {
-    const share = car.retired === "Crash" ? 1 : 0.3;
-    return rng() < track.safetyCarChance * share;
-  });
-  if (called) state.safetyCarLaps = 3 + Math.floor(rng() * 3);
-  return called;
+  const likely = (share: number) => rng() < track.safetyCarChance * share;
+
+  const findReason = (): Omit<SafetyCarCall, "lap"> | null => {
+    const crashed = stopped.find((car) => car.retired === "Crash");
+    if (crashed) return { reason: "crash", driverId: crashed.entry.driver.id };
+    const broken = stopped.find(() => likely(0.3));
+    if (broken) {
+      return { reason: "breakdown", driverId: broken.entry.driver.id };
+    }
+    const shed = state.incidents.find(
+      ({ kind, lap }) =>
+        lap === state.lap &&
+        (kind === "damage" || kind === "puncture") &&
+        likely(0.12),
+    );
+    if (shed) return { reason: "debris", driverId: shed.driverIds[0] };
+    // Something always turns up in the end, whoever lost it.
+    return likely(0.1 / track.laps)
+      ? { reason: "debris", driverId: null }
+      : null;
+  };
+  const found = findReason();
+  if (!found) return false;
+  state.safetyCars.push({ lap: state.lap, ...found });
+  // Debris is quicker to clear than a car.
+  const laps = found.reason === "debris" ? 2 : 3;
+  state.safetyCarLaps = laps + Math.floor(rng() * 3);
+  return true;
 }
 
 /** The strategist looks ahead to the next lap and may suggest a stop. */
@@ -889,14 +1004,12 @@ export function advanceLap(
 ): RaceState {
   if (state.finished) return state;
   const { track } = state.setup;
-  const letPast = new Set(commands.letPast);
 
   for (const incident of state.pending) {
     const answer = commands.decisions?.[incident.id];
     const option =
       answer && incident.options.includes(answer) ? answer : incident.advice!;
-    const waved = decide(state, incident, option);
-    if (waved) letPast.add(waved);
+    decide(state, incident, option);
   }
   state.pending = [];
   state.answers = commands.decisions ?? {};
@@ -906,6 +1019,7 @@ export function advanceLap(
     const { id } = car.entry.driver;
     car.pace = commands.pace?.[id] ?? car.pace;
     car.pitRequest = commands.pit?.[id] ?? car.pitRequest;
+    car.lettingPast = commands.letPast?.[id] ?? car.lettingPast;
     const style = commands.plan?.[id];
     if (style) {
       car.plan = replan(state, car, style);
@@ -949,7 +1063,6 @@ export function advanceLap(
     outcomes = resolvePasses(
       state,
       all.filter((o) => !o.car.retired),
-      letPast,
     );
     called = outcomes.length > 0 && checkSafetyCar(state, stopped);
     if (called) outcomes = holdOrder(state, outcomes);
@@ -975,6 +1088,8 @@ export function advanceLap(
       pace: car.pace,
     });
   });
+  const pitted = new Set(outcomes.filter((o) => o.pitted).map((o) => o.car));
+  settleSwaps(state, pitted);
   for (const stop of state.pitStops.slice(firstStop)) {
     const now = state.order.findIndex(
       (c) => c.entry.driver.id === stop.driverId,
@@ -1065,6 +1180,7 @@ export function createReport(state: RaceState): RaceReport {
       ({ lap, driverIds: [id] }) => out.has(id) || lap <= lapsOf(id),
     ),
     conditions: state.conditions,
+    safetyCars: state.safetyCars,
     strategy: state.cars.map((car) => ({
       driverId: car.entry.driver.id,
       style: car.firstPlan.style,

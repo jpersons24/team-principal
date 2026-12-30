@@ -28,7 +28,7 @@ import { createReport } from "@/sim/race";
 import type { DecisionOption, RaceReport, RaceSetup } from "@/sim/race-types";
 import type { Compound, Pace, PlanStyle } from "@/sim/types";
 
-export const SPEEDS = [1, 2, 3] as const;
+export const SPEEDS = [0.5, 1, 2, 3] as const;
 export type Speed = (typeof SPEEDS)[number];
 
 /** Real seconds a race takes at normal speed. */

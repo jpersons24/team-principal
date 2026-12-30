@@ -425,6 +425,7 @@ describe("the plan during a race", () => {
   const [id] = SAMPLE_PLAYER_TEAM.driverIds;
 
   it("switches style at once, whatever part of the lap the car is in", () => {
+    let changed = 0;
     for (let lap = 6; lap < 14; lap++) {
       const race = startRace(setup(3), {});
       playOn(race, 81 * lap + lap * 9);
@@ -433,11 +434,16 @@ describe("the plan during a race", () => {
       switchPlan(race, id, "aggressive");
       expect(currentStyle(race, id)).toBe("aggressive");
       const plan = currentPlan(race, id);
-      expect(plan).not.toEqual(before);
+      // Now and then both styles come to the same stops.
+      if (stops.aggressive !== stops.balanced) {
+        expect(plan).not.toEqual(before);
+        changed++;
+      }
       expect(plan).toHaveLength(stops.aggressive + 1);
       switchPlan(race, id, "balanced");
       expect(currentPlan(race, id)).toEqual(before);
     }
+    expect(changed).toBeGreaterThan(5);
   });
 
   it("drives an aggressive plan with stops added, moved and removed", () => {

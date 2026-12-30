@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { paceGuide, rivalStops } from "@/game/fastest";
 import { reviewPlan } from "@/game/plan-editor";
 import { strategyChoices, tireLives, type PlanChoice } from "@/game/race-day";
 import { surname, TIRE_NAMES } from "@/game/race-messages";
@@ -26,7 +27,13 @@ const PLANS: { style: PlanStyle; label: string; text: string }[] = [
   },
 ];
 
-function Stints({ plan, laps }: { plan: RacePlan; laps: number }) {
+function Stints({
+  plan,
+  laps,
+}: {
+  plan: Pick<RacePlan, "stints">;
+  laps: number;
+}) {
   return (
     <span className={styles.stints}>
       {plan.stints.map(({ compound, endLap }, i) => {
@@ -62,6 +69,18 @@ export function StrategyScreen({
   const grid = useMemo(() => createRace(setup), [setup]);
   const outlook = useMemo(() => weatherOutlook(setup), [setup]);
   const own = grid.order.filter((car) => car.isPlayer);
+  const guides = useMemo(
+    () =>
+      Object.fromEntries(
+        Object.entries(choices).map(([id, plans]) => [
+          id,
+          paceGuide(setup, id, outlook, plans),
+        ]),
+      ),
+    [setup, outlook, choices],
+  );
+  const rivals = useMemo(() => rivalStops(setup), [setup]);
+  const guideFor = own[0].entry.driver;
   const teamOf = new Map(entries.map((e) => [e.driver.id, e.teamId]));
   const startTires = grid.cars[0].compound;
   const wetStart = !isDry(startTires);
@@ -139,6 +158,37 @@ export function StrategyScreen({
               : "A forecast can be a few laps off, and rain with a percentage may not come at all. The plans are for a dry race; if rain comes, your strategist makes a new one."}
           </p>
         </div>
+        <section className={styles.fastest}>
+          <h3>Fastest strategy on paper</h3>
+          <ol>
+            {guides[guideFor.id].options.map(({ stints, slower }, i) => {
+              const stops = stints.length - 1;
+              return (
+                <li key={stops}>
+                  <p className={styles.planHead}>
+                    <strong>
+                      {stops === 0
+                        ? "No stops"
+                        : `${stops} ${stops === 1 ? "stop" : "stops"}`}
+                    </strong>
+                    <span>
+                      {i === 0
+                        ? "Fastest"
+                        : slower === 0
+                          ? "Just as fast"
+                          : `+${slower} s`}
+                    </span>
+                  </p>
+                  <Stints plan={{ stints }} laps={track.laps} />
+                </li>
+              );
+            })}
+          </ol>
+          <p className={styles.muted}>
+            {rivals} The times are for {surname(guideFor.name)} with the usual
+            traffic. Safety cars and rain can change them.
+          </p>
+        </section>
         {own.map(({ entry, grid: slot }) => {
           const { id, name } = entry.driver;
           return (
@@ -149,6 +199,7 @@ export function StrategyScreen({
               {PLANS.map(({ style, label, text }) => {
                 const plan = choices[id][style];
                 const stops = plan.stints.length - 1;
+                const slower = guides[id].styles[style];
                 return (
                   <label key={style} className={styles.plan}>
                     <input
@@ -166,7 +217,12 @@ export function StrategyScreen({
                         {stops} {stops === 1 ? "stop" : "stops"}
                       </span>
                     </span>
-                    <span className={styles.muted}>{text}</span>
+                    <span className={styles.muted}>
+                      {text}.{" "}
+                      {slower === 0
+                        ? "As quick as the fastest"
+                        : `About ${slower} s off the fastest`}
+                    </span>
                     <Stints plan={plan} laps={track.laps} />
                   </label>
                 );
