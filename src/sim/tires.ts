@@ -61,16 +61,7 @@ export function bestCompoundClass(wetness: number): "dry" | Compound {
   return wetness < 0.75 ? "intermediate" : "wet";
 }
 
-/** The quickest tire that lasts to the finish, or the hardest if none does. */
-export function compoundForDistance(
-  laps: number,
-  track: Track,
-  entry: RaceEntry,
-  exclude?: DryCompound,
-): DryCompound {
-  const options = DRY_COMPOUNDS.filter((c) => c !== exclude);
-  return (
-    options.find((c) => laps * wearPerLap(c, track, entry) <= 0.9) ??
-    options[options.length - 1]
-  );
+export function suits(compound: Compound, wetness: number): boolean {
+  const best = bestCompoundClass(wetness);
+  return best === "dry" ? isDry(compound) : best === compound;
 }

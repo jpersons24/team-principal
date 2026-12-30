@@ -15,8 +15,18 @@ import { Tire, TIRE_LABELS } from "./tire";
 const PLANS: { style: PlanStyle; label: string; text: string }[] = [
   { style: "safe", label: "Safe", text: "Tires with plenty in reserve" },
   { style: "balanced", label: "Balanced", text: "The strategist’s best guess" },
-  { style: "aggressive", label: "Aggressive", text: "An extra stop for speed" },
+  {
+    style: "aggressive",
+    label: "Aggressive",
+    text: "More stops, fresher tires",
+  },
 ];
+
+/** When a plan moves from wet tires to slicks, or null if it never does. */
+function dryLap({ stints }: RacePlan): number | null {
+  const i = stints.findIndex(({ compound }) => isDry(compound));
+  return i < 0 ? null : (stints[i - 1]?.endLap ?? 0);
+}
 
 function Stints({ plan, laps }: { plan: RacePlan; laps: number }) {
   return (
@@ -29,7 +39,7 @@ function Stints({ plan, laps }: { plan: RacePlan; laps: number }) {
             data-tire={compound}
             style={{ flexGrow: (endLap - from) / laps }}
           >
-            {TIRE_LABELS[compound]}
+            {compound === "intermediate" ? "Inter" : TIRE_LABELS[compound]}
             <span className={styles.stintLaps}>{endLap - from} laps</span>
           </span>
         );
@@ -55,6 +65,7 @@ export function StrategyScreen({
   const teamOf = new Map(entries.map((e) => [e.driver.id, e.teamId]));
   const startTires = grid.cars[0].compound;
   const wetStart = !isDry(startTires);
+  const dryFrom = dryLap(choices[own[0].entry.driver.id].balanced);
 
   useEffect(() => {
     window.scrollTo({ top: 0 });
@@ -73,7 +84,11 @@ export function StrategyScreen({
         <p>
           {track.circuit}, {track.laps} laps of {track.lengthKm.toFixed(3)} km.{" "}
           {wetStart
-            ? `The track is wet, so everyone starts on ${TIRE_NAMES[startTires]}.`
+            ? `The track is wet, so everyone starts on ${TIRE_NAMES[startTires]}. ${
+                dryFrom === null
+                  ? "Your strategist expects it to stay wet to the end."
+                  : `Your strategist expects it to be dry around lap ${dryFrom}.`
+              }`
             : `Dry start, with a ${Math.round(track.rainChance * 100)}% chance of rain here.`}
         </p>
       </header>
@@ -86,8 +101,8 @@ export function StrategyScreen({
         <h2>Pick a plan for each driver</h2>
         {wetStart && (
           <p className={styles.muted}>
-            These plans are for a dry track. Until you switch to one during the
-            race, the strategist decides when to stop.
+            The first stops depend on when the track dries. If that changes,
+            your strategist makes a new plan.
           </p>
         )}
         {own.map(({ entry, grid: slot }) => {

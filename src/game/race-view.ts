@@ -1,5 +1,5 @@
 import type { RaceCar, ResultRow } from "../sim/race-types.ts";
-import { createReport } from "../sim/race.ts";
+import { createReport, replan } from "../sim/race.ts";
 import type { Compound, Pace, PlanStyle } from "../sim/types.ts";
 import {
   canCallIn,
@@ -13,9 +13,9 @@ import {
 } from "./race-day.ts";
 import {
   describeDecision,
+  describeNextStop,
   raceMessages,
   surname,
-  TIRE_NAMES,
   type DecisionCard,
   type RaceMessage,
 } from "./race-messages.ts";
@@ -44,8 +44,7 @@ export interface DriverCard {
   /** Percent. */
   tireLife: number;
   pace: Pace;
-  /** Null after an unplanned stop, until a plan is picked again. */
-  plan: PlanStyle | null;
+  plan: PlanStyle;
   /** What the strategist will do if nobody says otherwise. */
   nextStop: string;
   /** Tires asked for at the next stop. */
@@ -137,7 +136,6 @@ export function raceView(race: LiveRace): RaceView {
       const index = order.findIndex((o) => o.car === car);
       const { place } = order[index];
       const row = lastLap(car);
-      const switched = race.queued.plan[id];
       const queued = race.queued.pit[id];
       const inOrder = state.order.indexOf(car);
       const behind = state.order[inOrder + 1];
@@ -153,7 +151,7 @@ export function raceView(race: LiveRace): RaceView {
         tireAge: row?.tireAge ?? 0,
         tireLife: Math.round(Math.max(0, 1 - (row?.tireWear ?? 0)) * 100),
         pace: race.queued.pace[id] ?? car.pace,
-        plan: switched?.style ?? (car.offPlan ? null : car.plan.style),
+        plan: race.queued.plan[id] ?? car.plan.style,
         nextStop: nextStop(race, car),
         calledIn: queued && queued !== "auto" ? queued : null,
         stopping: car.stops.at(-1) === state.lap && race.clock < car.totalTime,
@@ -189,18 +187,9 @@ export function raceView(race: LiveRace): RaceView {
 
 function nextStop(race: LiveRace, car: RaceCar): string {
   const switched = race.queued.plan[car.entry.driver.id];
-  const plan = switched ?? car.plan;
-  if (car.offPlan && !switched)
-    return "Off plan: stops when the tires are worn";
-  const stint = switched
-    ? Math.max(
-        0,
-        plan.stints.findIndex((s) => s.endLap > race.state.lap),
-      )
-    : car.stint;
-  const next = plan.stints[stint + 1];
-  if (!next) return "No more stops planned";
-  return `Next stop lap ${plan.stints[stint].endLap}, for ${TIRE_NAMES[next.compound]}`;
+  return switched
+    ? describeNextStop(replan(race.state, car, switched), 0)
+    : describeNextStop(car.plan, car.stint);
 }
 
 /** Damage counts once the leader has finished the lap it happened on. */

@@ -3,7 +3,8 @@ import type {
   Incident,
   PitStopRow,
 } from "../sim/race-types.ts";
-import type { Compound } from "../sim/types.ts";
+import { isDry } from "../sim/tires.ts";
+import type { Compound, RacePlan } from "../sim/types.ts";
 import { hasShown, lapsDone, type LiveRace } from "./race-day.ts";
 
 export const TIRE_NAMES: Record<Compound, string> = {
@@ -13,6 +14,18 @@ export const TIRE_NAMES: Record<Compound, string> = {
   intermediate: "intermediates",
   wet: "wets",
 };
+
+/** The stop after the given stint, in a few words. */
+export function describeNextStop({ stints }: RacePlan, stint: number): string {
+  const next = stints[stint + 1];
+  if (!next) return "No more stops planned";
+  const { compound, endLap } = stints[stint];
+  const tires = TIRE_NAMES[next.compound];
+  // Nobody can promise when a track dries.
+  return !isDry(compound) && isDry(next.compound)
+    ? `Next stop around lap ${endLap}, for ${tires} once it is dry`
+    : `Next stop lap ${endLap}, for ${tires}`;
+}
 
 export interface RaceMessage {
   id: string;
@@ -93,6 +106,11 @@ export function raceMessages(race: LiveRace): RaceMessage[] {
     if (!own(stop.driverId) || !hasShown(race, stop.driverId, stop.lap)) return;
     const text = stopText(stop, name(stop.driverId));
     messages.push({ id: `p${i}`, lap: stop.lap, text, own: true });
+  });
+  state.replans.forEach(({ driverId, lap, plan }, i) => {
+    if (!hasShown(race, driverId, lap)) return;
+    const text = `New plan for ${name(driverId)}. ${describeNextStop(plan, 0)}.`;
+    messages.push({ id: `n${i}`, lap, text, own: true });
   });
   // The flags and the sky are plain to see, so these need no waiting.
   state.conditions.forEach((now, i) => {

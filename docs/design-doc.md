@@ -269,6 +269,8 @@ Qualifying is simulated from car, driver and track, and sets the grid. The strat
 
 A better strategist makes more accurate recommendations.
 
+On a wet track, the plans start on the tires the conditions call for and include the change to slicks when the strategist expects the track to dry. After any stop that was not planned, or if the track stays wet for longer than expected, the strategist makes a new plan for the rest of the race.
+
 ### During the race
 
 The screen shows the track, running order, tire wear, gaps and messages from the race engineers. The player can pause or change speed at any time, and can always:

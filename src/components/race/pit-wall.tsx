@@ -28,7 +28,7 @@ function Switch<T extends string>({
 }: {
   label: string;
   options: [T, string][];
-  value: T | null;
+  value: T;
   onChange: (value: T) => void;
 }) {
   return (

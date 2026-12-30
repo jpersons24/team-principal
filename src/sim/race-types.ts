@@ -124,7 +124,8 @@ export interface RaceCommands {
   pace?: Record<string, Pace>;
   /** Pit this lap. "auto" lets the strategist pick the tires. */
   pit?: Record<string, Compound | "auto">;
-  plan?: Record<string, RacePlan>;
+  /** Switch to a plan of this style, made for the rest of the race. */
+  plan?: Record<string, PlanStyle>;
   /** Drivers told to let their teammate past. */
   letPast?: string[];
   /** Answers to pending incidents, by incident id. The advice is the default. */
@@ -158,8 +159,8 @@ export interface RaceCar {
   compoundsUsed: Compound[];
   plan: RacePlan;
   stint: number;
-  /** True once events have made the original plan useless. */
-  offPlan: boolean;
+  /** The plan the car started the race on, for the reports. */
+  firstPlan: RacePlan;
   pace: Pace;
   /** Seconds per lap lost to damage. */
   damage: number;
@@ -191,4 +192,6 @@ export interface RaceState {
   pitStops: PitStopRow[];
   incidents: Incident[];
   conditions: ConditionsRow[];
+  /** New plans for the player's cars that the race forced on them. */
+  replans: { driverId: string; lap: number; plan: RacePlan }[];
 }

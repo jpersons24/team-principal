@@ -74,8 +74,8 @@ export type Pace = "push" | "hold" | "save";
 export type PlanStyle = "safe" | "balanced" | "aggressive";
 
 export interface Stint {
-  compound: DryCompound;
-  /** Last lap of the stint. */
+  compound: Compound;
+  /** Last lap of the stint. On wet tires this is a forecast. */
   endLap: number;
 }
 

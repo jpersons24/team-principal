@@ -72,7 +72,6 @@ export interface LiveRace {
   > & {
     letPast: string[];
   };
-  choices: Record<string, Record<PlanStyle, RacePlan>>;
   /** When the winner took the flag. */
   wonAt: number | null;
   /** True once every car is home. */
@@ -105,7 +104,6 @@ export function startRace(
     lapEnd: 0,
     legs: Object.fromEntries(state.cars.map((c) => [c.entry.driver.id, []])),
     queued: noOrders(),
-    choices,
     wonAt: null,
     over: false,
   };
@@ -309,12 +307,15 @@ export function callIn(
   else delete race.queued.pit[driverId];
 }
 
+/** Asks for a new plan of another style. Picking the current one calls it off. */
 export function switchPlan(
   race: LiveRace,
   driverId: string,
   style: PlanStyle,
 ): void {
-  race.queued.plan[driverId] = race.choices[driverId][style];
+  const car = race.state.cars.find((c) => c.entry.driver.id === driverId)!;
+  if (car.plan.style === style) delete race.queued.plan[driverId];
+  else race.queued.plan[driverId] = style;
 }
 
 /** Tells a driver to let the teammate right behind them through. */
