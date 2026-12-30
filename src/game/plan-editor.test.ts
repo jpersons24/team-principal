@@ -196,7 +196,9 @@ describe("racing on an edited plan", () => {
     const race = startRace(setup(3), { [id]: plan(SOFTS) });
     const card = () => raceView(race).drivers.find((d) => d.driverId === id)!;
     expect(card().plan).toBeNull();
-    expect(card().nextStop).toBe("Your own plan. Next stop lap 16, for softs");
+    expect(card().plan).toBeNull();
+    expect(card().stints[0].endLap).toBe(16);
+    expect(card().stints[1].compound).toBe("soft");
     switchPlan(race, id, "balanced");
     expect(card().plan).toBe("balanced");
     // A second click changes nothing.

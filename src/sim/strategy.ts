@@ -7,6 +7,7 @@ import {
   wearPenalty,
   wearPerLap,
 } from "./tires.ts";
+import { STOP_TIME, usualTraffic } from "./traffic.ts";
 import type {
   Compound,
   DryCompound,
@@ -30,6 +31,8 @@ export interface Situation {
   used: Compound[];
   /** The wet laps to come, and none on a dry track. */
   wetStints: Stint[];
+  /** Seconds lost to other cars after a stop on that lap. Else the usual. */
+  traffic?: (lap: number, tires: Compound) => number;
 }
 
 const ON_THE_GRID: Situation = { lap: 0, wear: 0, used: [], wetStints: [] };
@@ -77,7 +80,7 @@ export function forecastWetStints(
 interface Candidate {
   compounds: DryCompound[];
   stops: number;
-  /** Expected seconds lost to tires and stops. */
+  /** Expected seconds lost to tires, stops and the traffic after them. */
   cost: number;
   /** Wear at the end of each stint. */
   wear: number;
@@ -117,11 +120,14 @@ function evaluate(
     i === 0 ? Math.max(1, (wear - startWear) / rate) : wear / rate,
   );
   const stops = compounds.length - 1;
+  const scale = track.baseLap / 90;
   const cost = compounds.reduce(
     (sum, c, i) =>
       sum +
-      laps[i] * (compoundPenalty(c, 0) + (i ? laterPenalty : firstPenalty)),
-    stops * (track.pitLoss + 2.8),
+      scale *
+        laps[i] *
+        (compoundPenalty(c, 0) + (i ? laterPenalty : firstPenalty)),
+    stops * (track.pitLoss + STOP_TIME + usualTraffic(track)),
   );
   return { compounds, stops, cost, wear, laps };
 }
@@ -227,7 +233,7 @@ export function estimatePlan(
   now: { lap: number; wear: number } = { lap: 0, wear: 0 },
 ): { seconds: number; wear: number[] } {
   const scale = track.baseLap / 90;
-  let seconds = (stints.length - 1) * (track.pitLoss + 2.8);
+  let seconds = (stints.length - 1) * (track.pitLoss + STOP_TIME);
   const wear = stints.map(({ compound, endLap }, i) => {
     let worn = i === 0 ? now.wear : 0;
     for (
@@ -251,12 +257,6 @@ export interface TimedPlan {
 }
 
 /**
- * Seconds a stop costs on top of the pit lane, stuck behind slower cars on the
- * way back. Measured over simulated races: the harder it is to pass, the more.
- */
-const trafficCost = (track: Track) => Math.max(1, 9 - 10 * track.overtaking);
-
-/**
  * What a plan costs from here, traffic after the stops included, with a stop on
  * the next lap that much cheaper.
  */
@@ -265,12 +265,19 @@ export function timePlan(
   entry: RaceEntry,
   stints: Stint[],
   wetness: number[],
-  now: Pick<Situation, "lap" | "wear">,
+  now: Pick<Situation, "lap" | "wear" | "traffic">,
   stopNowSaves = 0,
 ): number {
   const { seconds } = estimatePlan(track, entry, stints, wetness, now);
   const stopsNow = stints.length > 1 && stints[0].endLap === now.lap + 1;
-  const traffic = (stints.length - 1) * trafficCost(track);
+  const traffic = stints
+    .slice(1)
+    .reduce(
+      (sum, { compound }, i) =>
+        sum +
+        (now.traffic?.(stints[i].endLap, compound) ?? usualTraffic(track)),
+      0,
+    );
   return seconds + traffic - (stopsNow ? stopNowSaves : 0);
 }
 

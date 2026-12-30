@@ -1,6 +1,12 @@
-import { createRace, fastestFromGrid, fastestFromHere } from "../sim/race.ts";
+import {
+  createRace,
+  fastestFromGrid,
+  fastestFromHere,
+  trafficFor,
+} from "../sim/race.ts";
 import type { RaceCar, RaceSetup } from "../sim/race-types.ts";
 import { timePlan, type TimedPlan } from "../sim/strategy.ts";
+import { rejoinAfter } from "../sim/traffic.ts";
 import type { PlanStyle, RacePlan, Stint } from "../sim/types.ts";
 import {
   comingStop,
@@ -76,6 +82,12 @@ export interface FastestFromHere {
   text: string;
   /** Seconds the driver's own plan should lose to it. */
   slower: number;
+  /** Where a stop at the first chance should put the driver. */
+  rejoin: {
+    position: number;
+    /** Nobody is ahead of the leader. */
+    behind: { code: string; gap: string } | null;
+  };
 }
 
 function inWords(stints: Stint[], nextLap: number): string {
@@ -88,7 +100,13 @@ function inWords(stints: Stint[], nextLap: number): string {
 }
 
 /** The view asks several times a second, but the answer only changes by lap. */
-const known = new WeakMap<RaceCar, { key: string; plans: TimedPlan[] }>();
+interface Known {
+  key: string;
+  plans: TimedPlan[];
+  traffic: ReturnType<typeof trafficFor>;
+  rejoin: FastestFromHere["rejoin"];
+}
+const known = new WeakMap<RaceCar, Known>();
 
 /** Null while a stop the player called is still on its way. */
 export function fastestRest(
@@ -106,15 +124,36 @@ export function fastestRest(
   const key = [lap, car.compound, car.tireWear, saves, wetness].join();
   let found = known.get(car);
   if (found?.key !== key) {
-    found = { key, plans: fastestFromHere(before, car, wetness, saves) };
+    const { position, ahead } = rejoinAfter(
+      before,
+      car,
+      lap - 1,
+      lap,
+      car.compound,
+      track.pitLoss - saves,
+    );
+    found = {
+      key,
+      plans: fastestFromHere(before, car, wetness, saves),
+      traffic: trafficFor(before, car, saves),
+      rejoin: {
+        position,
+        behind: ahead && {
+          code: ahead.car.entry.driver.code,
+          gap: ahead.gap.toFixed(1),
+        },
+      },
+    };
     known.set(car, found);
   }
   const [best] = found.plans;
-  const now = { lap: lap - 1, wear: car.tireWear };
+  const { traffic, rejoin } = found;
+  const now = { lap: lap - 1, wear: car.tireWear, traffic };
   const left = plan.filter((stint) => stint.endLap >= lap);
   const own = timePlan(track, car.entry, left, wetness, now, saves);
   return {
     text: inWords(best.stints, lap),
     slower: Math.max(0, Math.round(own - best.seconds)),
+    rejoin,
   };
 }

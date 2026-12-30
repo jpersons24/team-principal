@@ -9,8 +9,10 @@ import type {
   RaceState,
   SafetyCarCall,
 } from "./race-types.ts";
+import { isLow, paceDeficit, passChance } from "./race-pace.ts";
 import { gaussian, rngFor } from "./rng.ts";
 import {
+  estimatePlan,
   fastestPlans,
   forecastWetStints,
   recommendPlans,
@@ -25,6 +27,12 @@ import {
   wearPenalty,
   wearPerLap,
 } from "./tires.ts";
+import {
+  compareTraffic,
+  rejoinAfter,
+  TRAFFIC_LAPS,
+  usualTraffic,
+} from "./traffic.ts";
 import type {
   Compound,
   Pace,
@@ -33,7 +41,6 @@ import type {
   RacePlan,
   ResultRow,
   Stint,
-  Track,
 } from "./types.ts";
 import { createWeather, nextWetness, type LapWeather } from "./weather.ts";
 
@@ -95,27 +102,6 @@ const INCIDENT_KINDS: IncidentKind[] = [
   "slow-stop",
   "teammates-fighting",
 ];
-
-const isLow = (morale: number) => morale < 40;
-
-/** Seconds per lap this car and driver lose to a perfect pair. */
-export function paceDeficit(
-  entry: RaceEntry,
-  track: Track,
-  wetness: number,
-): number {
-  const { aero, engine } = entry.car;
-  const car = track.aeroWeight * aero + (1 - track.aeroWeight) * engine;
-  const morale = entry.morale >= 70 ? -0.04 : isLow(entry.morale) ? 0.12 : 0;
-  return (
-    (track.baseLap / 90) *
-      ((100 - car) * 0.045 +
-        (100 - entry.driver.ratings.pace) * 0.022 +
-        (100 - entry.raceEngineer) * 0.003) +
-    (100 - entry.driver.ratings.wetWeather) * 0.04 * wetness +
-    morale
-  );
-}
 
 function noise(entry: RaceEntry): number {
   return 0.12 + (100 - entry.driver.ratings.consistency) * 0.006;
@@ -180,8 +166,40 @@ export function fastestFromHere(
   stopNowSaves: number,
 ): TimedPlan[] {
   const { track } = state.setup;
-  const now = situationOf(state, car);
+  const now = {
+    ...situationOf(state, car),
+    traffic: trafficFor(state, car, stopNowSaves),
+  };
   return fastestPlans(track, car.entry, wetness, now, stopNowSaves);
+}
+
+/**
+ * What the cars around it cost a car after a stop. For stops a few laps away
+ * that comes from where everyone is now, and for later ones it is the usual.
+ */
+export function trafficFor(
+  state: RaceState,
+  car: RaceCar,
+  stopNowSaves = 0,
+): (lap: number, tires: Compound) => number {
+  const { lap: done, setup, weather } = state;
+  const { track } = setup;
+  const usual = usualTraffic(track);
+  const known = new Map<string, number>();
+  return (lap, tires) => {
+    // On a wet track nobody can tell how quick the others will be.
+    const dry = isDry(car.compound) && isDry(tires);
+    if (lap > done + TRAFFIC_LAPS || !dry || weather[done].wetness > 0) {
+      return usual;
+    }
+    const key = `${lap} ${tires}`;
+    const pitLoss = track.pitLoss - (lap === done + 1 ? stopNowSaves : 0);
+    const seconds =
+      known.get(key) ??
+      compareTraffic(track, rejoinAfter(state, car, done, lap, tires, pitLoss));
+    known.set(key, seconds);
+    return seconds;
+  };
 }
 
 /** Where a car stands, for a new plan. See replan for the tires. */
@@ -313,6 +331,7 @@ export function createRace(setup: RaceSetup): RaceState {
     conditions: [],
     safetyCars: [],
     swaps: [],
+    movedStops: [],
     answers: {},
     planned: {},
     caution: null,
@@ -339,6 +358,7 @@ export function copyRace(state: RaceState): RaceState {
     conditions: [...state.conditions],
     safetyCars: [...state.safetyCars],
     swaps: [...state.swaps],
+    movedStops: [...state.movedStops],
     replans: [...state.replans],
   };
 }
@@ -480,6 +500,52 @@ function waitForDryTrack(state: RaceState, car: RaceCar): void {
   if (!isDry(next) && !suits(car.compound, wetness)) return;
   if (car.plan.custom) moveNextStop(car, state.lap + 1);
   else takeNewPlan(state, car, replan(state, car, car.plan.style));
+}
+
+/** Laps a stop can be put off or brought forward to stay out of traffic. */
+const TRAFFIC_WINDOW = 3;
+/** Seconds it has to save. */
+const WORTH_MOVING = 1;
+
+/**
+ * Shortly before a stop, the strategist looks at who the car would come out
+ * behind, and picks a better lap if there is one. Tires that wear out in the
+ * meantime count as well. Plans the player has edited stay as they are.
+ */
+function avoidTraffic(state: RaceState, car: RaceCar): void {
+  const { setup, lap, weather } = state;
+  const { track } = setup;
+  const next = car.plan.stints[car.stint + 1];
+  if (!next || car.plan.custom || car.pitRequest || car.puncture) return;
+  if (state.safetyCarLaps > 0 || weather[lap - 1].wetness > 0) return;
+  const stop = car.plan.stints[car.stint].endLap;
+  if (stop < lap || stop - lap > TRAFFIC_WINDOW) return;
+  if (!isDry(car.compound) || !isDry(next.compound)) return;
+
+  const now = { lap: lap - 1, wear: car.tireWear };
+  const dry = weather.map(() => 0);
+  const traffic = trafficFor({ ...state, lap: lap - 1 }, car);
+  const costAt = (endLap: number) => {
+    const [first, ...rest] = planLeft(car);
+    const stints = [{ ...first, endLap }, ...rest];
+    const { seconds, wear } = estimatePlan(track, car.entry, stints, dry, now);
+    // No help if the tires cannot get there, or the next ones to their stop.
+    return wear[0] > 1 || wear[1] > 1.02
+      ? Infinity
+      : seconds + traffic(endLap, next.compound);
+  };
+  let best = { lap: stop, cost: costAt(stop) - WORTH_MOVING };
+  if (best.cost === Infinity) return;
+  const latest = Math.min(stop + TRAFFIC_WINDOW, next.endLap - 4);
+  for (let n = lap + 1; n <= latest; n++) {
+    const cost = n === stop ? Infinity : costAt(n);
+    if (cost < best.cost) best = { lap: n, cost };
+  }
+  if (best.lap === stop) return;
+  moveNextStop(car, best.lap);
+  if (!car.isPlayer) return;
+  const driverId = car.entry.driver.id;
+  state.movedStops.push({ driverId, lap, from: stop, to: best.lap });
 }
 
 /** The next tires in an edited plan still do for a stop on this lap. */
@@ -772,8 +838,7 @@ function resolvePasses(state: RaceState, outcomes: LapOutcome[]): LapOutcome[] {
       const chance =
         state.lap === 1
           ? 0.4
-          : track.overtaking *
-            Math.min(1.4, 0.2 + advantage * 0.6) *
+          : passChance(track, advantage) *
             (defender.car.pace === "defend" ? DEFENDED : 1);
       if (troubled || (rng() < chance && !holdsBack)) {
         slot--;
@@ -833,8 +898,11 @@ function safetyCarLap(state: RaceState): LapOutcome[] {
 function holdOrder(state: RaceState, outcomes: LapOutcome[]): LapOutcome[] {
   const total = (o: LapOutcome) => o.car.totalTime + o.time;
   const now = total(outcomes[0]);
-  const shareOf = ({ car, time, pit }: LapOutcome) =>
-    (now - car.totalTime) / (time - pit);
+  const shareOf = ({ car, time, pit }: LapOutcome) => {
+    const since = now - car.totalTime;
+    // Below 0 for lapped cars yet to start this lap, whatever its time will be.
+    return since / (since < 0 ? state.setup.track.baseLap : time - pit);
+  };
   state.caution = {
     time: now,
     shares: Object.fromEntries(
@@ -1033,7 +1101,10 @@ export function advanceLap(
   }
 
   state.lap++;
-  for (const car of state.order) waitForDryTrack(state, car);
+  for (const car of state.order) {
+    waitForDryTrack(state, car);
+    avoidTraffic(state, car);
+  }
   state.planned = Object.fromEntries(
     state.order
       .filter((car) => car.isPlayer)

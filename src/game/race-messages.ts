@@ -146,6 +146,12 @@ export function raceMessages(race: LiveRace): RaceMessage[] {
     const text = `${name(driverId)} let ${name(teammateId)} through.`;
     messages.push({ id: `t${lap}-${driverId}`, lap, text, own: true });
   }
+  state.movedStops.forEach(({ driverId, lap, from, to }, i) => {
+    // Decided as the lap begins, so the driver has to have started it.
+    if (lap > 1 && !hasShown(race, driverId, lap - 1)) return;
+    const text = `${name(driverId)} will stop on lap ${to} instead of ${from}, to come out in less traffic.`;
+    messages.push({ id: `m${i}`, lap, text, own: true });
+  });
   // The flags and the sky are plain to see, so these need no waiting.
   state.conditions.forEach((now, i) => {
     const before = state.conditions[i - 1];

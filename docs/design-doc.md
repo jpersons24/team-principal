@@ -285,7 +285,7 @@ Qualifying is simulated from car, driver and track, and sets the grid. The strat
 - **Balanced:** the strategist’s best estimate of the fastest race
 - **Aggressive:** softer tires and more stops, faster but riskier
 
-A better strategist makes more accurate recommendations.
+A better strategist makes more accurate recommendations. Every plan weighs the time lost as tires wear against the time a stop costs, including the traffic a driver usually comes out in.
 
 Next to the plans, the page shows the fastest strategy on paper for each number of stops, how far off it each plan is, and roughly how many stops the rivals are thinking of. It never gives away what a single rival will do. The times allow for the usual traffic after a stop, but safety cars and rain can change them.
 
@@ -293,7 +293,9 @@ The player can also edit a plan: change the tires of a stint, move a stop, or ad
 
 The strategy page lines up the expected weather, the state of the track and each driver's tires on one timeline. The forecast shows when rain may come, how heavy it could be and how likely it is. It can be a few laps off, rain with a low chance may not come at all, and it gets more certain as the rain gets closer. The same timeline stays on screen during the race.
 
-On a wet track, the plans start on the tires the conditions call for and include the change to slicks when the strategist expects the track to dry. After any stop that was not planned, or if the track stays wet for longer than expected, the strategist makes a new plan for the rest of the race.
+On a wet track, the plans start on the tires the conditions call for and include the change to slicks when the strategist expects the track to dry. In the last laps before a planned stop, the strategist looks at the cars the driver would come out behind, and moves the stop by up to three laps if that avoids traffic. Rivals do the same. Plans the player has edited are left alone.
+
+After any stop that was not planned, or if the track stays wet for longer than expected, the strategist makes a new plan for the rest of the race.
 
 ### During the race
 
@@ -304,7 +306,9 @@ The screen shows the track, weather, how dry the track is, running order, tire w
 - Tell a driver to push, hold pace, save the car or defend. Defending makes it harder for the car behind to pass, but wears the tires faster
 - Give team orders, such as letting a teammate past. The order stands until the teammate is through, which happens as soon as they are within two seconds. The driver then stays behind for three laps
 
-The strategy panel also shows the fastest way to finish the race from the current lap, and how far off it the driver's own plan is. Each driver's last lap time comes with the change from the lap before.
+Each driver has a panel with their tires and the life left in them, the gaps, lap times, orders and strategy, all in view at once. On a laptop or larger screen the whole race fits on one page without scrolling.
+
+The panel shows where a stop now should put the driver, and behind whom. It also shows the fastest way to finish the race from the current lap, and how far off it the driver's own plan is. Each driver's last lap time comes with the change from the lap before.
 
 ### Incidents
 

@@ -106,8 +106,7 @@ export function RaceScreen({
 
       <div className={styles.weather}>
         <ConditionsBar conditions={view.conditions} />
-        <details className={styles.forecast} open>
-          <summary>Forecast and strategies</summary>
+        <div className={styles.forecast}>
           <RaceTimeline
             forecast={view.forecast}
             laps={view.laps}
@@ -118,7 +117,7 @@ export function RaceScreen({
               stints: driver.tireHistory,
             }))}
           />
-        </details>
+        </div>
       </div>
 
       <section className={styles.board} aria-label="Running order">

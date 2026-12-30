@@ -206,6 +206,8 @@ export interface RaceState {
   safetyCars: SafetyCarCall[];
   /** Places given up to a teammate on the pit wall's orders. */
   swaps: { lap: number; driverId: string; teammateId: string }[];
+  /** Stops of the player's cars that the strategist moved to avoid traffic. */
+  movedStops: { driverId: string; lap: number; from: number; to: number }[];
   /** Answers given ahead to incidents of the current lap. */
   answers: Record<number, DecisionOption>;
   /** The player's plans as the latest lap began, from the tires then in use. */

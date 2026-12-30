@@ -576,11 +576,13 @@ describe("under a safety car", () => {
         if (call <= race.state.lap) {
           sameLap++;
           expect(comingStop(race, id)).toMatchObject({ lap: call });
-          expect(
-            race.state.pitStops.find(
-              (s) => s.driverId === id && s.lap === call,
-            )!.timeLost,
-          ).toBeLessThan(race.state.setup.track.pitLoss);
+          const stop = race.state.pitStops.find(
+            (s) => s.driverId === id && s.lap === call,
+          )!;
+          // Without the time in the box, as any crew can make a mistake.
+          expect(stop.timeLost - stop.stopTime).toBeLessThan(
+            race.state.setup.track.pitLoss * 0.6,
+          );
         }
         // Shown as called, whichever lap it is for.
         expect(comingStop(race, id)).toMatchObject({ lap: call, called: true });

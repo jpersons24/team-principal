@@ -36,7 +36,6 @@ import {
 } from "./race-day.ts";
 import {
   describeDecision,
-  describeNextStop,
   raceMessages,
   surname,
   type DecisionCard,
@@ -102,8 +101,6 @@ export interface DriverCard {
   styleStops: Record<PlanStyle, number> | null;
   /** The whole race on tires: what has been, then the plan. */
   tireHistory: Stint[];
-  /** In a few words, for when nothing is about to happen. */
-  nextStop: string;
   /** A stop that is on its way. */
   box: BoxCard | null;
   /** The lap at the end of which a driver called now would stop, if any. */
@@ -447,7 +444,6 @@ function pitWall(race: LiveRace, car: RaceCar, place: Place) {
       latest: Math.min(laps - 1, (plan[i + 1]?.endLap ?? laps) - 1),
     };
   });
-  const own = racing && !currentStyle(race, id) ? "Your own plan. " : "";
   const isDone = (s: { driverId: string; lap: number }) =>
     s.driverId === id &&
     (s.lap < onLap || (s.lap === onLap && place.status === "pits"));
@@ -464,7 +460,6 @@ function pitWall(race: LiveRace, car: RaceCar, place: Place) {
       plan.some((stint, i) => stint.endLap - from(i) >= 2),
     styleStops: racing ? stopsByStyle(race, id) : null,
     tireHistory: [...past, ...stints],
-    nextStop: plan.length > 0 ? own + describeNextStop({ stints }, 0) : "",
     box: stop && {
       ...stop,
       thisLap: stop.lap === onLap,
