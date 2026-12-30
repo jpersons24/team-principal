@@ -1,6 +1,11 @@
 import type { Compound, DryCompound, Pace, RaceEntry, Track } from "./types.ts";
 
 export const DRY_COMPOUNDS: DryCompound[] = ["soft", "medium", "hard"];
+export const ALL_COMPOUNDS: Compound[] = [
+  ...DRY_COMPOUNDS,
+  "intermediate",
+  "wet",
+];
 
 /** Distance until a tire is worn out, at an average track and hold pace. */
 const LIFE_KM: Record<Compound, number> = {

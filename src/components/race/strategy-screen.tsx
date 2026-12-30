@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { strategyChoices } from "@/game/race-day";
+import { strategyChoices, tireLives } from "@/game/race-day";
 import { TIRE_NAMES } from "@/game/race-messages";
 import { createRace } from "@/sim/race";
 import type { RaceSetup } from "@/sim/race-types";
@@ -105,6 +105,26 @@ export function StrategyScreen({
             your strategist makes a new plan.
           </p>
         )}
+        <div className={styles.tireGuide}>
+          <h3>How long tires last here</h3>
+          <dl>
+            {tireLives(setup).map(({ compound, pushing, saving }) => (
+              <div key={compound}>
+                <dt>
+                  <Tire compound={compound} />
+                  <span aria-hidden>{TIRE_LABELS[compound]}</span>
+                </dt>
+                <dd>
+                  {pushing}–{saving} laps
+                </dd>
+              </div>
+            ))}
+          </dl>
+          <p className={styles.muted}>
+            From pushing all the way to saving them, on the track they are made
+            for. Worn tires get slower well before the end.
+          </p>
+        </div>
         {own.map(({ entry, grid: slot }) => {
           const { id, name } = entry.driver;
           return (

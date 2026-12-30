@@ -230,6 +230,40 @@
   gap: 1.5rem;
 }
 
+.tireGuide h3 {
+  font-weight: 650;
+}
+
+.tireGuide dl {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  margin-block: 0.6rem;
+  border-block: 1px solid var(--line);
+}
+
+.tireGuide dl > div {
+  padding-block: 0.7rem;
+}
+
+.tireGuide dt {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.tireGuide dd {
+  margin-top: 0.2rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.tireGuide p {
+  font-size: 0.9rem;
+}
+
 .planSet {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -876,6 +910,20 @@
 
   .beforeMap {
     height: auto;
+  }
+
+  .tireGuide dl {
+    grid-template-columns: 1fr;
+  }
+
+  .tireGuide dl > div {
+    display: flex;
+    justify-content: space-between;
+    padding-block: 0.4rem;
+  }
+
+  .tireGuide dd {
+    margin-top: 0;
   }
 
   .race {

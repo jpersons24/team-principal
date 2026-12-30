@@ -8,6 +8,7 @@ import type {
 } from "../sim/race-types.ts";
 import { advanceLap, createRace, plansFor } from "../sim/race.ts";
 import { createEntries, raceSeed } from "../sim/season.ts";
+import { ALL_COMPOUNDS, isDry, wearPerLap } from "../sim/tires.ts";
 import type {
   Compound,
   Pace,
@@ -46,6 +47,36 @@ export function strategyChoices(
       ),
     ]),
   );
+}
+
+export interface TireLife {
+  compound: Compound;
+  /** Laps until worn out when pushing all the way. */
+  pushing: number;
+  /** Laps until worn out when saving the tires all the way. */
+  saving: number;
+}
+
+/**
+ * How long each tire should last the player's drivers at this track, on the
+ * surface it is made for.
+ */
+export function tireLives({
+  track,
+  entries,
+  playerDriverIds,
+}: RaceSetup): TireLife[] {
+  const own = entries.filter((e) => playerDriverIds?.includes(e.driver.id));
+  return ALL_COMPOUNDS.map((compound) => {
+    const wetness = isDry(compound) ? 0 : 0.5;
+    const laps = (pace: Pace) =>
+      own.map((e) => 1 / wearPerLap(compound, track, e, pace, wetness));
+    return {
+      compound,
+      pushing: Math.floor(Math.min(...laps("push"))),
+      saving: Math.floor(Math.max(...laps("save"))),
+    };
+  });
 }
 
 /** One car's trip around the track. */

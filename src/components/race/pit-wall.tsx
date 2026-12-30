@@ -1,13 +1,12 @@
 "use client";
 
 import type { DriverCard } from "@/game/race-view";
-import { DRY_COMPOUNDS } from "@/sim/tires";
-import type { Compound, Pace, PlanStyle } from "@/sim/types";
+import { ALL_COMPOUNDS } from "@/sim/tires";
+import type { Pace, PlanStyle } from "@/sim/types";
 import styles from "./race.module.css";
 import type { RaceStore } from "./race-store";
 import { Tire, TIRE_LABELS } from "./tire";
 
-const TIRES: Compound[] = [...DRY_COMPOUNDS, "intermediate", "wet"];
 const PACES: [Pace, string][] = [
   ["save", "Save"],
   ["hold", "Hold"],
@@ -120,7 +119,7 @@ export function PitWallCard({
           <div className={styles.control} role="group" aria-label="Pit for">
             <span className={styles.controlLabel}>Pit for</span>
             <div className={styles.pitButtons}>
-              {TIRES.map((tires) => {
+              {ALL_COMPOUNDS.map((tires) => {
                 const on = driver.calledIn === tires;
                 return (
                   <button

@@ -16,6 +16,7 @@ import {
   setPace,
   startRace,
   strategyChoices,
+  tireLives,
   type LiveRace,
 } from "./race-day";
 import { raceView } from "./race-view";
@@ -173,6 +174,26 @@ describe("playing a race live", () => {
       race.state.cars.find((c) => c.entry.driver.id === id)!.plan;
     expect(planOf(ids[0])).toEqual(choices[ids[0]].aggressive);
     expect(planOf(ids[1])).toEqual(choices[ids[1]].balanced);
+  });
+});
+
+describe("tire guide", () => {
+  it("matches how tires wear in a race", () => {
+    const [id] = SAMPLE_PLAYER_TEAM.driverIds;
+    const guide = tireLives(setup(3));
+    const [soft, medium, hard] = guide;
+    expect(guide.every((t) => t.pushing < t.saving)).toBe(true);
+    expect(soft.saving).toBeLessThan(medium.saving);
+    expect(medium.saving).toBeLessThan(hard.saving);
+
+    const race = startRace(setup(3), {});
+    play(race);
+    const dry = race.state.conditions.every((c) => c.wetness === 0);
+    expect(dry).toBe(true);
+    for (const row of race.state.laps.filter((l) => l.driverId === id)) {
+      const life = guide.find((t) => t.compound === row.compound)!;
+      if (row.tireAge < life.pushing) expect(row.tireWear).toBeLessThan(1);
+    }
   });
 });
 
