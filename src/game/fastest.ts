@@ -6,9 +6,11 @@ import {
 } from "../sim/race.ts";
 import type { RaceCar, RaceSetup } from "../sim/race-types.ts";
 import { timePlan, type TimedPlan } from "../sim/strategy.ts";
+import { isWorthwhile, possibleRepair } from "../sim/repairs.ts";
 import { rejoinAfter } from "../sim/traffic.ts";
 import type { PlanStyle, RacePlan, Stint } from "../sim/types.ts";
 import {
+  carOf,
   comingStop,
   planStart,
   underSafetyCar,
@@ -82,12 +84,13 @@ export interface FastestFromHere {
   text: string;
   /** Seconds the driver's own plan should lose to it. */
   slower: number;
-  /** Where a stop at the first chance should put the driver. */
-  rejoin: {
-    position: number;
-    /** Nobody is ahead of the leader. */
-    behind: { code: string; gap: string } | null;
-  };
+}
+
+/** Where a stop should put a driver. */
+export interface Rejoin {
+  position: number;
+  /** Nobody is ahead of the leader. */
+  behind: { code: string; gap: string } | null;
 }
 
 function inWords(stints: Stint[], nextLap: number): string {
@@ -104,7 +107,6 @@ interface Known {
   key: string;
   plans: TimedPlan[];
   traffic: ReturnType<typeof trafficFor>;
-  rejoin: FastestFromHere["rejoin"];
 }
 const known = new WeakMap<RaceCar, Known>();
 
@@ -124,36 +126,60 @@ export function fastestRest(
   const key = [lap, car.compound, car.tireWear, saves, wetness].join();
   let found = known.get(car);
   if (found?.key !== key) {
-    const { position, ahead } = rejoinAfter(
-      before,
-      car,
-      lap - 1,
-      lap,
-      car.compound,
-      track.pitLoss - saves,
-    );
     found = {
       key,
       plans: fastestFromHere(before, car, wetness, saves),
       traffic: trafficFor(before, car, saves),
-      rejoin: {
-        position,
-        behind: ahead && {
-          code: ahead.car.entry.driver.code,
-          gap: ahead.gap.toFixed(1),
-        },
-      },
     };
     known.set(car, found);
   }
   const [best] = found.plans;
-  const { traffic, rejoin } = found;
-  const now = { lap: lap - 1, wear: car.tireWear, traffic };
+  const { traffic } = found;
+  const repair = possibleRepair(car.wounds);
+  const now = { lap: lap - 1, wear: car.tireWear, traffic, repair };
   const left = plan.filter((stint) => stint.endLap >= lap);
   const own = timePlan(track, car.entry, left, wetness, now, saves);
   return {
     text: inWords(best.stints, lap),
     slower: Math.max(0, Math.round(own - best.seconds)),
-    rejoin,
   };
+}
+
+const rejoins = new WeakMap<RaceCar, { key: string; rejoin: Rejoin }>();
+
+/**
+ * Where the driver comes out from the stop that is on its way, or else from one
+ * at the first chance. Null once it is too late in the race to stop.
+ */
+export function nextRejoin(race: LiveRace, driverId: string): Rejoin | null {
+  const { state, past } = race;
+  const { track } = state.setup;
+  const lap = comingStop(race, driverId)?.lap ?? planStart(race, driverId).lap;
+  if (lap >= track.laps) return null;
+  const before = past.get(lap)?.before ?? state;
+  const car = before.cars[carOf(race, driverId).index];
+  const cheap = underSafetyCar(race);
+  const key = `${lap} ${cheap}`;
+  const found = rejoins.get(car);
+  if (found?.key === key) return found.rejoin;
+
+  const fixing = isWorthwhile(car.wounds, track.laps - lap);
+  const { position, ahead } = rejoinAfter(
+    before,
+    car,
+    before.lap,
+    lap,
+    car.compound,
+    track.pitLoss * (cheap ? 0.5 : 1) +
+      (fixing ? possibleRepair(car.wounds).seconds : 0),
+  );
+  const rejoin = {
+    position,
+    behind: ahead && {
+      code: ahead.car.entry.driver.code,
+      gap: ahead.gap.toFixed(1),
+    },
+  };
+  rejoins.set(car, { key, rejoin });
+  return rejoin;
 }

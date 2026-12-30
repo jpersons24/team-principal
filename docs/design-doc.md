@@ -308,7 +308,7 @@ The screen shows the track, weather, how dry the track is, running order, tire w
 
 Each driver has a panel with their tires and the life left in them, the gaps, lap times, orders and strategy, all in view at once. On a laptop or larger screen the whole race fits on one page without scrolling.
 
-The panel shows where a stop now should put the driver, and behind whom. It also shows the fastest way to finish the race from the current lap, and how far off it the driver's own plan is. Each driver's last lap time comes with the change from the lap before.
+The panel always shows where a stop should put the driver, and behind whom. It also shows the fastest way to finish the race from the current lap, and how far off it the driver's own plan is. Each driver's last lap time comes with the change from the lap before.
 
 ### Incidents
 
@@ -329,6 +329,8 @@ If a call to the pits looks like a big mistake, the race also pauses so the stra
 Every safety car has a cause that the radio and the prompt name. A crash always brings one out, unless the race is almost over. A car that broke down or debris on the track may do so. Rivals react to it as well. Tracks with walls close by, such as street circuits, turn more mistakes into crashes. A race has about one safety car on average.
 
 Under a safety car nobody passes, other than cars that go into the pits. The strategist gives advice for each driver separately, as a stop costs about half the usual time.
+
+Any stop also repairs a damaged car, unless too few laps are left to win back the time. A front wing is replaced, which takes about seven seconds and brings back full speed. A sidepod, floor, engine or gearbox can only be patched up in four or five seconds, so it keeps costing a little time each lap. The driver’s panel says what is damaged, what it costs and what a stop would do about it.
 
 Most races should have two or three incidents, so each one matters.
 

@@ -33,6 +33,8 @@ export interface Situation {
   wetStints: Stint[];
   /** Seconds lost to other cars after a stop on that lap. Else the usual. */
   traffic?: (lap: number, tires: Compound) => number;
+  /** What fixing the car at the next stop saves per lap, and takes. */
+  repair?: { perLap: number; seconds: number };
 }
 
 const ON_THE_GRID: Situation = { lap: 0, wear: 0, used: [], wetStints: [] };
@@ -265,7 +267,7 @@ export function timePlan(
   entry: RaceEntry,
   stints: Stint[],
   wetness: number[],
-  now: Pick<Situation, "lap" | "wear" | "traffic">,
+  now: Pick<Situation, "lap" | "wear" | "traffic" | "repair">,
   stopNowSaves = 0,
 ): number {
   const { seconds } = estimatePlan(track, entry, stints, wetness, now);
@@ -278,7 +280,12 @@ export function timePlan(
         (now.traffic?.(stints[i].endLap, compound) ?? usualTraffic(track)),
       0,
     );
-  return seconds + traffic - (stopsNow ? stopNowSaves : 0);
+  const { perLap, seconds: takes } = now.repair ?? { perLap: 0, seconds: 0 };
+  const repaired =
+    stints.length > 1
+      ? Math.max(0, perLap * (track.laps - stints[0].endLap) - takes)
+      : 0;
+  return seconds + traffic - repaired - (stopsNow ? stopNowSaves : 0);
 }
 
 /**
@@ -349,7 +356,8 @@ export function fastestPlans(
       : now,
     wet,
   );
-  if (stopNowSaves > 0 && !inWet && now.fitted && track.laps - now.lap > 2) {
+  const hurry = stopNowSaves > 0 || (now.repair?.perLap ?? 0) > 0;
+  if (hurry && !inWet && now.fitted && track.laps - now.lap > 2) {
     const lap = now.lap + 1;
     const used = [...now.used, now.fitted];
     const after = { lap, wear: 0, used, wetStints: [] };

@@ -1,3 +1,4 @@
+import type { DamagedPart, Repair, Wound } from "./repairs.ts";
 import type { LapWeather } from "./weather.ts";
 import type {
   CarRatings,
@@ -44,6 +45,8 @@ export interface Incident {
   options: DecisionOption[];
   advice?: DecisionOption;
   decision?: DecisionOption;
+  /** What was hit, for damage and car trouble. */
+  part?: DamagedPart;
   /** Seconds lost at once. Knock-on effects show up in the lap times. */
   timeLost: number;
 }
@@ -72,6 +75,7 @@ export interface PitStopRow {
   timeLost: number;
   error: boolean;
   placesLost: number;
+  repairs: Repair[];
 }
 
 export interface ConditionsRow extends LapWeather {
@@ -169,14 +173,15 @@ export interface RaceCar {
   /** The plan the car started the race on, for the reports. */
   firstPlan: RacePlan;
   pace: Pace;
-  /** Seconds per lap lost to damage. */
+  wounds: Wound[];
+  /** Seconds per lap lost to all of them. */
   damage: number;
   puncture: boolean;
   /** Chance per lap that a wounded car gives up. */
   failureChance: number;
   pitRequest: Compound | "auto" | null;
-  /** Seconds the next stop takes on top, to fix damage. */
-  repairTime: number;
+  /** The next stop is for repairs, whether they win back their time or not. */
+  repairAsked: boolean;
   /** Last lap on which the crew looked at changing tires for the weather. */
   weatherCheck: number;
   stops: number[];

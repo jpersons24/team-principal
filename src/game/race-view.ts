@@ -1,4 +1,5 @@
 import type { RaceCar } from "../sim/race-types.ts";
+import { isWorthwhile, lossAfter, type DamagedPart } from "../sim/repairs.ts";
 import { createReport, replan, SWAP_GAP } from "../sim/race.ts";
 import {
   bestCompoundClass,
@@ -13,7 +14,12 @@ import type {
   Stint,
 } from "../sim/types.ts";
 import { nextWetness } from "../sim/weather.ts";
-import { fastestRest, type FastestFromHere } from "./fastest.ts";
+import {
+  fastestRest,
+  nextRejoin,
+  type FastestFromHere,
+  type Rejoin,
+} from "./fastest.ts";
 import { checkPlan, stopsByStyle } from "./pit-advice.ts";
 import { MOST_STINTS } from "./plan-editor.ts";
 import {
@@ -105,11 +111,11 @@ export interface DriverCard {
   box: BoxCard | null;
   /** The lap at the end of which a driver called now would stop, if any. */
   boxLap: number | null;
-  /** The driver is still early enough on that lap to be called in on it. */
-  boxThisLap: boolean;
   /** The strategist's tires for the next stop. */
   suggested: Compound;
-  damage: number;
+  damage: DamageNote[];
+  /** Where a stop should put the driver, called or not. */
+  rejoin: Rejoin | null;
   /** The teammate right behind, or one the driver has been told to let past. */
   letPast: {
     name: string;
@@ -125,6 +131,16 @@ export interface DriverCard {
   } | null;
   /** The fastest way to finish the race from here, and how the plan compares. */
   fastest: FastestFromHere | null;
+}
+
+export interface DamageNote {
+  part: DamagedPart;
+  /** Seconds a lap. */
+  loss: number;
+  /** The same after a stop, or null if there is nothing more to do. */
+  after: number | null;
+  /** Too few laps are left for the repair to win back its time. */
+  tooLate: boolean;
 }
 
 export interface PlanRow extends PlannedStint {
@@ -455,6 +471,7 @@ function pitWall(race: LiveRace, car: RaceCar, place: Place) {
     stints,
     planProblem: check?.problem ?? null,
     fastest: racing ? fastestRest(race, id, plan) : null,
+    rejoin: racing ? nextRejoin(race, id) : null,
     canAddStop:
       plan.length < MOST_STINTS &&
       plan.some((stint, i) => stint.endLap - from(i) >= 2),
@@ -466,7 +483,6 @@ function pitWall(race: LiveRace, car: RaceCar, place: Place) {
       canCancel: stop.called && stop.lap >= call,
     },
     boxLap: racing && canCallIn(race, id) ? call : null,
-    boxThisLap: call === onLap,
     suggested: plan[1]?.compound ?? freshTires(race, car),
   };
 }
@@ -481,13 +497,26 @@ function freshTires({ state }: LiveRace, car: RaceCar): Compound {
     .compound;
 }
 
-/** Damage counts once the leader has finished the lap it happened on. */
-function knownDamage(race: LiveRace, car: RaceCar): number {
-  const reported = race.state.incidents.some(
-    ({ kind, lap, driverIds }) =>
-      (kind === "damage" || kind === "car-trouble") &&
-      driverIds[0] === car.entry.driver.id &&
-      lap <= lapsDone(race),
+/**
+ * What is wrong with a car, as far as anyone has seen. Damage counts once the
+ * leader has finished the lap it happened on, and repairs once they are done.
+ */
+function knownDamage(race: LiveRace, car: RaceCar): DamageNote[] {
+  const { state, past } = race;
+  const { id } = car.entry.driver;
+  const coming = state.pitStops.find(
+    (s) => s.driverId === id && !hasShown(race, id, s.lap),
   );
-  return reported ? car.damage : 0;
+  const { wounds } =
+    (coming && past.get(coming.lap)?.before.cars[car.index]) ?? car;
+  const done = lapsDone(race);
+  const tooLate = !isWorthwhile(wounds, state.setup.track.laps - done - 1);
+  return wounds
+    .filter((w) => w.lap <= done)
+    .map((w) => ({
+      part: w.part,
+      loss: w.loss,
+      after: w.patched ? null : lossAfter(w),
+      tooLate,
+    }));
 }

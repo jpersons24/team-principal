@@ -10,6 +10,13 @@ import type {
   SafetyCarCall,
 } from "./race-types.ts";
 import { isLow, paceDeficit, passChance } from "./race-pace.ts";
+import {
+  addWound,
+  isWorthwhile,
+  partFor,
+  possibleRepair,
+  repair,
+} from "./repairs.ts";
 import { gaussian, rngFor } from "./rng.ts";
 import {
   estimatePlan,
@@ -60,6 +67,7 @@ const STREAM = {
   reaction: 11,
   forecast: 12,
   replan: 13,
+  damage: 14,
 } as const;
 
 const PACE_TIME: Record<Pace, number> = {
@@ -169,6 +177,7 @@ export function fastestFromHere(
   const now = {
     ...situationOf(state, car),
     traffic: trafficFor(state, car, stopNowSaves),
+    repair: possibleRepair(car.wounds),
   };
   return fastestPlans(track, car.entry, wetness, now, stopNowSaves);
 }
@@ -284,11 +293,12 @@ export function createRace(setup: RaceSetup): RaceState {
       stint: 0,
       firstPlan: plan,
       pace: "hold",
+      wounds: [],
       damage: 0,
       puncture: false,
       failureChance: 0,
       pitRequest: null,
-      repairTime: 0,
+      repairAsked: false,
       weatherCheck: -10,
       stops: [],
       lettingPast: false,
@@ -430,14 +440,14 @@ function decide(
   switch (option) {
     case "pit":
       car.pitRequest = "auto";
-      if (incident.kind === "damage") car.repairTime = 7;
+      if (incident.kind === "damage") car.repairAsked = true;
       break;
     case "retire":
       retire(car, incident.cause);
       state.order = state.order.filter((c) => c !== car);
       break;
     case "slow-down":
-      car.damage += 1.2;
+      addWound(car, { part: incident.part!, lap: incident.lap, loss: 1.2 });
       car.failureChance = 0.004;
       break;
     case "carry-on":
@@ -596,12 +606,15 @@ function pitStop(state: RaceState, car: RaceCar, safetyCar: boolean): number {
   const rng = rngFor(seed, STREAM.pitStop, car.index, state.lap);
   const weakness = 100 - car.entry.pitCrew;
   const error = rng() < 0.015 + weakness * 0.0012;
+  const lapsLeft = track.laps - state.lap;
+  const fixing = car.repairAsked || isWorthwhile(car.wounds, lapsLeft);
+  const repairTime = fixing ? possibleRepair(car.wounds).seconds : 0;
   const stopTime =
     2.1 +
     weakness * 0.012 +
     Math.abs(gaussian(rng)) * 0.3 +
     (error ? 3 + rng() * 9 : 0) +
-    car.repairTime;
+    repairTime;
   const timeLost = track.pitLoss * (safetyCar ? CHEAP_STOP : 1) + stopTime;
   const to = chooseTires(state, car);
 
@@ -614,20 +627,20 @@ function pitStop(state: RaceState, car: RaceCar, safetyCar: boolean): number {
     timeLost,
     error,
     placesLost: 0,
+    repairs: fixing ? repair(car) : [],
   });
-  if (car.repairTime > 0) car.damage = 0;
   car.compound = to;
   car.compoundsUsed.push(to);
   car.tireAge = 0;
   car.tireWear = 0;
-  car.repairTime = 0;
+  car.repairAsked = false;
   car.puncture = false;
   car.pitRequest = null;
   car.stops.push(state.lap);
 
   if (error) {
     const incident = addIncident(state, "slow-stop", [car], "Slow pit stop");
-    incident.timeLost = stopTime - 2.5;
+    incident.timeLost = stopTime - repairTime - 2.5;
     askForDecision(state, incident, car, ["push", "hold"], "hold");
   }
   return timeLost;
@@ -663,6 +676,7 @@ function rollEvents(state: RaceState, car: RaceCar): number {
     }
     const cause = size < 0.6 ? "Engine losing power" : "Gearbox trouble";
     const incident = addIncident(state, "car-trouble", [car], cause);
+    incident.part = size < 0.6 ? "engine" : "gearbox";
     const lapsLeft = track.laps - state.lap;
     askForDecision(
       state,
@@ -721,13 +735,17 @@ function damageCar(
   cause: string,
   size: number,
 ): number {
-  const { track } = state.setup;
-  const perLap = 0.3 + size * 1.2;
+  const { seed, track } = state.setup;
+  const loss = 0.3 + size * 1.2;
+  const rng = rngFor(seed, STREAM.damage, car.index, state.lap);
+  const part = partFor(rng());
   const lost = 2 + size * 6;
-  car.damage += perLap;
+  addWound(car, { part, lap: state.lap, loss });
   const incident = addIncident(state, "damage", [car], cause, lost);
+  incident.part = part;
   const lapsLeft = track.laps - state.lap;
-  const worthFixing = perLap * lapsLeft > track.pitLoss + 10;
+  const { perLap, seconds } = possibleRepair(car.wounds);
+  const worthFixing = perLap * lapsLeft > track.pitLoss + 3 + seconds;
   askForDecision(
     state,
     incident,

@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { TIRE_NAMES } from "@/game/race-messages";
-import type { DriverCard, Rival } from "@/game/race-view";
+import type { Rejoin } from "@/game/fastest";
+import type { DamageNote, DriverCard, Rival } from "@/game/race-view";
 import { SWAP_GAP } from "@/sim/race";
 import { ALL_COMPOUNDS } from "@/sim/tires";
 import type { Compound, Pace } from "@/sim/types";
@@ -96,21 +97,36 @@ function LastLap({ lap }: { lap: DriverCard["lastLap"] }) {
   );
 }
 
-/** What a call to the pits would do, or the one that has been made. */
-function stopLine({ box, boxLap, boxThisLap, fastest }: DriverCard): string {
-  if (box) {
-    const when = box.thisLap ? "this lap" : `on lap ${box.lap}`;
-    return `Boxing ${when} for ${TIRE_NAMES[box.tires]}. Tires can change until the pit lane.`;
-  }
-  if (boxLap === null) return "";
-  // Too late for this lap, which is worth knowing before a call.
-  const late = boxThisLap
-    ? ""
-    : "In the last sector, so a call now means one more lap. ";
-  if (!fastest) return late;
-  const { position, behind } = fastest.rejoin;
-  const where = behind ? `, ${behind.gap} s behind ${behind.code}` : "";
-  return `${late}After a stop: ${ordinal(position)}${where}.`;
+/** Where a stop should put the driver, kept up to date all race. */
+function AfterStop({ rejoin }: { rejoin: Rejoin | null }) {
+  return (
+    <div>
+      <dt>After a stop</dt>
+      <dd>
+        <strong>{rejoin ? ordinal(rejoin.position) : "–"}</strong>
+        <span className={styles.trend}>
+          {!rejoin
+            ? "\u00a0"
+            : rejoin.behind
+              ? `${rejoin.behind.gap} s to ${rejoin.behind.code}`
+              : "In the lead"}
+        </span>
+      </dd>
+    </div>
+  );
+}
+
+const capital = (text: string) => text[0].toUpperCase() + text.slice(1);
+
+function damageLine({ part, loss, after, tooLate }: DamageNote): string {
+  const cost = `${loss.toFixed(1)} s a lap`;
+  if (after === null) return `Patched ${part} still costs ${cost}.`;
+  const fix = tooLate
+    ? "Too few laps left to gain from a repair."
+    : after === 0
+      ? "A stop fits a new one."
+      : `A stop cuts that to ${after.toFixed(1)}.`;
+  return `${capital(part)} damage costs ${cost}. ${fix}`;
 }
 
 /** Pick the tires, then call the driver in. */
@@ -225,15 +241,15 @@ export function PitWallCard({
             <Gap label="Behind" rival={driver.behind} chasing={false} />
             <Gap label="Leader" rival={driver.leader} chasing />
             <LastLap lap={driver.lastLap} />
+            <AfterStop rejoin={driver.rejoin} />
           </dl>
           <div className={styles.driverBody}>
             <div className={styles.orders}>
-              {driver.damage > 0 && (
-                <p className={styles.warning}>
-                  Losing {driver.damage.toFixed(1)} seconds a lap to a wounded
-                  car
+              {driver.damage.map((note, i) => (
+                <p key={i} className={styles.warning}>
+                  {damageLine(note)}
                 </p>
-              )}
+              ))}
               <Switch
                 label="Pace"
                 options={PACES}
@@ -241,12 +257,14 @@ export function PitWallCard({
                 onChange={(pace) => store.setPace(driver.driverId, pace)}
               />
               <BoxControl driver={driver} store={store} />
-              <p
-                className={styles.nextStop}
-                data-called={driver.box ? true : undefined}
-              >
-                {stopLine(driver)}
-              </p>
+              {driver.box && (
+                <p className={styles.nextStop} data-called>
+                  Boxing{" "}
+                  {driver.box.thisLap ? "this lap" : `on lap ${driver.box.lap}`}{" "}
+                  for {TIRE_NAMES[driver.box.tires]}. Tires can change until the
+                  pit lane.
+                </p>
+              )}
               {letPast && (
                 <div className={styles.teamOrder}>
                   <button

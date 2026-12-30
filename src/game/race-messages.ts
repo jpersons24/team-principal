@@ -4,6 +4,7 @@ import type {
   PitStopRow,
   RaceCar,
 } from "../sim/race-types.ts";
+import { lossAfter, repairSeconds, type DamagedPart } from "../sim/repairs.ts";
 import { isDry } from "../sim/tires.ts";
 import type { Compound, RacePlan } from "../sim/types.ts";
 import { pitWarning } from "./pit-advice.ts";
@@ -71,7 +72,7 @@ function incidentText(incident: Incident, name: string): string | null {
     case "spin":
       return `${name} spun and lost ${incident.timeLost.toFixed(0)} seconds.`;
     case "damage":
-      return `${name} has a damaged car. ${cause}.`;
+      return `${name} has a damaged ${incident.part}. ${cause}.`;
     case "puncture":
       return `${name} has a flat tire. ${cause}.`;
     case "car-trouble":
@@ -91,7 +92,12 @@ function stopText(stop: PitStopRow, name: string): string {
       ? ""
       : ` Lost ${stop.placesLost} ${stop.placesLost === 1 ? "place" : "places"}.`;
   const slow = stop.error ? "Slow stop: " : "";
-  return `${slow}${name} took ${TIRE_NAMES[stop.to]} in ${stop.stopTime.toFixed(1)} seconds.${places}`;
+  const repairs = stop.repairs.map(({ part, left }) =>
+    left === 0
+      ? ` New ${part}, back to full speed.`
+      : ` The ${part} is patched up and now costs ${left.toFixed(1)} seconds a lap.`,
+  );
+  return `${slow}${name} took ${TIRE_NAMES[stop.to]} in ${stop.stopTime.toFixed(1)} seconds.${repairs.join("")}${places}`;
 }
 
 /** What brought out the latest safety car, as a sentence. */
@@ -295,6 +301,16 @@ function safetyCarReason({ plan, stint, tireWear }: RaceCar): string {
     : "No stop is planned, and these tires have life left.";
 }
 
+/** What a stop does about a damaged part, and how long that takes. */
+function repairEffect(part: DamagedPart, car: RaceCar): string {
+  const takes = `about ${repairSeconds(part)} seconds on top of a stop`;
+  const wound = car.wounds.findLast((w) => w.part === part && !w.patched);
+  const left = wound ? lossAfter(wound) : 0;
+  return left === 0
+    ? `A new ${part}, ${takes}`
+    : `A patch cuts the loss to ${left.toFixed(1)} seconds a lap, ${takes}`;
+}
+
 /** Puts an incident to the player in plain words. */
 export function describeDecision(
   race: LiveRace,
@@ -320,7 +336,7 @@ export function describeDecision(
         if (repairs) {
           return [
             "Repair it in the pits",
-            `${when}. About 7 seconds on top of a stop`,
+            `${when}. ${repairEffect(incident.part!, car)}`,
           ];
         }
         if (incident.kind === "safety-car") {
@@ -373,7 +389,10 @@ export function describeDecision(
   const words = (): [string, string] => {
     switch (incident.kind) {
       case "damage":
-        return [`${driver} has a damaged car`, `${incident.cause}, ${toGo}.`];
+        return [
+          `${driver} has a damaged ${incident.part}`,
+          `${incident.cause}, ${toGo}.`,
+        ];
       case "puncture":
         return [`${driver} has a flat tire`, `${incident.cause}, ${toGo}.`];
       case "car-trouble":
