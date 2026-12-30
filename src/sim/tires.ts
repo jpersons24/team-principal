@@ -61,9 +61,16 @@ export function wearPenalty(wear: number): number {
   return 0.7 * wear + 1.3 * wear ** 2 + Math.max(0, wear - 1) * 8;
 }
 
-export function bestCompoundClass(wetness: number): "dry" | Compound {
-  if (wetness < 0.185) return "dry";
-  return wetness < 0.75 ? "intermediate" : "wet";
+/** Wetter than this, intermediates beat slicks. */
+export const SLICKS_LIMIT = 0.185;
+/** Wetter than this, wets beat intermediates. */
+export const INTERMEDIATE_LIMIT = 0.75;
+
+export function bestCompoundClass(
+  wetness: number,
+): "dry" | "intermediate" | "wet" {
+  if (wetness < SLICKS_LIMIT) return "dry";
+  return wetness < INTERMEDIATE_LIMIT ? "intermediate" : "wet";
 }
 
 export function suits(compound: Compound, wetness: number): boolean {

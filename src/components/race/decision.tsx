@@ -2,19 +2,18 @@
 
 import { useEffect, useRef } from "react";
 import type { DecisionCard } from "@/game/race-messages";
-import type { DecisionOption } from "@/sim/race-types";
 import styles from "./race.module.css";
 
 /** The race stands still until the player picks one of these. */
-export function Decision({
+export function Decision<Option extends string>({
   card,
   more,
   onAnswer,
 }: {
-  card: DecisionCard;
+  card: DecisionCard<Option>;
   /** Decisions still to come after this one. */
   more: number;
-  onAnswer: (option: DecisionOption) => void;
+  onAnswer: (option: Option) => void;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
   // Not the first button: a click or key meant for something else could hit it.

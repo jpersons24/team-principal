@@ -31,7 +31,7 @@ import type {
   RacePlan,
   Track,
 } from "./types.ts";
-import { createWeather, type LapWeather } from "./weather.ts";
+import { createWeather, nextWetness, type LapWeather } from "./weather.ts";
 
 export const POINTS = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1];
 
@@ -364,6 +364,23 @@ function chooseTires(state: RaceState, car: RaceCar): Compound {
   return next.stints[0].compound;
 }
 
+/** Fits other tires at a stop on the latest lap, before it is seen to happen. */
+export function changeStop(state: RaceState, car: RaceCar, to: Compound): void {
+  const { id } = car.entry.driver;
+  const { lap } = state;
+  const isIt = (row: { driverId: string; lap: number }) =>
+    row.driverId === id && row.lap === lap;
+  const stop = state.pitStops.findLast(isIt);
+  if (!stop || stop.to === to) return;
+  car.compoundsUsed.pop();
+  state.replans = state.replans.filter((row) => !isIt(row));
+  takeNewPlan(state, car, replan(state, car, car.plan.style, to));
+  car.compoundsUsed.push(to);
+  car.compound = to;
+  stop.to = to;
+  state.laps.findLast(isIt)!.compound = to;
+}
+
 /** Changes the tires and returns the seconds lost. */
 function pitStop(state: RaceState, car: RaceCar, safetyCar: boolean): number {
   const { seed, track } = state.setup;
@@ -648,23 +665,30 @@ function reviewStrategy(
   if (remaining < 3 || car.pitRequest) return;
   if (state.pending.some((i) => i.driverIds[0] === car.entry.driver.id)) return;
 
-  const { wetness } = state.weather[Math.min(state.lap + 2, track.laps)];
+  const { wetness, rain } = state.weather[Math.min(state.lap + 2, track.laps)];
   const best = bestCompoundClass(wetness);
   const suits = best === "dry" ? isDry(car.compound) : best === car.compound;
   if (!suits) {
     const target = best === "dry" ? "medium" : best;
-    const gain =
-      compoundPenalty(car.compound, wetness) - compoundPenalty(target, wetness);
+    let gain = 0;
+    let surface = wetness;
+    for (let lap = 0; lap < Math.min(remaining, 15); lap++) {
+      const lost = compoundPenalty(car.compound, surface);
+      gain += Math.max(0, lost - compoundPenalty(target, surface));
+      // Slicks that are too early on a drying track soon come good.
+      if (best !== "dry") surface = nextWetness(surface, rain);
+    }
     const cost = track.pitLoss * (state.safetyCarLaps > 0 ? 0.5 : 1) + 4;
     const notices =
       rngFor(seed, STREAM.reaction, car.index, state.lap)() <
       0.3 + car.entry.strategist / 150;
-    if (gain * Math.min(remaining, 15) > cost && notices) {
+    if (gain > cost && notices) {
       if (!car.isPlayer) {
         car.pitRequest = "auto";
       } else if (state.lap - car.weatherCheck >= 4) {
         car.weatherCheck = state.lap;
-        const cause = best === "dry" ? "Track is drying" : "Rain";
+        const drying = best === "dry" || car.compound === "wet";
+        const cause = drying ? "Track is drying" : "Rain";
         const incident = addIncident(state, "weather-change", [car], cause);
         askForDecision(state, incident, car, ["pit", "hold"], "pit");
       }

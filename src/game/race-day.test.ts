@@ -13,12 +13,14 @@ import {
   openDecisions,
   placeOf,
   playOn,
+  recentStop,
   setPace,
   startRace,
   strategyChoices,
   tireLives,
   type LiveRace,
 } from "./race-day";
+import { describeSecondStop } from "./race-messages";
 import { raceView } from "./race-view";
 
 const setup = (seed: number, round = 0): RaceSetup => ({
@@ -174,6 +176,117 @@ describe("playing a race live", () => {
       race.state.cars.find((c) => c.entry.driver.id === id)!.plan;
     expect(planOf(ids[0])).toEqual(choices[ids[0]].aggressive);
     expect(planOf(ids[1])).toEqual(choices[ids[1]].balanced);
+  });
+});
+
+describe("a stop that has just been made", () => {
+  const [id] = SAMPLE_PLAYER_TEAM.driverIds;
+
+  /** A dry race, played until the first stop looks like this. */
+  function untilStop(status: "coming" | "under way" | "done"): LiveRace {
+    const race = startRace(setup(3), {});
+    while (recentStop(race, id)?.status !== status) {
+      if (race.over) throw new Error("No such stop.");
+      playOn(race, 1);
+      for (const i of openDecisions(race)) answer(race, i.id, i.advice!);
+    }
+    return race;
+  }
+  const stopsOf = (race: LiveRace) =>
+    race.state.pitStops.filter((s) => s.driverId === id);
+
+  it("changes the tires of a stop still to come, without a second stop", () => {
+    const race = untilStop("coming");
+    const [{ to, lap }] = stopsOf(race);
+    const other = to === "soft" ? "hard" : "soft";
+    expect(raceView(race).drivers[0].stoppingFor).toBe(to);
+    expect(describeSecondStop(race, id, other)).toBeNull();
+
+    callIn(race, id, other);
+    expect(raceView(race).drivers[0].stoppingFor).toBe(other);
+    expect(race.queued.pit).toEqual({});
+    expect(stopsOf(race)).toMatchObject([{ to: other, lap }]);
+
+    play(race);
+    const { laps } = createReport(race.state);
+    const next = laps.find((l) => l.driverId === id && l.lap === lap + 1);
+    expect(next?.compound).toBe(other);
+    expect(stopsOf(race).some((s) => s.lap > lap && s.lap <= lap + 3)).toBe(
+      false,
+    );
+  });
+
+  it("asks before another stop straight after", () => {
+    for (const status of ["under way", "done"] as const) {
+      const race = untilStop(status);
+      const [{ to }] = stopsOf(race);
+      const card = describeSecondStop(race, id, to)!;
+      expect(card.text).toContain("according to the planned strategy");
+      expect(card.text).toContain(`another set of ${to} tires?`);
+      expect(card.choices.map((c) => c.option)).toEqual(["cancel", "pit"]);
+    }
+  });
+
+  it("does not ask once the stop is a lap old", () => {
+    const race = untilStop("done");
+    const { lap } = stopsOf(race)[0];
+    while (race.state.lap < lap + 2) {
+      playOn(race, 5);
+      for (const i of openDecisions(race)) answer(race, i.id, i.advice!);
+    }
+    expect(describeSecondStop(race, id, "soft")).toBeNull();
+  });
+});
+
+describe("weather and track", () => {
+  it("says when slicks will be quicker, once the rain has stopped", () => {
+    let checked = 0;
+    for (let seed = 1; seed <= 120; seed++) {
+      const race = startRace(setup(seed, seed % 23), {});
+      const { weather, setup: s } = race.state;
+      if (weather[0].wetness < 0.3) continue;
+      play(race, 40, () => {
+        const { conditions } = raceView(race);
+        const { lap } = race.state;
+        const now = weather[lap];
+        expect(conditions.dryness).toBe(Math.round((1 - now.wetness) * 100));
+        if (now.rain > 0 || conditions.change?.to !== "slicks") return;
+        const dryLap = weather.findIndex(
+          (w, i) => i > lap && w.wetness < 0.185,
+        );
+        expect(conditions.change.lap).toBe(dryLap);
+        expect(conditions.trend).toBe("drying");
+        expect(dryLap).toBeLessThanOrEqual(s.track.laps);
+        checked++;
+      });
+    }
+    expect(checked).toBeGreaterThan(10);
+  });
+
+  it("does not give away rain that has yet to come", () => {
+    const seed = Array.from({ length: 400 }, (_, i) => i + 1).find((n) => {
+      const { weather } = startRace(setup(n), {}).state;
+      return weather[0].wetness === 0 && weather.some((w) => w.rain > 0);
+    })!;
+    expect(raceView(startRace(setup(seed), {})).conditions).toMatchObject({
+      sky: "No rain",
+      dryness: 100,
+      trend: "steady",
+      best: "slicks",
+      change: null,
+    });
+  });
+
+  it("knows which lap new tires would start on", () => {
+    const [id] = SAMPLE_PLAYER_TEAM.driverIds;
+    const race = startRace(setup(3), {});
+    const { newTiresLap } = raceView(race).conditions;
+    callIn(race, id, "hard");
+    play(race);
+    const first = race.state.laps.find(
+      (l) => l.driverId === id && l.compound === "hard" && l.tireAge === 1,
+    );
+    expect(first?.lap).toBe(newTiresLap);
   });
 });
 

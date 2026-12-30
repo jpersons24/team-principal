@@ -1,5 +1,6 @@
 "use client";
 
+import { TIRE_NAMES } from "@/game/race-messages";
 import type { DriverCard } from "@/game/race-view";
 import { ALL_COMPOUNDS } from "@/sim/tires";
 import type { Pace, PlanStyle } from "@/sim/types";
@@ -50,7 +51,9 @@ function Switch<T extends string>({
 }
 
 function stopLine(driver: DriverCard): string {
-  if (driver.stopping) return "Stopping at the end of this lap";
+  if (driver.stoppingFor) {
+    return `Stopping at the end of this lap, for ${TIRE_NAMES[driver.stoppingFor]}`;
+  }
   if (driver.calledIn) return "Called in: stops at the end of the next lap";
   return driver.nextStop;
 }
@@ -120,7 +123,7 @@ export function PitWallCard({
             <span className={styles.controlLabel}>Pit for</span>
             <div className={styles.pitButtons}>
               {ALL_COMPOUNDS.map((tires) => {
-                const on = driver.calledIn === tires;
+                const on = (driver.calledIn ?? driver.stoppingFor) === tires;
                 return (
                   <button
                     key={tires}
@@ -138,7 +141,9 @@ export function PitWallCard({
           </div>
           <p
             className={styles.nextStop}
-            data-called={driver.calledIn !== null || undefined}
+            data-called={
+              driver.calledIn || driver.stoppingFor ? true : undefined
+            }
           >
             {stopLine(driver)}
           </p>

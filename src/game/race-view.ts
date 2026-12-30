@@ -1,12 +1,19 @@
 import type { RaceCar, ResultRow } from "../sim/race-types.ts";
 import { createReport, replan } from "../sim/race.ts";
+import {
+  bestCompoundClass,
+  INTERMEDIATE_LIMIT,
+  SLICKS_LIMIT,
+} from "../sim/tires.ts";
 import type { Compound, Pace, PlanStyle } from "../sim/types.ts";
+import { nextWetness } from "../sim/weather.ts";
 import {
   canCallIn,
   homeAt,
   lapsDone,
   openDecisions,
   placeOf,
+  recentStop,
   timeAt,
   type LiveRace,
   type Place,
@@ -49,8 +56,8 @@ export interface DriverCard {
   nextStop: string;
   /** Tires asked for at the next stop. */
   calledIn: Compound | null;
-  /** The stop is already under way. */
-  stopping: boolean;
+  /** Tires for a stop at the end of this lap. */
+  stoppingFor: Compound | null;
   canCallIn: boolean;
   damage: number;
   /** The teammate right behind, who could be let past. */
@@ -58,11 +65,28 @@ export interface DriverCard {
   lettingPast: boolean;
 }
 
+type TireKind = "slicks" | "intermediate" | "wet";
+
+export interface Conditions {
+  sky: "No rain" | "Light rain" | "Rain" | "Heavy rain";
+  /** Percent. 0 is standing water. */
+  dryness: number;
+  trend: "drying" | "wetter" | "steady";
+  /** The quickest tires on the track as it is now. */
+  best: TireKind;
+  /** When other tires become quicker, if the weather stays as it is. */
+  change: { to: TireKind; lap: number } | null;
+  /** First lap on new tires for a driver called in now. */
+  newTiresLap: number | null;
+  /** The part of the dryness scale that suits each kind, wettest first. */
+  zones: { tires: TireKind; share: number }[];
+}
+
 export interface RaceView {
   lap: number;
   laps: number;
   flag: "green" | "safety-car" | "finished";
-  weather: "Dry" | "Wet track" | "Rain";
+  conditions: Conditions;
   board: BoardRow[];
   drivers: DriverCard[];
   messages: RaceMessage[];
@@ -137,6 +161,7 @@ export function raceView(race: LiveRace): RaceView {
       const { place } = order[index];
       const row = lastLap(car);
       const queued = race.queued.pit[id];
+      const recent = recentStop(race, id);
       const inOrder = state.order.indexOf(car);
       const behind = state.order[inOrder + 1];
       const teammate = inOrder >= 0 && behind?.isPlayer ? behind : null;
@@ -154,8 +179,8 @@ export function raceView(race: LiveRace): RaceView {
         plan: race.queued.plan[id] ?? car.plan.style,
         nextStop: nextStop(race, car),
         calledIn: queued && queued !== "auto" ? queued : null,
-        stopping: car.stops.at(-1) === state.lap && race.clock < car.totalTime,
-        canCallIn: canCallIn(race),
+        stoppingFor: recent && recent.status !== "done" ? recent.stop.to : null,
+        canCallIn: canCallIn(race) || (recent?.canChange ?? false),
         damage: knownDamage(race, car),
         teammateBehind: teammate && surname(teammate.entry.driver.name),
         lettingPast: race.queued.letPast.includes(id),
@@ -171,17 +196,62 @@ export function raceView(race: LiveRace): RaceView {
         : conditions.safetyCar
           ? "safety-car"
           : "green",
-    weather:
-      conditions.rain > 0
-        ? "Rain"
-        : conditions.wetness > 0.18
-          ? "Wet track"
-          : "Dry",
+    conditions: describeConditions(race),
     board,
     drivers,
     messages: raceMessages(race),
     decisions: openDecisions(race).map((i) => describeDecision(race, i)),
     results: race.over ? createReport(state).results : null,
+  };
+}
+
+const kindFor = (wetness: number): TireKind => {
+  const best = bestCompoundClass(wetness);
+  return best === "dry" ? "slicks" : best;
+};
+
+const ZONES: Conditions["zones"] = [
+  { tires: "wet", share: 1 - INTERMEDIATE_LIMIT },
+  { tires: "intermediate", share: INTERMEDIATE_LIMIT - SLICKS_LIMIT },
+  { tires: "slicks", share: SLICKS_LIMIT },
+];
+
+/** What can be seen from the pit wall. Rain yet to start or stop is unknown. */
+function describeConditions(race: LiveRace): Conditions {
+  const { state } = race;
+  const { rain, wetness } = state.conditions.at(-1)!;
+  const next = nextWetness(wetness, rain);
+  const best = kindFor(wetness);
+
+  let change: Conditions["change"] = null;
+  let ahead = next;
+  for (let lap = state.lap + 1; lap <= state.setup.track.laps; lap++) {
+    if (kindFor(ahead) !== best) {
+      change = { to: kindFor(ahead), lap };
+      break;
+    }
+    ahead = nextWetness(ahead, rain);
+  }
+  return {
+    sky:
+      rain === 0
+        ? "No rain"
+        : rain < 0.5
+          ? "Light rain"
+          : rain < 0.75
+            ? "Rain"
+            : "Heavy rain",
+    dryness: Math.round((1 - wetness) * 100),
+    trend:
+      Math.abs(next - wetness) < 0.005
+        ? "steady"
+        : next < wetness
+          ? "drying"
+          : "wetter",
+    best,
+    change,
+    newTiresLap: canCallIn(race) ? state.lap + 2 : null,
+    zones: ZONES,
   };
 }
 

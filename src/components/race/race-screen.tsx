@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useSyncExternalStore } from "react";
+import { ConditionsBar } from "./conditions";
 import { Decision } from "./decision";
 import { PitWallCard } from "./pit-wall";
 import styles from "./race.module.css";
@@ -46,8 +47,12 @@ export function RaceScreen({
   }
 
   const [decision] = view.decisions;
+  const { secondStop } = view;
   return (
-    <div className={styles.race} data-deciding={decision ? true : undefined}>
+    <div
+      className={styles.race}
+      data-deciding={decision || secondStop ? true : undefined}
+    >
       <header className={styles.raceBar}>
         <div>
           <h1>{track.grandPrix}</h1>
@@ -61,7 +66,6 @@ export function RaceScreen({
         <p className={styles.flag} data-flag={view.flag} role="status">
           {FLAGS[view.flag]}
         </p>
-        <p className={styles.sky}>{view.weather}</p>
         <div className={styles.speeds} role="group" aria-label="Game speed">
           <button
             type="button"
@@ -84,6 +88,8 @@ export function RaceScreen({
         </div>
       </header>
 
+      <ConditionsBar conditions={view.conditions} />
+
       <section className={styles.board} aria-label="Running order">
         <ol>
           {view.board.map((row) => (
@@ -104,7 +110,15 @@ export function RaceScreen({
 
       <main className={styles.trackStage}>
         <TrackMap store={store} caution={view.flag === "safety-car"} />
-        {decision && (
+        {secondStop && (
+          <Decision
+            key={secondStop.id}
+            card={secondStop}
+            more={0}
+            onAnswer={store.answerSecondStop}
+          />
+        )}
+        {decision && !secondStop && (
           <Decision
             key={decision.id}
             card={decision}

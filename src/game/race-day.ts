@@ -1,12 +1,13 @@
 import { CALENDAR_2026 } from "../data/tracks.ts";
 import type {
   DecisionOption,
+  PitStopRow,
   RaceCar,
   RaceCommands,
   RaceSetup,
   RaceState,
 } from "../sim/race-types.ts";
-import { advanceLap, createRace, plansFor } from "../sim/race.ts";
+import { advanceLap, changeStop, createRace, plansFor } from "../sim/race.ts";
 import { createEntries, raceSeed } from "../sim/season.ts";
 import { ALL_COMPOUNDS, isDry, wearPerLap } from "../sim/tires.ts";
 import type {
@@ -329,11 +330,46 @@ export function setPace(race: LiveRace, driverId: string, pace: Pace): void {
   race.queued.pace[driverId] = pace;
 }
 
+export interface RecentStop {
+  stop: PitStopRow;
+  status: "coming" | "under way" | "done";
+  /** The stop can still be for other tires. */
+  canChange: boolean;
+  /** The stop was in the plan, not forced by the race or called by the player. */
+  planned: boolean;
+}
+
+/** A stop on this lap or the last one, so another so soon may be a mistake. */
+export function recentStop(
+  { state, legs, clock }: LiveRace,
+  driverId: string,
+): RecentStop | null {
+  const stop = state.pitStops.findLast((s) => s.driverId === driverId);
+  if (!stop || state.lap - stop.lap > 1) return null;
+  const { end, pit } = legs[driverId][stop.lap - 1];
+  const status =
+    clock < end - pit ? "coming" : clock < end ? "under way" : "done";
+  return {
+    stop,
+    status,
+    canChange: status === "coming" && stop.lap === state.lap,
+    planned: !state.replans.some(
+      (r) => r.driverId === driverId && r.lap === stop.lap,
+    ),
+  };
+}
+
+/** Calls a driver in, or changes the tires of a stop that is about to happen. */
 export function callIn(
   race: LiveRace,
   driverId: string,
   tires: Compound | null,
 ): void {
+  if (tires && recentStop(race, driverId)?.canChange) {
+    const car = race.state.cars.find((c) => c.entry.driver.id === driverId)!;
+    changeStop(race.state, car, tires);
+    return;
+  }
   if (tires && canCallIn(race)) race.queued.pit[driverId] = tires;
   else delete race.queued.pit[driverId];
 }

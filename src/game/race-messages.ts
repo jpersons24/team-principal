@@ -5,7 +5,7 @@ import type {
 } from "../sim/race-types.ts";
 import { isDry } from "../sim/tires.ts";
 import type { Compound, RacePlan } from "../sim/types.ts";
-import { hasShown, lapsDone, type LiveRace } from "./race-day.ts";
+import { hasShown, lapsDone, recentStop, type LiveRace } from "./race-day.ts";
 
 export const TIRE_NAMES: Record<Compound, string> = {
   soft: "softs",
@@ -122,7 +122,8 @@ export function raceMessages(race: LiveRace): RaceMessage[] {
     }
     if (!now.safetyCar && before?.safetyCar) say("g", "Racing again.");
     if (now.rain > 0 && !before?.rain) say("r", "It is raining.");
-    if (now.rain === 0 && before?.rain) say("d", "The rain has stopped.");
+    if (now.rain === 0 && before?.rain)
+      say("d", "The rain has stopped. The track starts to dry.");
   });
   return messages
     .map((message, order) => ({ message, order }))
@@ -130,19 +131,59 @@ export function raceMessages(race: LiveRace): RaceMessage[] {
     .map(({ message }) => message);
 }
 
-export interface Choice {
-  option: DecisionOption;
+export interface Choice<Option extends string = DecisionOption> {
+  option: Option;
   label: string;
   effect: string;
   advised: boolean;
 }
 
-export interface DecisionCard {
+export interface DecisionCard<Option extends string = DecisionOption> {
   id: number;
   title: string;
   text: string;
   adviser: "Strategist" | "Race engineer";
-  choices: Choice[];
+  choices: Choice<Option>[];
+}
+
+/** Checks that the player really wants another stop right after the last one. */
+export function describeSecondStop(
+  race: LiveRace,
+  driverId: string,
+  tires: Compound,
+): DecisionCard<"pit" | "cancel"> | null {
+  const recent = recentStop(race, driverId);
+  if (!recent || recent.canChange) return null;
+  const driver = namesIn(race).name(driverId);
+  const { stop, status, planned } = recent;
+  const verb = {
+    coming: "is about to stop",
+    "under way": "is in the pits",
+    done: "has just stopped",
+  }[status];
+  const plan = planned ? " according to the planned strategy" : "";
+  const set = stop.to === tires ? "another set" : "a set";
+  return {
+    // Not an incident, which count up from 0.
+    id: -1,
+    title: `Pit ${driver} again?`,
+    text: `${driver} ${verb} for ${stop.to} tires${plan}. Are you sure you want to call ${driver} in to pit again for ${set} of ${tires} tires?`,
+    adviser: "Strategist",
+    choices: [
+      {
+        option: "cancel",
+        label: "No, stay out",
+        effect: `Carry on with the ${TIRE_NAMES[stop.to]}`,
+        advised: false,
+      },
+      {
+        option: "pit",
+        label: "Yes, pit again",
+        effect: `Costs about ${Math.round(race.state.setup.track.pitLoss + 3)} seconds more`,
+        advised: false,
+      },
+    ],
+  };
 }
 
 /** Puts an incident to the player in plain words. */

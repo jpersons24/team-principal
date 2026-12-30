@@ -11,21 +11,24 @@ import {
   type LiveRace,
   type Place,
 } from "@/game/race-day";
+import { describeSecondStop, type DecisionCard } from "@/game/race-messages";
 import { raceView, type RaceView } from "@/game/race-view";
 import type { DecisionOption, RaceSetup } from "@/sim/race-types";
 import type { Compound, Pace, PlanStyle } from "@/sim/types";
 
-export const SPEEDS = [1, 2, 4, 8] as const;
+export const SPEEDS = [1, 2, 3] as const;
 export type Speed = (typeof SPEEDS)[number];
 
 /** Real seconds a race takes at normal speed. */
-const RACE_LENGTH = 300;
+const RACE_LENGTH = 600;
 /** The dots move every frame; the tables only need a few updates a second. */
 const VIEW_INTERVAL = 200;
 
 export interface RaceSnapshot extends RaceView {
   paused: boolean;
   speed: Speed;
+  /** Asks about a second stop. The race waits for the answer. */
+  secondStop: DecisionCard<"pit" | "cancel"> | null;
 }
 
 type FrameListener = (placeOf: (driverId: string) => Place) => void;
@@ -36,6 +39,7 @@ export class RaceStore {
   private race: LiveRace;
   private paused = false;
   private speed: Speed = 1;
+  private secondStop: { id: string; tires: Compound } | null = null;
   private snapshot: RaceSnapshot;
   private listeners = new Set<() => void>();
   private frameListeners = new Set<FrameListener>();
@@ -96,7 +100,19 @@ export class RaceStore {
   setPace = (id: string, pace: Pace) =>
     this.change(() => setPace(this.race, id, pace));
   callIn = (id: string, tires: Compound | null) =>
-    this.change(() => callIn(this.race, id, tires));
+    this.change(() => {
+      if (tires && describeSecondStop(this.race, id, tires)) {
+        this.secondStop = { id, tires };
+      } else {
+        callIn(this.race, id, tires);
+      }
+    });
+  answerSecondStop = (option: "pit" | "cancel") =>
+    this.change(() => {
+      const { id, tires } = this.secondStop!;
+      this.secondStop = null;
+      if (option === "pit") callIn(this.race, id, tires);
+    });
   switchPlan = (id: string, style: PlanStyle) =>
     this.change(() => switchPlan(this.race, id, style));
   letPast = (id: string, on: boolean) =>
@@ -110,12 +126,16 @@ export class RaceStore {
       this.race.state.cars.find((c) => c.entry.driver.id === driverId)!,
     );
 
-  private waiting = () => openDecisions(this.race).length > 0;
+  private waiting = () =>
+    this.secondStop !== null || openDecisions(this.race).length > 0;
 
   private look = (): RaceSnapshot => ({
     ...raceView(this.race),
     paused: this.paused,
     speed: this.speed,
+    secondStop:
+      this.secondStop &&
+      describeSecondStop(this.race, this.secondStop.id, this.secondStop.tires),
   });
 
   private change(action: () => void): void {
