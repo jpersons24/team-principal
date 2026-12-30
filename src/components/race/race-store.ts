@@ -5,6 +5,7 @@ import {
   openDecisions,
   placeOf,
   playOn,
+  type PlanChoice,
   setPace,
   startRace,
   switchPlan,
@@ -44,9 +45,9 @@ export class RaceStore {
   private listeners = new Set<() => void>();
   private frameListeners = new Set<FrameListener>();
 
-  constructor(setup: RaceSetup, styles: Record<string, PlanStyle>) {
+  constructor(setup: RaceSetup, chosen: Record<string, PlanChoice>) {
     this.setup = setup;
-    this.race = startRace(setup, styles);
+    this.race = startRace(setup, chosen);
     this.snapshot = this.look();
   }
 

@@ -80,6 +80,9 @@ export function tireLives({
   });
 }
 
+/** One of the strategist's plans, or one the player has edited. */
+export type PlanChoice = PlanStyle | RacePlan;
+
 /** One car's trip around the track. */
 interface Leg {
   start: number;
@@ -120,14 +123,14 @@ const noOrders = (): LiveRace["queued"] => ({
 
 export function startRace(
   setup: RaceSetup,
-  styles: Record<string, PlanStyle>,
+  chosen: Record<string, PlanChoice>,
 ): LiveRace {
   const choices = strategyChoices(setup);
   const plans = Object.fromEntries(
-    Object.entries(choices).map(([id, options]) => [
-      id,
-      options[styles[id] ?? "balanced"],
-    ]),
+    Object.entries(choices).map(([id, options]) => {
+      const choice = chosen[id] ?? "balanced";
+      return [id, typeof choice === "string" ? options[choice] : choice];
+    }),
   );
   const state = createRace({ ...setup, plans });
   const race: LiveRace = {
@@ -381,7 +384,9 @@ export function switchPlan(
   style: PlanStyle,
 ): void {
   const car = race.state.cars.find((c) => c.entry.driver.id === driverId)!;
-  if (car.plan.style === style) delete race.queued.plan[driverId];
+  const { plan } = car;
+  const current = plan.custom ? race.queued.plan[driverId] : plan.style;
+  if (current === style) delete race.queued.plan[driverId];
   else race.queued.plan[driverId] = style;
 }
 

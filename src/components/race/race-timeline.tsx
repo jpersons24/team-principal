@@ -53,10 +53,13 @@ export function RaceTimeline({
   outlook,
   laps,
   plans,
+  pinned,
 }: {
   outlook: WeatherOutlook;
   laps: number;
   plans: { id: string; name: string; plan: RacePlan }[];
+  /** Stays in view on large screens, for judging edits. */
+  pinned: boolean;
 }) {
   const { sky, rainUntil, chanceOfRain, phases } = outlook;
   const rain: Segment[] = [];
@@ -76,7 +79,7 @@ export function RaceTimeline({
     .filter((lap) => laps - lap >= 7);
 
   return (
-    <div className={styles.timeline}>
+    <div className={styles.timeline} data-pinned={pinned || undefined}>
       <h3>Weather and tires over the race</h3>
       <div className={styles.timelineRows}>
         <span className={styles.lapName} aria-hidden>

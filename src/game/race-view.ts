@@ -52,7 +52,8 @@ export interface DriverCard {
   /** Percent. */
   tireLife: number;
   pace: Pace;
-  plan: PlanStyle;
+  /** Null while on a plan the player has edited. */
+  plan: PlanStyle | null;
   /** What the strategist will do if nobody says otherwise. */
   nextStop: string;
   /** Tires asked for at the next stop. */
@@ -177,7 +178,7 @@ export function raceView(race: LiveRace): RaceView {
         tireAge: row?.tireAge ?? 0,
         tireLife: Math.round(Math.max(0, 1 - (row?.tireWear ?? 0)) * 100),
         pace: race.queued.pace[id] ?? car.pace,
-        plan: race.queued.plan[id] ?? car.plan.style,
+        plan: race.queued.plan[id] ?? (car.plan.custom ? null : car.plan.style),
         nextStop: nextStop(race, car),
         calledIn: queued && queued !== "auto" ? queued : null,
         stoppingFor: recent && recent.status !== "done" ? recent.stop.to : null,
@@ -251,9 +252,9 @@ function describeConditions(race: LiveRace): Conditions {
 
 function nextStop(race: LiveRace, car: RaceCar): string {
   const switched = race.queued.plan[car.entry.driver.id];
-  return switched
-    ? describeNextStop(replan(race.state, car, switched), 0)
-    : describeNextStop(car.plan, car.stint);
+  if (switched) return describeNextStop(replan(race.state, car, switched), 0);
+  const text = describeNextStop(car.plan, car.stint);
+  return car.plan.custom ? `Your own plan. ${text}` : text;
 }
 
 /** Damage counts once the leader has finished the lap it happened on. */

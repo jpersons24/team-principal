@@ -130,7 +130,7 @@ const cheapest = (list: Candidate[]) =>
   list.reduce((best, c) => (c.cost < best.cost ? c : best));
 
 /** The rules require two different dry compounds, unless it has been wet. */
-function isLegal(compounds: DryCompound[], used: Compound[]): boolean {
+export function isLegal(compounds: Compound[], used: Compound[] = []): boolean {
   const all = [...used, ...compounds];
   return !all.every(isDry) || new Set(all).size > 1;
 }
@@ -197,6 +197,30 @@ function planDryLaps(
     balanced: toStints(balanced),
     aggressive: toStints(aggressive),
   };
+}
+
+/**
+ * What a whole plan should cost in seconds, and how worn each set of tires is
+ * at the end, for a car that holds its pace on a track this wet on each lap.
+ */
+export function estimatePlan(
+  track: Track,
+  entry: RaceEntry,
+  stints: Stint[],
+  wetness: number[],
+): { seconds: number; wear: number[] } {
+  const scale = track.baseLap / 90;
+  let seconds = (stints.length - 1) * (track.pitLoss + 2.8);
+  const wear = stints.map(({ compound, endLap }, i) => {
+    let worn = 0;
+    for (let lap = (stints[i - 1]?.endLap ?? 0) + 1; lap <= endLap; lap++) {
+      const wet = wetness[lap];
+      seconds += scale * (compoundPenalty(compound, wet) + wearPenalty(worn));
+      worn += wearPerLap(compound, track, entry, "hold", wet);
+    }
+    return worn;
+  });
+  return { seconds, wear };
 }
 
 /** Splits a stint into equal parts, for a fresh set of the same tires. */

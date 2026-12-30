@@ -82,6 +82,8 @@ export interface Stint {
 export interface RacePlan {
   style: PlanStyle;
   stints: Stint[];
+  /** Edited by the player, so it is kept to for as long as it makes sense. */
+  custom?: true;
 }
 
 /** One car on the grid, with everything that affects its race. */

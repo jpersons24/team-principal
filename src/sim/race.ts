@@ -340,15 +340,41 @@ function wantsStop(state: RaceState, car: RaceCar): boolean {
   return stintIsOver(state, car);
 }
 
+/** Moves the end of the current stint, and keeps the rest of the plan. */
+function moveNextStop(car: RaceCar, lap: number): void {
+  const stints = car.plan.stints
+    .map((stint, i) => (i === car.stint ? { ...stint, endLap: lap } : stint))
+    .filter((stint, i) => i <= car.stint || stint.endLap > lap);
+  car.plan = { ...car.plan, stints };
+}
+
 /** A track that dries later than forecast keeps cars on their wet tires. */
 function waitForDryTrack(state: RaceState, car: RaceCar): void {
   if (car.pitRequest || isDry(car.compound) || !stintIsOver(state, car)) return;
   const { wetness } =
     state.weather[Math.min(state.lap + 1, state.setup.track.laps)];
   const next = car.plan.stints[car.stint + 1].compound;
-  if (isDry(next) && !suits(next, wetness)) {
-    takeNewPlan(state, car, replan(state, car, car.plan.style));
-  }
+  if (suits(next, wetness)) return;
+  if (!isDry(next) && !suits(car.compound, wetness)) return;
+  if (car.plan.custom) moveNextStop(car, state.lap + 1);
+  else takeNewPlan(state, car, replan(state, car, car.plan.style));
+}
+
+/** The next tires in an edited plan still do for a stop on this lap. */
+function keepsToOwnPlan(
+  state: RaceState,
+  car: RaceCar,
+  wetness: number,
+): boolean {
+  const next = car.plan.stints[car.stint + 1];
+  if (!car.plan.custom || !next || next.endLap <= state.lap) return false;
+  const asked = car.pitRequest === next.compound;
+  const free = !car.pitRequest || car.pitRequest === "auto";
+  if (!asked && !(free && suits(next.compound, wetness))) return false;
+  const surface = isDry(next.compound) ? 0 : 0.5;
+  const { track } = state.setup;
+  const wear = wearPerLap(next.compound, track, car.entry, "hold", surface);
+  return wear * (next.endLap - state.lap) <= 1;
 }
 
 /** Follows the plan if it still fits, or makes a new one around this stop. */
@@ -362,6 +388,11 @@ function chooseTires(state: RaceState, car: RaceCar): Compound {
       car.stint++;
       return compound;
     }
+  }
+  if (keepsToOwnPlan(state, car, wetness)) {
+    moveNextStop(car, state.lap);
+    car.stint++;
+    return car.plan.stints[car.stint].compound;
   }
   const best = bestCompoundClass(wetness);
   const called = pitRequest && pitRequest !== "auto" ? pitRequest : null;

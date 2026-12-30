@@ -4,6 +4,7 @@ import { RIVAL_TEAMS, SAMPLE_PLAYER_TEAM } from "@/data/teams";
 import { CALENDAR_2026 } from "@/data/tracks";
 import type { RaceSetup } from "@/sim/race-types";
 import { createEntries } from "@/sim/season";
+import { bestCompoundClass } from "@/sim/tires";
 import { chanceOfRainLater, createWeather } from "@/sim/weather";
 import { strategyChoices } from "./race-day";
 import { weatherOutlook } from "./weather-outlook";
@@ -42,6 +43,10 @@ describe("weather outlook", () => {
       if (slicks > 0 && laps - dryFrom >= 5) {
         expect(stints.some((s) => s.endLap === dryFrom)).toBe(true);
       }
+      phases.forEach(({ tires, endLap }) => {
+        const best = bestCompoundClass(outlook.wetness[endLap]);
+        expect(best === "dry" ? "slicks" : best).toBe(tires);
+      });
       expect(rainUntil > 0).toBe(weather[0].rain > 0);
       expect(rainUntil).toBeLessThanOrEqual(first.endLap);
     }
@@ -68,6 +73,7 @@ describe("weather outlook", () => {
         rainUntil: 0,
         chanceOfRain: Math.round(chanceOfRainLater(setup.track) * 100),
         phases: [{ tires: "slicks", endLap: setup.track.laps }],
+        wetness: Array(setup.track.laps + 1).fill(0),
       });
     }
     const expected = dry.reduce(
