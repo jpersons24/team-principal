@@ -1,6 +1,11 @@
 import type { Compound, DryCompound, Pace, RaceEntry, Track } from "./types.ts";
 
 export const DRY_COMPOUNDS: DryCompound[] = ["soft", "medium", "hard"];
+export const ALL_COMPOUNDS: Compound[] = [
+  ...DRY_COMPOUNDS,
+  "intermediate",
+  "wet",
+];
 
 /** Distance until a tire is worn out, at an average track and hold pace. */
 const LIFE_KM: Record<Compound, number> = {
@@ -56,21 +61,19 @@ export function wearPenalty(wear: number): number {
   return 0.7 * wear + 1.3 * wear ** 2 + Math.max(0, wear - 1) * 8;
 }
 
-export function bestCompoundClass(wetness: number): "dry" | Compound {
-  if (wetness < 0.185) return "dry";
-  return wetness < 0.75 ? "intermediate" : "wet";
+/** Wetter than this, intermediates beat slicks. */
+export const SLICKS_LIMIT = 0.185;
+/** Wetter than this, wets beat intermediates. */
+export const INTERMEDIATE_LIMIT = 0.75;
+
+export function bestCompoundClass(
+  wetness: number,
+): "dry" | "intermediate" | "wet" {
+  if (wetness < SLICKS_LIMIT) return "dry";
+  return wetness < INTERMEDIATE_LIMIT ? "intermediate" : "wet";
 }
 
-/** The quickest tire that lasts to the finish, or the hardest if none does. */
-export function compoundForDistance(
-  laps: number,
-  track: Track,
-  entry: RaceEntry,
-  exclude?: DryCompound,
-): DryCompound {
-  const options = DRY_COMPOUNDS.filter((c) => c !== exclude);
-  return (
-    options.find((c) => laps * wearPerLap(c, track, entry) <= 0.9) ??
-    options[options.length - 1]
-  );
+export function suits(compound: Compound, wetness: number): boolean {
+  const best = bestCompoundClass(wetness);
+  return best === "dry" ? isDry(compound) : best === compound;
 }

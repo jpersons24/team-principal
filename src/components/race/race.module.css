@@ -1,0 +1,1378 @@
+.muted {
+  color: var(--muted);
+}
+
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.primary {
+  display: inline-block;
+  justify-self: start;
+  padding: 0.85rem 1.5rem;
+  border: 0;
+  border-radius: 3px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 650;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.primary:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.primary:hover:not(:disabled) {
+  background: #ff7d4d;
+}
+
+.quiet,
+.back {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 0.25em;
+  cursor: pointer;
+}
+
+.quiet:hover,
+.back:hover {
+  color: var(--text);
+}
+
+.before h1,
+.results h1 {
+  font-size: clamp(2rem, 4.4vw, 3.75rem);
+  font-weight: 750;
+  font-stretch: 120%;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+
+.before h1:focus,
+.results h1:focus,
+.decision h2:focus {
+  outline: none;
+}
+
+.before h2 {
+  font-size: 1.3rem;
+  font-weight: 700;
+  font-stretch: 112%;
+}
+
+/* Tires */
+
+.tire[data-tire="soft"],
+.stints [data-tire="soft"] {
+  --tire: #ff5757;
+}
+
+.tire[data-tire="medium"],
+.stints [data-tire="medium"] {
+  --tire: #ffc53d;
+}
+
+.tire[data-tire="hard"],
+.stints [data-tire="hard"] {
+  --tire: #f2f5f8;
+}
+
+.tire[data-tire="intermediate"],
+.stints [data-tire="intermediate"] {
+  --tire: #4cc96c;
+}
+
+.tire[data-tire="wet"],
+.stints [data-tire="wet"] {
+  --tire: #58a6ff;
+}
+
+.tire {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 1.35rem;
+  height: 1.35rem;
+  border: 2px solid var(--tire);
+  border-radius: 50%;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.teamMark {
+  flex: none;
+  width: 4px;
+  height: 1.1em;
+}
+
+.position {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* Circuit */
+
+.circuit {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.circuit polygon {
+  fill: none;
+  stroke-linejoin: round;
+}
+
+.circuitGlow {
+  stroke: #d8ecff12;
+  stroke-width: 64;
+}
+
+.circuitEdge {
+  stroke: #7c8a9b;
+  stroke-width: 24;
+  transition: stroke 300ms;
+}
+
+.circuitRoad {
+  stroke: #1c222b;
+  stroke-width: 19;
+}
+
+.circuit[data-caution] .circuitEdge {
+  stroke: var(--warning);
+}
+
+.finishLine {
+  fill: var(--text);
+}
+
+.direction {
+  fill: var(--muted);
+}
+
+.car circle {
+  stroke: var(--background);
+  stroke-width: 2.5;
+}
+
+.car[data-own] circle {
+  fill: var(--accent);
+  stroke: #fff;
+  stroke-width: 3.5;
+}
+
+.car text {
+  fill: var(--text);
+  font-size: 27px;
+  font-weight: 750;
+  font-stretch: 112%;
+  text-anchor: middle;
+  paint-order: stroke;
+  stroke: var(--background);
+  stroke-width: 7px;
+}
+
+.car[data-status="stopped"] {
+  opacity: 0.45;
+}
+
+.car[data-status="gone"],
+.car[data-status="home"] {
+  opacity: 0;
+  transition: opacity 500ms;
+}
+
+/* Before the race */
+
+.before {
+  display: grid;
+  grid-template: "head map" auto "plans grid" auto / minmax(0, 1.7fr) minmax(
+      0,
+      1fr
+    );
+  gap: 2.5rem clamp(1.5rem, 4vw, 4rem);
+  max-width: 88rem;
+  margin-inline: auto;
+  padding: clamp(1.25rem, 4vh, 2.75rem) clamp(1.25rem, 3.5vw, 3.5rem) 4rem;
+}
+
+.beforeHead {
+  grid-area: head;
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 1rem;
+}
+
+.beforeHead p {
+  max-width: 38rem;
+  color: #c9d2dc;
+}
+
+.beforeMap {
+  grid-area: map;
+  height: 15rem;
+}
+
+.plans {
+  grid-area: plans;
+  display: grid;
+  align-content: start;
+  gap: 1.5rem;
+}
+
+/* Weather and tires, lap by lap */
+
+.timeline {
+  --names: 5.5rem;
+
+  display: grid;
+  gap: 0.75rem;
+}
+
+.timeline h3 {
+  font-weight: 650;
+}
+
+.timeline > p {
+  font-size: 0.9rem;
+}
+
+.timelineRows {
+  position: relative;
+  padding-top: 1.75rem;
+}
+
+.timelineRows ul {
+  position: relative;
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.timelineRows li {
+  display: grid;
+  grid-template-columns: var(--names) minmax(0, 1fr);
+  align-items: center;
+}
+
+/* The drivers' tires sit a little apart from the weather. */
+.timelineRows li:nth-child(3) {
+  margin-top: 0.6rem;
+}
+
+.rowName {
+  overflow: hidden;
+  padding-right: 0.6rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rowBar {
+  position: relative;
+  height: 1.9rem;
+}
+
+.rowBar > span {
+  --look: #f2f5f8;
+
+  position: absolute;
+  inset-block: 0;
+  overflow: hidden;
+  padding: 0.3rem 0.5rem;
+  border-right: 2px solid var(--background);
+  border-left: 3px solid var(--look);
+  background: color-mix(in srgb, var(--look) 24%, var(--background));
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1.3rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rowBar > [data-look="soft"] {
+  --look: #ff5757;
+}
+
+.rowBar > [data-look="medium"] {
+  --look: #ffc53d;
+}
+
+.rowBar > [data-look="intermediate"] {
+  --look: #4cc96c;
+}
+
+.rowBar > :is([data-look="wet"], [data-look="rain"]) {
+  --look: #58a6ff;
+}
+
+.rowBar > :is([data-look="clear"], [data-look="chance"]) {
+  --look: #5b6877;
+}
+
+.rowBar > [data-look="chance"] {
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--surface-raised) 0 6px,
+    var(--background) 6px 12px
+  );
+}
+
+.lapName {
+  position: absolute;
+  top: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.lapLines {
+  position: absolute;
+  inset: 0 0 0 var(--names);
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.lapLines > span {
+  position: absolute;
+  inset-block: 1.4rem 0;
+  border-left: 1px solid var(--line-strong);
+}
+
+.lapLines > span > span {
+  position: absolute;
+  bottom: 100%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.lapLines > :last-child > span {
+  transform: translateX(-100%);
+}
+
+/* Editing a plan */
+
+.editPlan {
+  grid-column: 1 / -1;
+  justify-self: start;
+  padding: 0.45rem 0.9rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 3px;
+  background: none;
+  color: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.editPlan:hover {
+  background: var(--surface-raised);
+}
+
+.editor {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 0.5rem;
+  padding: 1rem;
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  background: var(--surface-raised);
+}
+
+.editor header,
+.stintHead {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.editor h3 {
+  font-weight: 700;
+}
+
+.editor ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.editor li {
+  display: grid;
+  grid-template-columns: minmax(0, 15rem) minmax(0, 1fr);
+  align-items: center;
+  gap: 0.6rem 1.75rem;
+  padding-block: 0.85rem;
+  border-top: 1px solid var(--line);
+}
+
+.stintHead,
+.editor li > .warning {
+  grid-column: 1 / -1;
+}
+
+.stopLap {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.stopLap label {
+  display: grid;
+  gap: 0.15rem;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.stopLap input {
+  width: 100%;
+  accent-color: var(--accent);
+}
+
+.stopLap button {
+  width: 2.35rem;
+  height: 2.35rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 3px;
+  background: none;
+  color: inherit;
+  font-size: 1.1rem;
+  cursor: pointer;
+}
+
+.stopLap button:hover {
+  background: var(--surface);
+}
+
+.editor footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1.25rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--line);
+}
+
+.order:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* Lets the player see the weather while changing the tires. */
+@media (min-width: 48.01rem) and (min-height: 40rem) {
+  .timeline[data-pinned] {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    padding-block: 0.75rem;
+    border-bottom: 1px solid var(--line);
+    background: var(--background);
+  }
+}
+
+.tireGuide h3 {
+  font-weight: 650;
+}
+
+.tireGuide dl {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  margin-block: 0.6rem;
+  border-block: 1px solid var(--line);
+}
+
+.tireGuide dl > div {
+  padding-block: 0.7rem;
+}
+
+.tireGuide dt {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.tireGuide dd {
+  margin-top: 0.2rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.tireGuide p {
+  font-size: 0.9rem;
+}
+
+.planSet {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+
+.planSet legend {
+  margin-bottom: 0.6rem;
+  padding: 0;
+  font-weight: 650;
+}
+
+.planSet legend span {
+  margin-left: 0.35rem;
+  font-weight: 400;
+}
+
+.plan {
+  position: relative;
+  display: grid;
+  gap: 0.35rem;
+  align-content: start;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--surface);
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+
+.plan:hover {
+  border-color: var(--line-strong);
+}
+
+.plan:has(input:checked) {
+  border-color: var(--accent);
+  background: var(--surface-raised);
+}
+
+.plan:has(input:focus-visible) {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 3px;
+}
+
+.plan input {
+  position: absolute;
+  opacity: 0;
+}
+
+.planHead {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.stints {
+  display: flex;
+  gap: 3px;
+  margin-top: 0.6rem;
+}
+
+.stints > span {
+  flex-basis: 0;
+  min-width: 0;
+  padding-top: 0.35rem;
+  border-top: 4px solid var(--tire);
+  overflow: hidden;
+  font-size: 0.8rem;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+}
+
+.stintLaps {
+  display: block;
+  white-space: nowrap;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.grid {
+  grid-area: grid;
+}
+
+.grid ol {
+  display: grid;
+  grid-template-rows: repeat(12, auto);
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 0 1.25rem;
+  margin-top: 1rem;
+  padding: 0;
+  list-style: none;
+  font-size: 0.9rem;
+}
+
+.grid li {
+  display: grid;
+  grid-template-columns: 1.4rem auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.55rem;
+  padding-block: 0.35rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.grid li > :nth-child(3) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.grid [data-own] {
+  color: var(--accent-text);
+  font-weight: 650;
+}
+
+/* The race */
+
+.race {
+  display: grid;
+  grid-template:
+    "bar bar bar" auto
+    "board sky wall" auto
+    "board track wall" minmax(0, 1fr)
+    "board radio wall" 9.5rem / 15rem minmax(0, 1fr) 21.5rem;
+  height: 100dvh;
+  min-height: 34rem;
+}
+
+.raceBar {
+  grid-area: bar;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem clamp(1rem, 2.5vw, 2.25rem);
+  padding: 0.65rem 1.25rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.raceBar > :first-child {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 1rem;
+  margin-right: auto;
+}
+
+.raceBar h1 {
+  font-size: 1.15rem;
+  font-weight: 700;
+  font-stretch: 116%;
+}
+
+.lap,
+.flag {
+  white-space: nowrap;
+}
+
+.lap {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.lap strong {
+  color: var(--text);
+  font-size: 1.5rem;
+  font-stretch: 118%;
+}
+
+.flag {
+  padding: 0.2rem 0.7rem;
+  border-radius: 2px;
+  background: var(--surface-raised);
+  font-weight: 650;
+}
+
+.flag[data-flag="safety-car"] {
+  background: var(--warning);
+  color: #171000;
+}
+
+.flag[data-flag="finished"] {
+  background: var(--text);
+  color: var(--background);
+}
+
+/* Weather */
+
+.conditions {
+  grid-area: sky;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.5rem 1.75rem;
+  padding: 0.75rem 1.25rem;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.925rem;
+}
+
+.conditions strong {
+  font-variant-numeric: tabular-nums;
+}
+
+.sky {
+  font-size: 1.1rem;
+  font-weight: 700;
+  font-stretch: 108%;
+}
+
+.zones {
+  position: relative;
+  display: flex;
+  gap: 3px;
+}
+
+.zones > [data-tires] {
+  --tire: #f2f5f8;
+
+  flex-basis: 0;
+  min-width: 0;
+  padding-top: 0.35rem;
+  border-top: 6px solid color-mix(in srgb, var(--tire) 45%, transparent);
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.zones > [data-tires="intermediate"] {
+  --tire: #4cc96c;
+}
+
+.zones > [data-tires="wet"] {
+  --tire: #58a6ff;
+}
+
+.zones > [data-on] {
+  border-color: var(--tire);
+  color: var(--text);
+  font-weight: 650;
+}
+
+.now {
+  position: absolute;
+  top: -5px;
+  width: 4px;
+  height: 16px;
+  margin-left: -2px;
+  background: #fff;
+  box-shadow: 0 0 0 2px var(--background);
+  transition: left 600ms;
+}
+
+.outlook {
+  grid-column: 1 / -1;
+  color: #c9d2dc;
+}
+
+.speeds,
+.switch {
+  display: flex;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+}
+
+.speeds button,
+.switch button {
+  min-height: 2.25rem;
+  padding: 0 0.75rem;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.speeds button:first-child {
+  min-width: 5.25rem;
+}
+
+.speeds button + button,
+.switch button + button {
+  border-left: 1px solid var(--line);
+}
+
+.speeds button:hover,
+.switch button:hover {
+  background: var(--surface-raised);
+  color: var(--text);
+}
+
+.speeds button[aria-pressed="true"],
+.switch button[aria-pressed="true"] {
+  background: var(--light);
+  color: #0a1420;
+}
+
+.board {
+  grid-area: board;
+  overflow-y: auto;
+  border-right: 1px solid var(--line);
+}
+
+.board ol {
+  display: grid;
+  grid-auto-rows: minmax(1.6rem, 1fr);
+  min-height: 100%;
+  padding: 0.35rem 0;
+  list-style: none;
+}
+
+.board li {
+  display: grid;
+  grid-template-columns: 1.4rem auto 2.7rem auto 1fr;
+  align-items: center;
+  gap: 0.55rem;
+  padding-inline: 0.9rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.board [data-own] {
+  background: #ff5a1f26;
+}
+
+.board [data-status="stopped"],
+.board [data-status="gone"] {
+  color: var(--muted);
+}
+
+.board [data-status="stopped"] .tire,
+.board [data-status="gone"] .tire {
+  opacity: 0.35;
+}
+
+.gap {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.trackStage {
+  grid-area: track;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  padding: 0.5rem;
+}
+
+.radio {
+  grid-area: radio;
+  overflow-y: auto;
+  border-top: 1px solid var(--line);
+}
+
+.radio ol {
+  padding: 0.6rem 1.25rem;
+  list-style: none;
+  font-size: 0.925rem;
+}
+
+.radio li {
+  display: grid;
+  grid-template-columns: 3.75rem 1fr;
+  gap: 0.5rem;
+  padding-block: 0.2rem;
+  color: #b9c3ce;
+}
+
+.radio [data-own] {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.radio li > :first-child {
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Pit wall */
+
+.pitWall {
+  grid-area: wall;
+  display: grid;
+  align-content: start;
+  overflow-y: auto;
+  border-left: 1px solid var(--line);
+}
+
+.driver {
+  display: grid;
+  gap: 0.7rem;
+  padding: 1rem 1.25rem 1.15rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.driver header {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+
+.driver h2 {
+  font-size: 1.1rem;
+  font-weight: 700;
+  font-stretch: 108%;
+  line-height: 1.25;
+}
+
+.driver header p {
+  font-size: 0.9rem;
+}
+
+.driver[data-out] {
+  opacity: 0.7;
+}
+
+.bigPosition {
+  min-width: 2.9rem;
+  color: var(--accent-text);
+  font-size: 2.4rem;
+  font-weight: 750;
+  font-stretch: 112%;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.tireLife {
+  --life: var(--light);
+
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.tireLife[data-low] {
+  --life: var(--warning);
+}
+
+.lifeBar {
+  height: 4px;
+  background: #333d4a;
+}
+
+.lifeBar span {
+  display: block;
+  height: 100%;
+  background: var(--life);
+}
+
+.warning {
+  color: var(--warning);
+  font-size: 0.9rem;
+}
+
+.control {
+  display: grid;
+  grid-template-columns: 3.4rem 1fr;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.controlLabel {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.switch button {
+  flex: 1 1 auto;
+  min-height: 2.1rem;
+  padding-inline: 0.4rem;
+  font-size: 0.85rem;
+}
+
+.pitButtons {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 0.35rem;
+}
+
+.pitButtons button {
+  display: grid;
+  place-items: center;
+  min-height: 2.35rem;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.pitButtons button:hover {
+  border-color: var(--line-strong);
+  background: var(--surface-raised);
+}
+
+.pitButtons button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.pitButtons button[aria-pressed="true"] .tire {
+  background: var(--background);
+}
+
+.pitButtons button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.nextStop {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.nextStop[data-called] {
+  color: var(--accent-text);
+}
+
+.order {
+  justify-self: start;
+  padding: 0.4rem 0.8rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 3px;
+  background: none;
+  color: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.order[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+/* Decisions */
+
+.decision {
+  position: absolute;
+  right: 1rem;
+  bottom: 1rem;
+  left: 1rem;
+  max-width: 46rem;
+  margin-inline: auto;
+  padding: 1.25rem 1.4rem 1.4rem;
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  background: var(--surface);
+  box-shadow: 0 1.5rem 4rem #000c;
+  animation: rise 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(1.25rem);
+  }
+}
+
+.decision h2 {
+  font-size: 1.45rem;
+  font-weight: 700;
+  font-stretch: 114%;
+  line-height: 1.15;
+}
+
+.decision p {
+  margin-top: 0.3rem;
+}
+
+.choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 0.6rem;
+  margin-top: 1rem;
+}
+
+.choices button {
+  display: grid;
+  align-content: start;
+  gap: 0.15rem;
+  padding: 0.8rem 0.95rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 3px;
+  background: none;
+  color: inherit;
+  font-size: 0.925rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.choices button:hover {
+  background: var(--surface-raised);
+}
+
+.choices strong {
+  font-size: 1rem;
+}
+
+.choices span {
+  color: #b9c3ce;
+}
+
+.choices [data-advised] {
+  border-color: var(--light);
+}
+
+.choices .advice {
+  color: var(--light);
+  font-weight: 600;
+}
+
+/* Results */
+
+.results {
+  display: grid;
+  gap: 1rem;
+  max-width: 60rem;
+  margin-inline: auto;
+  padding: clamp(2rem, 7vh, 4.5rem) 1.25rem 4rem;
+}
+
+.resultLead {
+  font-size: 1.15rem;
+}
+
+.resultActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.5rem;
+  margin-top: 0.5rem;
+}
+
+.tableScroll {
+  margin-top: 1rem;
+  overflow-x: auto;
+}
+
+.results table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.results th,
+.results td {
+  padding: 0.5rem 0.9rem 0.5rem 0;
+  border-bottom: 1px solid var(--line);
+  font-weight: 400;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.results thead th {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.results tbody th {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-weight: 600;
+}
+
+.results tbody [data-own] > * {
+  background: #ff5a1f26;
+}
+
+.results tbody [data-own] > :first-child {
+  padding-left: 0.6rem;
+}
+
+/* Smaller windows: the pit wall goes below the track. */
+@media (max-width: 70rem) {
+  .race {
+    grid-template:
+      "bar bar" auto
+      "sky sky" auto
+      "board track" minmax(20rem, 58dvh)
+      "board radio" 9rem
+      "wall wall" auto / 15rem minmax(0, 1fr);
+    height: auto;
+  }
+
+  .raceBar {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    flex-wrap: wrap;
+    background: var(--background);
+  }
+
+  .pitWall {
+    grid-template-columns: 1fr 1fr;
+    border-top: 1px solid var(--line);
+    border-left: 0;
+  }
+
+  .planSet {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 48rem) {
+  .before {
+    grid-template: "head" "map" "plans" "grid" / minmax(0, 1fr);
+    gap: 1.75rem;
+  }
+
+  .beforeMap {
+    height: auto;
+  }
+
+  .editor li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .stopLap button {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+
+  .timeline {
+    --names: 4.25rem;
+  }
+
+  .rowBar > span {
+    padding-inline: 0.3rem;
+    font-size: 0.75rem;
+  }
+
+  .tireGuide dl {
+    grid-template-columns: 1fr;
+  }
+
+  .tireGuide dl > div {
+    display: flex;
+    justify-content: space-between;
+    padding-block: 0.4rem;
+  }
+
+  .tireGuide dd {
+    margin-top: 0;
+  }
+
+  .race {
+    grid-template:
+      "bar" auto
+      "sky" auto
+      "track" auto
+      "wall" auto
+      "radio" 9rem
+      "board" auto / minmax(0, 1fr);
+  }
+
+  .raceBar {
+    justify-content: space-between;
+    padding: 0.6rem 1rem;
+  }
+
+  .raceBar > :first-child {
+    flex-basis: 100%;
+    justify-content: space-between;
+  }
+
+  .lap strong {
+    font-size: 1.2rem;
+  }
+
+  .speeds {
+    flex-basis: 100%;
+  }
+
+  .speeds button {
+    flex: 1;
+    min-height: 2.6rem;
+  }
+
+  .conditions {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.75rem;
+    padding: 0.75rem 1rem;
+  }
+
+  .trackStage {
+    height: min(80vw, 44dvh);
+  }
+
+  .car circle {
+    r: 15px;
+  }
+
+  .car[data-own] circle {
+    r: 22px;
+  }
+
+  .car text {
+    font-size: 38px;
+    transform: translateY(-0.4rem);
+  }
+
+  /* Within reach of a thumb, wherever the page is scrolled to. */
+  .decision {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 3;
+    max-height: 80dvh;
+    overflow-y: auto;
+    border-width: 1px 0 0;
+    border-radius: 0;
+  }
+
+  .choices {
+    grid-template-columns: 1fr;
+  }
+
+  .pitWall {
+    grid-template-columns: 1fr;
+  }
+
+  .switch button,
+  .pitButtons button {
+    min-height: 2.75rem;
+  }
+
+  .board {
+    border-top: 1px solid var(--line);
+    border-right: 0;
+  }
+
+  .board ol {
+    grid-auto-rows: 2.1rem;
+  }
+
+  /* Leaves room for the time and points. */
+  .results :is(th, td):is(:nth-child(3), :nth-child(4)) {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .decision {
+    animation: none;
+  }
+}

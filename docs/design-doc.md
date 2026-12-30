@@ -257,7 +257,7 @@ Every score runs from 0 to 100, and the player sees both the number and its colo
 
 When the player goes to a race, the campus map gives way to a 2D animated track with a moving dot for each car. The race runs faster than real time, and the player manages it from the pit wall.
 
-A race takes about five minutes to play at normal game speed.
+A race takes about ten minutes to play at normal game speed, with 2× and 3× for less.
 
 ### Before the race
 
@@ -269,9 +269,15 @@ Qualifying is simulated from car, driver and track, and sets the grid. The strat
 
 A better strategist makes more accurate recommendations.
 
+The player can also edit a plan: change the tires of a stint, move a stop, or add and remove stints. The race keeps to an edited plan for as long as it suits the track.
+
+The strategy page lines up the expected weather, the state of the track and each driver's tires on one timeline. With a dry start it gives the chance of rain, but not when.
+
+On a wet track, the plans start on the tires the conditions call for and include the change to slicks when the strategist expects the track to dry. After any stop that was not planned, or if the track stays wet for longer than expected, the strategist makes a new plan for the rest of the race.
+
 ### During the race
 
-The screen shows the track, running order, tire wear, gaps and messages from the race engineers. The player can pause or change speed at any time, and can always:
+The screen shows the track, weather, how dry the track is, running order, tire wear, gaps and messages from the race engineers. The player can pause or change speed at any time, and can always:
 
 - Call a driver into the pits and choose the tires
 - Switch to a different plan
@@ -404,7 +410,7 @@ The work runs in nine phases, from an empty project to the live site. Each phase
 - [x] Build team naming and the opening checklist
 - [x] Build the campus map with clickable buildings
 - [x] Build sponsor, driver, engine and technical director choices
-- [ ] Build race day: track view, strategy, live decisions and incidents
+- [x] Build race day: track view, strategy, live decisions and incidents
 - [ ] Show results and money, then move to the next race
 - [ ] Save to the browser for now
 

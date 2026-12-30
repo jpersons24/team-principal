@@ -4,6 +4,7 @@ import { useMemo, type ReactNode } from "react";
 import { DRIVER_TYPES, DRIVER_POOL_TYPES } from "@/data/economy";
 import { CALENDAR_2026 } from "@/data/tracks";
 import { formatMoney } from "@/game/money";
+import { moodFor } from "@/game/mood";
 import { racesFunded } from "@/game/opening";
 import type { Rating, SaveGame } from "@/sim/types";
 import styles from "../game.module.css";
@@ -12,32 +13,45 @@ import { describeTarget, ratingList } from "../opening/steps";
 import type { BuildingId } from "./buildings";
 import { CampusLayout, DEPARTMENTS } from "./campus-layout";
 
-function mood(score: Rating): string {
-  if (score >= 70) return `${score}, happy`;
-  return score >= 40 ? `${score}, uneasy` : `${score}, unhappy`;
+/** A score with a bar, and what it says about how people feel. */
+function MoodMeter({ label, score }: { label: string; score: Rating }) {
+  const { word, meaning } = moodFor(score);
+  return (
+    <div className={styles.mood} data-low={score < 40 || undefined}>
+      <Ratings items={[[label, score]]} />
+      <p>
+        <strong>{word}.</strong> {meaning}
+      </p>
+    </div>
+  );
 }
 
 function Rows({
   title,
   ratings,
-  rows,
+  rows = [],
+  mood,
 }: {
   title?: string;
   ratings?: [string, number][];
-  rows: [string, string][];
+  rows?: [string, string][];
+  mood?: [label: string, score: Rating];
 }) {
   return (
     <section className={styles.rows}>
       {title && <h3>{title}</h3>}
       {ratings && <Ratings items={ratings} />}
-      <dl className={styles.summary}>
-        {rows.map(([label, value]) => (
-          <div key={label}>
-            <dt>{label}</dt>
-            <dd>{value}</dd>
-          </div>
-        ))}
-      </dl>
+      {rows.length > 0 && (
+        <dl className={styles.summary}>
+          {rows.map(([label, value]) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {mood && <MoodMeter label={mood[0]} score={mood[1]} />}
     </section>
   );
 }
@@ -107,10 +121,8 @@ export function SeasonCampus({
             ["Engine", team.car.engine],
             ["Reliability", team.car.reliability],
           ]}
-          rows={[
-            ["Engine supplier", team.engineSupplier],
-            ["Workshop mood", mood(save.morale.development)],
-          ]}
+          rows={[["Engine supplier", team.engineSupplier]]}
+          mood={["Workshop mood", save.morale.development]}
         />
       ),
     },
@@ -131,9 +143,9 @@ export function SeasonCampus({
               ["Race engineer 1", team.staff.raceEngineers[0]],
               ["Race engineer 2", team.staff.raceEngineers[1]],
             ]}
-            rows={[["Mood", mood(save.morale.raceTeam)]]}
+            mood={["Mood", save.morale.raceTeam]}
           />
-          <Rows title="Office" rows={[["Mood", mood(save.morale.office)]]} />
+          <Rows title="Office" mood={["Mood", save.morale.office]} />
         </>
       ),
     },
@@ -150,13 +162,13 @@ export function SeasonCampus({
             ratings={ratingList(driver.ratings)}
             rows={[
               ["Signed as", DRIVER_TYPES[DRIVER_POOL_TYPES[id]].label],
-              ["Mood", mood(save.morale.drivers[id])],
               [
                 "Status",
                 contract.status === "number-one" ? "Number one" : "Equal",
               ],
               ["Contract", seasons(contract.seasonsLeft)],
             ]}
+            mood={["Mood", save.morale.drivers[id]]}
           />
         );
       }),
@@ -167,7 +179,7 @@ export function SeasonCampus({
       body: (
         <Rows
           ratings={[["Skill", team.staff.pitCrew]]}
-          rows={[["Mood", mood(save.morale.pitCrew)]]}
+          mood={["Mood", save.morale.pitCrew]}
         />
       ),
     },
@@ -182,7 +194,7 @@ export function SeasonCampus({
       items={DEPARTMENTS}
       mapExtra={extra}
       mapTitle={`Next: ${race.grandPrix}`}
-      mapText={`${race.circuit}, ${raceDate}, ${race.laps} laps. Race day is still being built, but you can look around your campus.`}
+      mapText={`${race.circuit}, ${raceDate}, ${race.laps} laps.`}
       renderBuilding={(id) => places[id]}
     />
   );

@@ -10,17 +10,28 @@ import type {
   ResultRow,
 } from "./race-types.ts";
 import { gaussian, rngFor } from "./rng.ts";
-import { recommendPlans } from "./strategy.ts";
+import {
+  forecastWetStints,
+  recommendPlans,
+  type Situation,
+} from "./strategy.ts";
 import {
   bestCompoundClass,
-  compoundForDistance,
   compoundPenalty,
   isDry,
+  suits,
   wearPenalty,
   wearPerLap,
 } from "./tires.ts";
-import type { Compound, Pace, PlanStyle, RaceEntry, Track } from "./types.ts";
-import { createWeather } from "./weather.ts";
+import type {
+  Compound,
+  Pace,
+  PlanStyle,
+  RaceEntry,
+  RacePlan,
+  Track,
+} from "./types.ts";
+import { createWeather, nextWetness, type LapWeather } from "./weather.ts";
 
 export const POINTS = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1];
 
@@ -36,6 +47,8 @@ const STREAM = {
   safetyCar: 9,
   advice: 10,
   reaction: 11,
+  forecast: 12,
+  replan: 13,
 } as const;
 
 const PACE_TIME: Record<Pace, number> = { push: -0.3, hold: 0, save: 0.5 };
@@ -66,27 +79,97 @@ function noise(entry: RaceEntry): number {
   return 0.12 + (100 - entry.driver.ratings.consistency) * 0.006;
 }
 
+/** Both cars of a team get the same forecast, from the same strategist. */
+function forecast(
+  { seed, entries }: RaceSetup,
+  weather: LapWeather[],
+  entry: RaceEntry,
+  lap: number,
+) {
+  const team = entries.findIndex((e) => e.teamId === entry.teamId);
+  const rng = rngFor(seed, STREAM.forecast, team, lap);
+  return forecastWetStints(weather, lap, entry.strategist, rng);
+}
+
+/** The wet laps the player's strategist expects, as seen from the grid. */
+export function expectedWetStints(setup: RaceSetup) {
+  const { seed, track, entries, playerDriverIds } = setup;
+  const own = entries.find((e) => playerDriverIds?.includes(e.driver.id))!;
+  return forecast(setup, createWeather(seed, track), own, 0);
+}
+
+/** The strategist's three plans for one car on the grid. */
+export function plansFor(
+  setup: RaceSetup,
+  index: number,
+  weather = createWeather(setup.seed, setup.track),
+): Record<PlanStyle, RacePlan> {
+  const { seed, track, entries } = setup;
+  const entry = entries[index];
+  return recommendPlans(track, entry, rngFor(seed, STREAM.plan, index), {
+    lap: 0,
+    wear: 0,
+    used: [],
+    wetStints: forecast(setup, weather, entry, 0),
+  });
+}
+
+/**
+ * A new plan from here to the flag, for the tires that are on the car. During a
+ * stop, pass the tires being fitted, or null to let the strategist choose.
+ */
+export function replan(
+  state: RaceState,
+  car: RaceCar,
+  style: PlanStyle,
+  fitting?: Compound | null,
+): RacePlan {
+  const { setup, lap, weather } = state;
+  const stopping = fitting !== undefined;
+  const fitted = stopping ? (fitting ?? undefined) : car.compound;
+  const wetStints = forecast(setup, weather, car.entry, lap);
+  if (wetStints.length === 0 && fitted && !isDry(fitted)) {
+    // Wet tires on a dry track: off at once, unless the player asked for them.
+    const endLap = Math.min(setup.track.laps, lap + (stopping ? 6 : 1));
+    wetStints.push({ compound: fitted, endLap });
+  }
+  const now: Situation = {
+    lap,
+    fitted,
+    wear: stopping ? 0 : car.tireWear,
+    used: car.compoundsUsed,
+    wetStints,
+  };
+  const rng = rngFor(setup.seed, STREAM.replan, car.index, lap);
+  return recommendPlans(setup.track, car.entry, rng, now)[style];
+}
+
+/** Puts a car on a plan the race has forced, and tells the player. */
+function takeNewPlan(state: RaceState, car: RaceCar, plan: RacePlan): void {
+  car.plan = plan;
+  car.stint = 0;
+  if (!car.isPlayer) return;
+  const driverId = car.entry.driver.id;
+  state.replans.push({ driverId, lap: state.lap, plan });
+}
+
 /** Sets the grid and hands out race plans. The race has not started yet. */
 export function createRace(setup: RaceSetup): RaceState {
   const { seed, track, entries } = setup;
   const weather = createWeather(seed, track);
   const wetness = weather[0].wetness;
-  const startClass = bestCompoundClass(wetness);
 
   const cars = entries.map((entry, index): RaceCar => {
-    const plans = recommendPlans(
-      track,
-      entry,
-      rngFor(seed, STREAM.plan, index),
-    );
+    const plans = plansFor(setup, index, weather);
     const roll = rngFor(seed, STREAM.plan, index, 1)();
     const style: PlanStyle =
       roll < 0.65 ? "balanced" : roll < 0.85 ? "safe" : "aggressive";
     const isPlayer = setup.playerDriverIds?.includes(entry.driver.id) ?? false;
-    const plan =
+    let plan =
       setup.plans?.[entry.driver.id] ?? plans[isPlayer ? "balanced" : style];
-    const compound =
-      startClass === "dry" ? plan.stints[0].compound : startClass;
+    // A plan made for other weather is no use.
+    if (!suits(plan.stints[0].compound, wetness)) plan = plans[plan.style];
+    const { compound } = plan.stints[0];
     return {
       entry,
       index,
@@ -102,7 +185,7 @@ export function createRace(setup: RaceSetup): RaceState {
       compoundsUsed: [compound],
       plan,
       stint: 0,
-      offPlan: startClass !== "dry",
+      firstPlan: plan,
       pace: "hold",
       damage: 0,
       puncture: false,
@@ -147,6 +230,7 @@ export function createRace(setup: RaceSetup): RaceState {
     pitStops: [],
     incidents: [],
     conditions: [],
+    replans: [],
   };
 }
 
@@ -242,30 +326,97 @@ function retire(car: RaceCar, reason: string): void {
 const needsSecondCompound = (car: RaceCar) =>
   car.compoundsUsed.every((c) => isDry(c) && c === car.compoundsUsed[0]);
 
+/** The car has reached the end of a stint, and it is not the last one. */
+const stintIsOver = (state: RaceState, car: RaceCar) =>
+  car.stint < car.plan.stints.length - 1 &&
+  state.lap >= car.plan.stints[car.stint].endLap;
+
 function wantsStop(state: RaceState, car: RaceCar): boolean {
   const remaining = state.setup.track.laps - state.lap;
   if (remaining < 1) return false;
   if (car.pitRequest) return true;
   if (remaining === 1) return needsSecondCompound(car);
   if (car.tireWear > 1.02 && remaining >= 5) return true;
-  if (car.offPlan) {
-    return isDry(car.compound) && car.tireWear > 0.92 && remaining >= 8;
-  }
-  const isLastStint = car.stint >= car.plan.stints.length - 1;
-  return !isLastStint && state.lap >= car.plan.stints[car.stint].endLap;
+  return stintIsOver(state, car);
 }
 
-function chooseTires(state: RaceState, car: RaceCar): Compound {
+/** Moves the end of the current stint, and keeps the rest of the plan. */
+function moveNextStop(car: RaceCar, lap: number): void {
+  const stints = car.plan.stints
+    .map((stint, i) => (i === car.stint ? { ...stint, endLap: lap } : stint))
+    .filter((stint, i) => i <= car.stint || stint.endLap > lap);
+  car.plan = { ...car.plan, stints };
+}
+
+/** A track that dries later than forecast keeps cars on their wet tires. */
+function waitForDryTrack(state: RaceState, car: RaceCar): void {
+  if (car.pitRequest || isDry(car.compound) || !stintIsOver(state, car)) return;
+  const { wetness } =
+    state.weather[Math.min(state.lap + 1, state.setup.track.laps)];
+  const next = car.plan.stints[car.stint + 1].compound;
+  if (suits(next, wetness)) return;
+  if (!isDry(next) && !suits(car.compound, wetness)) return;
+  if (car.plan.custom) moveNextStop(car, state.lap + 1);
+  else takeNewPlan(state, car, replan(state, car, car.plan.style));
+}
+
+/** The next tires in an edited plan still do for a stop on this lap. */
+function keepsToOwnPlan(
+  state: RaceState,
+  car: RaceCar,
+  wetness: number,
+): boolean {
+  const next = car.plan.stints[car.stint + 1];
+  if (!car.plan.custom || !next || next.endLap <= state.lap) return false;
+  const asked = car.pitRequest === next.compound;
+  const free = !car.pitRequest || car.pitRequest === "auto";
+  if (!asked && !(free && suits(next.compound, wetness))) return false;
+  const surface = isDry(next.compound) ? 0 : 0.5;
   const { track } = state.setup;
-  if (car.pitRequest && car.pitRequest !== "auto") return car.pitRequest;
-  const next = state.weather[Math.min(state.lap + 1, track.laps)];
-  const best = bestCompoundClass(next.wetness);
-  if (best !== "dry") return best;
-  const planned = car.plan.stints[car.stint + 1];
-  if (!car.offPlan && !car.pitRequest && planned) return planned.compound;
-  const exclude =
-    needsSecondCompound(car) && isDry(car.compound) ? car.compound : undefined;
-  return compoundForDistance(track.laps - state.lap, track, car.entry, exclude);
+  const wear = wearPerLap(next.compound, track, car.entry, "hold", surface);
+  return wear * (next.endLap - state.lap) <= 1;
+}
+
+/** Follows the plan if it still fits, or makes a new one around this stop. */
+function chooseTires(state: RaceState, car: RaceCar): Compound {
+  const { pitRequest, plan } = car;
+  const { wetness } =
+    state.weather[Math.min(state.lap + 1, state.setup.track.laps)];
+  if (!pitRequest && stintIsOver(state, car)) {
+    const { compound } = plan.stints[car.stint + 1];
+    if (suits(compound, wetness)) {
+      car.stint++;
+      return compound;
+    }
+  }
+  if (keepsToOwnPlan(state, car, wetness)) {
+    moveNextStop(car, state.lap);
+    car.stint++;
+    return car.plan.stints[car.stint].compound;
+  }
+  const best = bestCompoundClass(wetness);
+  const called = pitRequest && pitRequest !== "auto" ? pitRequest : null;
+  const fitting = called ?? (best === "dry" ? null : best);
+  const next = replan(state, car, plan.style, fitting);
+  takeNewPlan(state, car, next);
+  return next.stints[0].compound;
+}
+
+/** Fits other tires at a stop on the latest lap, before it is seen to happen. */
+export function changeStop(state: RaceState, car: RaceCar, to: Compound): void {
+  const { id } = car.entry.driver;
+  const { lap } = state;
+  const isIt = (row: { driverId: string; lap: number }) =>
+    row.driverId === id && row.lap === lap;
+  const stop = state.pitStops.findLast(isIt);
+  if (!stop || stop.to === to) return;
+  car.compoundsUsed.pop();
+  state.replans = state.replans.filter((row) => !isIt(row));
+  takeNewPlan(state, car, replan(state, car, car.plan.style, to));
+  car.compoundsUsed.push(to);
+  car.compound = to;
+  stop.to = to;
+  state.laps.findLast(isIt)!.compound = to;
 }
 
 /** Changes the tires and returns the seconds lost. */
@@ -281,8 +432,6 @@ function pitStop(state: RaceState, car: RaceCar, safetyCar: boolean): number {
     (error ? 3 + rng() * 9 : 0) +
     car.repairTime;
   const to = chooseTires(state, car);
-  const followsPlan = !car.offPlan && !car.pitRequest;
-  const reachedStop = state.lap >= car.plan.stints[car.stint].endLap;
 
   state.pitStops.push({
     driverId: car.entry.driver.id,
@@ -293,9 +442,6 @@ function pitStop(state: RaceState, car: RaceCar, safetyCar: boolean): number {
     error,
     placesLost: 0,
   });
-  if (followsPlan && reachedStop) car.stint++;
-  else car.offPlan = true;
-
   if (car.repairTime > 0) car.damage = 0;
   car.compound = to;
   car.compoundsUsed.push(to);
@@ -557,23 +703,30 @@ function reviewStrategy(
   if (remaining < 3 || car.pitRequest) return;
   if (state.pending.some((i) => i.driverIds[0] === car.entry.driver.id)) return;
 
-  const { wetness } = state.weather[Math.min(state.lap + 2, track.laps)];
+  const { wetness, rain } = state.weather[Math.min(state.lap + 2, track.laps)];
   const best = bestCompoundClass(wetness);
   const suits = best === "dry" ? isDry(car.compound) : best === car.compound;
   if (!suits) {
     const target = best === "dry" ? "medium" : best;
-    const gain =
-      compoundPenalty(car.compound, wetness) - compoundPenalty(target, wetness);
+    let gain = 0;
+    let surface = wetness;
+    for (let lap = 0; lap < Math.min(remaining, 15); lap++) {
+      const lost = compoundPenalty(car.compound, surface);
+      gain += Math.max(0, lost - compoundPenalty(target, surface));
+      // Slicks that are too early on a drying track soon come good.
+      if (best !== "dry") surface = nextWetness(surface, rain);
+    }
     const cost = track.pitLoss * (state.safetyCarLaps > 0 ? 0.5 : 1) + 4;
     const notices =
       rngFor(seed, STREAM.reaction, car.index, state.lap)() <
       0.3 + car.entry.strategist / 150;
-    if (gain * Math.min(remaining, 15) > cost && notices) {
+    if (gain > cost && notices) {
       if (!car.isPlayer) {
         car.pitRequest = "auto";
       } else if (state.lap - car.weatherCheck >= 4) {
         car.weatherCheck = state.lap;
-        const cause = best === "dry" ? "Track is drying" : "Rain";
+        const drying = best === "dry" || car.compound === "wet";
+        const cause = drying ? "Track is drying" : "Rain";
         const incident = addIncident(state, "weather-change", [car], cause);
         askForDecision(state, incident, car, ["pit", "hold"], "pit");
       }
@@ -583,8 +736,7 @@ function reviewStrategy(
 
   if (!safetyCarCalled || !isDry(car.compound) || best !== "dry") return;
   const stopStillDue =
-    needsSecondCompound(car) ||
-    (!car.offPlan && car.stint < car.plan.stints.length - 1);
+    needsSecondCompound(car) || car.stint < car.plan.stints.length - 1;
   const worthIt =
     remaining > 5 && car.tireWear > 0.3 && (stopStillDue || car.tireWear > 0.6);
   if (car.isPlayer && remaining > 5) {
@@ -652,16 +804,15 @@ export function advanceLap(
     const { id } = car.entry.driver;
     car.pace = commands.pace?.[id] ?? car.pace;
     car.pitRequest = commands.pit?.[id] ?? car.pitRequest;
-    const plan = commands.plan?.[id];
-    if (plan) {
-      car.plan = plan;
-      car.offPlan = false;
-      const current = plan.stints.findIndex((s) => s.endLap > state.lap);
-      car.stint = Math.max(0, current);
+    const style = commands.plan?.[id];
+    if (style) {
+      car.plan = replan(state, car, style);
+      car.stint = 0;
     }
   }
 
   state.lap++;
+  for (const car of state.order) waitForDryTrack(state, car);
   const safetyCar = state.safetyCarLaps > 0;
   const firstStop = state.pitStops.length;
   const before = new Map(
@@ -797,8 +948,8 @@ export function createReport(state: RaceState): RaceReport {
     conditions: state.conditions,
     strategy: state.cars.map((car) => ({
       driverId: car.entry.driver.id,
-      style: car.plan.style,
-      plannedStops: car.plan.stints.slice(0, -1).map((s) => s.endLap),
+      style: car.firstPlan.style,
+      plannedStops: car.firstPlan.stints.slice(0, -1).map((s) => s.endLap),
       actualStops: car.stops.filter(
         (lap) => lap <= lapsOf(car.entry.driver.id),
       ),

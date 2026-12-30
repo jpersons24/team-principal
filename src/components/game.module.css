@@ -452,6 +452,28 @@
   border-top: 1px solid var(--line);
 }
 
+.mood {
+  margin-top: 1.25rem;
+}
+
+.mood p {
+  margin-top: 0.6rem;
+  color: var(--muted);
+}
+
+.mood strong {
+  color: var(--text);
+  font-weight: 650;
+}
+
+.mood[data-low] .track span {
+  background: var(--warning);
+}
+
+.mood[data-low] strong {
+  color: var(--warning);
+}
+
 .summary > div {
   display: grid;
   grid-template-columns: minmax(8rem, 1fr) 2fr;
