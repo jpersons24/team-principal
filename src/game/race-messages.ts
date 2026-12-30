@@ -4,6 +4,7 @@ import type {
   PitStopRow,
   RaceCar,
 } from "../sim/race-types.ts";
+import { lossAfter, repairSeconds, type DamagedPart } from "../sim/repairs.ts";
 import { isDry } from "../sim/tires.ts";
 import type { Compound, RacePlan } from "../sim/types.ts";
 import { pitWarning } from "./pit-advice.ts";
@@ -71,7 +72,7 @@ function incidentText(incident: Incident, name: string): string | null {
     case "spin":
       return `${name} spun and lost ${incident.timeLost.toFixed(0)} seconds.`;
     case "damage":
-      return `${name} has a damaged car. ${cause}.`;
+      return `${name} has a damaged ${incident.part}. ${cause}.`;
     case "puncture":
       return `${name} has a flat tire. ${cause}.`;
     case "car-trouble":
@@ -91,7 +92,28 @@ function stopText(stop: PitStopRow, name: string): string {
       ? ""
       : ` Lost ${stop.placesLost} ${stop.placesLost === 1 ? "place" : "places"}.`;
   const slow = stop.error ? "Slow stop: " : "";
-  return `${slow}${name} took ${TIRE_NAMES[stop.to]} in ${stop.stopTime.toFixed(1)} seconds.${places}`;
+  const repairs = stop.repairs.map(({ part, left }) =>
+    left === 0
+      ? ` New ${part}, back to full speed.`
+      : ` The ${part} is patched up and now costs ${left.toFixed(1)} seconds a lap.`,
+  );
+  return `${slow}${name} took ${TIRE_NAMES[stop.to]} in ${stop.stopTime.toFixed(1)} seconds.${repairs.join("")}${places}`;
+}
+
+/** What brought out the latest safety car, as a sentence. */
+function whySafetyCar({ state }: LiveRace, lap: number): string {
+  const call = state.safetyCars.findLast((c) => c.lap <= lap);
+  const car = state.cars.find((c) => c.entry.driver.id === call?.driverId);
+  if (!call || !car) return "There is debris on the track.";
+  const name = surname(car.entry.driver.name);
+  switch (call.reason) {
+    case "crash":
+      return `${name} has crashed.`;
+    case "breakdown":
+      return `${name} has stopped on the track.`;
+    case "debris":
+      return `There is debris on the track from ${name}’s car.`;
+  }
 }
 
 /** Everything heard on the radio so far, newest first. */
@@ -125,13 +147,25 @@ export function raceMessages(race: LiveRace): RaceMessage[] {
     const text = `New plan for ${name(driverId)}. ${describeNextStop(plan, 0)}.`;
     messages.push({ id: `n${i}`, lap, text, own: true });
   });
+  for (const { lap, driverId, teammateId } of state.swaps) {
+    if (!hasShown(race, driverId, lap)) continue;
+    const text = `${name(driverId)} let ${name(teammateId)} through.`;
+    messages.push({ id: `t${lap}-${driverId}`, lap, text, own: true });
+  }
+  state.movedStops.forEach(({ driverId, lap, from, to }, i) => {
+    // Decided as the lap begins, so the driver has to have started it.
+    if (lap > 1 && !hasShown(race, driverId, lap - 1)) return;
+    const text = `${name(driverId)} will stop on lap ${to} instead of ${from}, to come out in less traffic.`;
+    messages.push({ id: `m${i}`, lap, text, own: true });
+  });
   // The flags and the sky are plain to see, so these need no waiting.
   state.conditions.forEach((now, i) => {
     const before = state.conditions[i - 1];
     const say = (id: string, text: string) =>
       messages.push({ id: `${id}${now.lap}`, lap: now.lap, text, own: false });
     if (now.safetyCar && !before?.safetyCar) {
-      say("s", "Safety car. Everyone closes up, and stops cost less.");
+      const why = whySafetyCar(race, now.lap - 1);
+      say("s", `Safety car. ${why} Everyone closes up, and stops cost less.`);
     }
     if (!now.safetyCar && before?.safetyCar) say("g", "Racing again.");
     if (now.rain > 0 && !before?.rain) say("r", "It is raining.");
@@ -267,6 +301,16 @@ function safetyCarReason({ plan, stint, tireWear }: RaceCar): string {
     : "No stop is planned, and these tires have life left.";
 }
 
+/** What a stop does about a damaged part, and how long that takes. */
+function repairEffect(part: DamagedPart, car: RaceCar): string {
+  const takes = `about ${repairSeconds(part)} seconds on top of a stop`;
+  const wound = car.wounds.findLast((w) => w.part === part && !w.patched);
+  const left = wound ? lossAfter(wound) : 0;
+  return left === 0
+    ? `A new ${part}, ${takes}`
+    : `A patch cuts the loss to ${left.toFixed(1)} seconds a lap, ${takes}`;
+}
+
 /** Puts an incident to the player in plain words. */
 export function describeDecision(
   race: LiveRace,
@@ -292,7 +336,7 @@ export function describeDecision(
         if (repairs) {
           return [
             "Repair it in the pits",
-            `${when}. About 7 seconds on top of a stop`,
+            `${when}. ${repairEffect(incident.part!, car)}`,
           ];
         }
         if (incident.kind === "safety-car") {
@@ -335,14 +379,20 @@ export function describeDecision(
       case "let-race":
         return ["Let them race", "The quicker one finds a way past"];
       case "team-order":
-        return [`Let ${name(other)} past`, `${driver} gives up the place`];
+        return [
+          `Let ${name(other)} past`,
+          `${driver} gives up the place on the next lap`,
+        ];
     }
   };
 
   const words = (): [string, string] => {
     switch (incident.kind) {
       case "damage":
-        return [`${driver} has a damaged car`, `${incident.cause}, ${toGo}.`];
+        return [
+          `${driver} has a damaged ${incident.part}`,
+          `${incident.cause}, ${toGo}.`,
+        ];
       case "puncture":
         return [`${driver} has a flat tire`, `${incident.cause}, ${toGo}.`];
       case "car-trouble":
@@ -350,7 +400,7 @@ export function describeDecision(
       case "safety-car":
         return [
           `Safety car: bring ${driver} in?`,
-          `On ${TIRE_NAMES[car.compound]} that are ${car.tireAge} ${car.tireAge === 1 ? "lap" : "laps"} old, ${toGo}. ${safetyCarReason(car)}`,
+          `${whySafetyCar(race, state.lap)} ${driver} is on ${TIRE_NAMES[car.compound]} that are ${car.tireAge} ${car.tireAge === 1 ? "lap" : "laps"} old, ${toGo}. ${safetyCarReason(car)}`,
         ];
       case "weather-change":
         return [

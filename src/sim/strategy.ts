@@ -7,6 +7,7 @@ import {
   wearPenalty,
   wearPerLap,
 } from "./tires.ts";
+import { STOP_TIME, usualTraffic } from "./traffic.ts";
 import type {
   Compound,
   DryCompound,
@@ -30,6 +31,10 @@ export interface Situation {
   used: Compound[];
   /** The wet laps to come, and none on a dry track. */
   wetStints: Stint[];
+  /** Seconds lost to other cars after a stop on that lap. Else the usual. */
+  traffic?: (lap: number, tires: Compound) => number;
+  /** What fixing the car at the next stop saves per lap, and takes. */
+  repair?: { perLap: number; seconds: number };
 }
 
 const ON_THE_GRID: Situation = { lap: 0, wear: 0, used: [], wetStints: [] };
@@ -77,7 +82,7 @@ export function forecastWetStints(
 interface Candidate {
   compounds: DryCompound[];
   stops: number;
-  /** Expected seconds lost to tires and stops. */
+  /** Expected seconds lost to tires, stops and the traffic after them. */
   cost: number;
   /** Wear at the end of each stint. */
   wear: number;
@@ -117,11 +122,14 @@ function evaluate(
     i === 0 ? Math.max(1, (wear - startWear) / rate) : wear / rate,
   );
   const stops = compounds.length - 1;
+  const scale = track.baseLap / 90;
   const cost = compounds.reduce(
     (sum, c, i) =>
       sum +
-      laps[i] * (compoundPenalty(c, 0) + (i ? laterPenalty : firstPenalty)),
-    stops * (track.pitLoss + 2.8),
+      scale *
+        laps[i] *
+        (compoundPenalty(c, 0) + (i ? laterPenalty : firstPenalty)),
+    stops * (track.pitLoss + STOP_TIME + usualTraffic(track)),
   );
   return { compounds, stops, cost, wear, laps };
 }
@@ -135,37 +143,60 @@ export function isLegal(compounds: Compound[], used: Compound[] = []): boolean {
   return !all.every(isDry) || new Set(all).size > 1;
 }
 
-/** Three ways to cover the dry laps from `lap` to the flag. */
-function planDryLaps(
+/** Every sensible way to cover the dry laps from `lap` to the flag. */
+function dryCandidates(
   track: Track,
   entry: RaceEntry,
-  rng: Rng,
   { lap, fitted, wear, used }: Situation,
-): Record<PlanStyle, Stint[]> {
-  const misjudgement = (100 - entry.strategist) * 0.07;
+): Candidate[] {
   const wearRates = {
     soft: wearPerLap("soft", track, entry),
     medium: wearPerLap("medium", track, entry),
     hard: wearPerLap("hard", track, entry),
   };
-  const legal = SEQUENCES.filter(
+  return SEQUENCES.filter(
     (compounds) =>
       (!fitted || compounds[0] === fitted) && isLegal(compounds, used),
-  ).map((compounds) => {
-    const candidate = evaluate(
-      compounds,
-      track.laps - lap,
-      wear,
-      track,
-      wearRates,
-    );
-    candidate.cost += gaussian(rng) * misjudgement;
-    return candidate;
-  });
-  const sensible = legal.filter((c) =>
+  ).map((compounds) =>
+    evaluate(compounds, track.laps - lap, wear, track, wearRates),
+  );
+}
+
+/** Leaves out plans with very short stints, if there are any others. */
+function sensible(list: Candidate[]): Candidate[] {
+  const long = list.filter((c) =>
     c.laps.slice(1).every((laps) => laps >= SHORTEST_STINT),
   );
-  const candidates = sensible.length > 0 ? sensible : legal;
+  return long.length > 0 ? long : list;
+}
+
+function toStints(
+  { compounds, laps }: Candidate,
+  lap: number,
+  lastLap: number,
+): Stint[] {
+  let total = lap;
+  return compounds.map((compound, i) => {
+    total += laps[i];
+    const last = i === compounds.length - 1;
+    return { compound, endLap: last ? lastLap : Math.round(total) };
+  });
+}
+
+/** Three ways to cover the dry laps from `lap` to the flag. */
+function planDryLaps(
+  track: Track,
+  entry: RaceEntry,
+  rng: Rng,
+  now: Situation,
+): Record<PlanStyle, Stint[]> {
+  const misjudgement = (100 - entry.strategist) * 0.07;
+  const candidates = sensible(
+    dryCandidates(track, entry, now).map((candidate) => ({
+      ...candidate,
+      cost: candidate.cost + gaussian(rng) * misjudgement,
+    })),
+  );
 
   const balanced = cheapest(candidates);
 
@@ -184,18 +215,10 @@ function planDryLaps(
   const more = withStops(Math.min(3, balanced.stops + 1));
   const aggressive = more.length > 0 ? cheapest(more) : balanced;
 
-  const toStints = ({ compounds, laps }: Candidate): Stint[] => {
-    let total = lap;
-    return compounds.map((compound, i) => {
-      total += laps[i];
-      const last = i === compounds.length - 1;
-      return { compound, endLap: last ? track.laps : Math.round(total) };
-    });
-  };
   return {
-    safe: toStints(safe),
-    balanced: toStints(balanced),
-    aggressive: toStints(aggressive),
+    safe: toStints(safe, now.lap, track.laps),
+    balanced: toStints(balanced, now.lap, track.laps),
+    aggressive: toStints(aggressive, now.lap, track.laps),
   };
 }
 
@@ -212,7 +235,7 @@ export function estimatePlan(
   now: { lap: number; wear: number } = { lap: 0, wear: 0 },
 ): { seconds: number; wear: number[] } {
   const scale = track.baseLap / 90;
-  let seconds = (stints.length - 1) * (track.pitLoss + 2.8);
+  let seconds = (stints.length - 1) * (track.pitLoss + STOP_TIME);
   const wear = stints.map(({ compound, endLap }, i) => {
     let worn = i === 0 ? now.wear : 0;
     for (
@@ -227,6 +250,126 @@ export function estimatePlan(
     return worn;
   });
   return { seconds, wear };
+}
+
+export interface TimedPlan {
+  stints: Stint[];
+  /** Seconds lost to tires and stops, only good for comparing plans. */
+  seconds: number;
+}
+
+/**
+ * What a plan costs from here, traffic after the stops included, with a stop on
+ * the next lap that much cheaper.
+ */
+export function timePlan(
+  track: Track,
+  entry: RaceEntry,
+  stints: Stint[],
+  wetness: number[],
+  now: Pick<Situation, "lap" | "wear" | "traffic" | "repair">,
+  stopNowSaves = 0,
+): number {
+  const { seconds } = estimatePlan(track, entry, stints, wetness, now);
+  const stopsNow = stints.length > 1 && stints[0].endLap === now.lap + 1;
+  const traffic = stints
+    .slice(1)
+    .reduce(
+      (sum, { compound }, i) =>
+        sum +
+        (now.traffic?.(stints[i].endLap, compound) ?? usualTraffic(track)),
+      0,
+    );
+  const { perLap, seconds: takes } = now.repair ?? { perLap: 0, seconds: 0 };
+  const repaired =
+    stints.length > 1
+      ? Math.max(0, perLap * (track.laps - stints[0].endLap) - takes)
+      : 0;
+  return seconds + traffic - repaired - (stopsNow ? stopNowSaves : 0);
+}
+
+/**
+ * The fastest way to the flag for each number of stops, quickest first. Unlike
+ * a strategist's plans it has no misjudgement in it, other than a wet track
+ * that dries sooner or later than forecast.
+ */
+export function fastestPlans(
+  track: Track,
+  entry: RaceEntry,
+  wetness: number[],
+  now: Situation,
+  stopNowSaves = 0,
+): TimedPlan[] {
+  const time = (stints: Stint[]) =>
+    timePlan(track, entry, stints, wetness, now, stopNowSaves);
+  const inWet = now.wetStints.length > 0 && !(now.fitted && isDry(now.fitted));
+  const wet = inWet ? planWetLaps(track, entry, now) : [];
+  const dryFrom = wet.at(-1)?.endLap ?? now.lap;
+  if (inWet && track.laps - dryFrom < FEWEST_DRY_LAPS) {
+    const last = { ...wet[wet.length - 1], endLap: track.laps };
+    const stints = [...wet.slice(0, -1), last];
+    return [{ stints, seconds: time(stints) }];
+  }
+
+  /** Moves the stops a lap at a time for as long as that helps. */
+  const tune = (start: Stint[]): TimedPlan => {
+    let best = { stints: start, seconds: time(start) };
+    for (let better = true; better;) {
+      better = false;
+      for (let i = wet.length; i < best.stints.length - 1; i++) {
+        for (const by of [-1, 1]) {
+          const endLap = best.stints[i].endLap + by;
+          const from = best.stints[i - 1]?.endLap ?? now.lap;
+          if (endLap <= from || endLap >= best.stints[i + 1].endLap) continue;
+          const stints = best.stints.map((s, n) =>
+            n === i ? { ...s, endLap } : s,
+          );
+          const seconds = time(stints);
+          if (seconds < best.seconds - 1e-9) {
+            best = { stints, seconds };
+            better = true;
+          }
+        }
+      }
+    }
+    return best;
+  };
+
+  const options = (from: Situation, before: Stint[]): Stint[][] => {
+    const list = sensible(dryCandidates(track, entry, from));
+    return [0, 1, 2, 3].flatMap((stops) =>
+      list
+        .filter((c) => c.stops === stops)
+        .sort((a, b) => a.cost - b.cost)
+        .slice(0, 3)
+        .map((c) => [...before, ...toStints(c, from.lap, track.laps)]),
+    );
+  };
+  const plans = options(
+    inWet
+      ? {
+          lap: dryFrom,
+          wear: 0,
+          used: [...now.used, wet[0].compound],
+          wetStints: [],
+        }
+      : now,
+    wet,
+  );
+  const hurry = stopNowSaves > 0 || (now.repair?.perLap ?? 0) > 0;
+  if (hurry && !inWet && now.fitted && track.laps - now.lap > 2) {
+    const lap = now.lap + 1;
+    const used = [...now.used, now.fitted];
+    const after = { lap, wear: 0, used, wetStints: [] };
+    plans.push(...options(after, [{ compound: now.fitted, endLap: lap }]));
+  }
+  const best = new Map<number, TimedPlan>();
+  for (const plan of plans.map(tune)) {
+    const stops = plan.stints.length - 1;
+    const other = best.get(stops);
+    if (!other || plan.seconds < other.seconds) best.set(stops, plan);
+  }
+  return [...best.values()].sort((a, b) => a.seconds - b.seconds);
 }
 
 /** Splits a stint into equal parts, for a fresh set of the same tires. */

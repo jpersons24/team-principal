@@ -157,7 +157,7 @@ const noOrders = (): Orders => ({
   stints: {},
   cheapStop: [],
   decisions: {},
-  letPast: [],
+  letPast: {},
 });
 
 export function startRace(
@@ -639,16 +639,19 @@ export function callIn(
   onLap = nextCall(race, driverId),
 ): void {
   const stop = comingStop(race, driverId);
-  if (stop?.tires === tires || (stop && tires === "auto")) return;
-  if (!stop && !canCallIn(race, driverId)) return;
   const lap = stop?.lap ?? onLap;
+  // For a car so far behind that the safety car is not out on its lap yet.
+  const cheap =
+    underSafetyCar(race) &&
+    lap <= race.state.lap &&
+    !ordersFor(race, lap).cheapStop.includes(driverId);
+  const saves = cheap && (!stop || lap < race.state.lap);
+  const same = stop && (stop.tires === tires || tires === "auto");
+  if (same && !saves) return;
+  if (!stop && !canCallIn(race, driverId)) return;
   order(race, lap, (orders) => {
-    orders.pit[driverId] = tires;
-    // For a car so far behind that the safety car is not out on its lap yet.
-    const cheap = underSafetyCar(race) && !orders.cheapStop.includes(driverId);
-    if (!stop && cheap && lap <= race.state.lap) {
-      orders.cheapStop.push(driverId);
-    }
+    orders.pit[driverId] = same ? stop.tires : tires;
+    if (saves) orders.cheapStop.push(driverId);
   });
 }
 
@@ -694,9 +697,15 @@ export function switchPlan(
   });
 }
 
-/** Tells a driver to let the teammate right behind them through. */
+/**
+ * Tells a driver to let their teammate through, or takes that back. It starts
+ * on this lap if there is time, and stands until the teammate is ahead.
+ */
 export function letPast(race: LiveRace, driverId: string, on: boolean): void {
-  race.queued.letPast = on ? [driverId] : [];
+  const lap = Math.min(nextCall(race, driverId), race.state.lap + 1);
+  order(race, lap, (orders) => {
+    orders.letPast[driverId] = on;
+  });
 }
 
 /**

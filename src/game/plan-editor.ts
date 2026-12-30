@@ -1,5 +1,5 @@
 import type { RaceSetup } from "../sim/race-types.ts";
-import { estimatePlan, isLegal } from "../sim/strategy.ts";
+import { estimatePlan, isLegal, timePlan } from "../sim/strategy.ts";
 import { isDry } from "../sim/tires.ts";
 import type { Compound, RacePlan, Stint } from "../sim/types.ts";
 import type { TrackPhase, WeatherOutlook } from "./weather-outlook.ts";
@@ -72,9 +72,9 @@ export function reviewPlan(
   other: RacePlan,
 ): PlanReview {
   const entry = entries.find((e) => e.driver.id === driverId)!;
-  const estimate = (list: Stint[]) =>
-    estimatePlan(track, entry, list, outlook.wetness);
-  const { seconds, wear } = estimate(stints);
+  const time = (list: Stint[]) =>
+    timePlan(track, entry, list, outlook.wetness, { lap: 0, wear: 0 });
+  const { wear } = estimatePlan(track, entry, stints, outlook.wetness);
   const legal = isLegal(stints.map((s) => s.compound));
 
   const rows = stints.map(({ compound }, i) => {
@@ -96,7 +96,7 @@ export function reviewPlan(
     stints: rows,
     slower:
       legal && rows.every((r) => !r.warning)
-        ? Math.round(seconds - estimate(other.stints).seconds)
+        ? Math.round(time(stints) - time(other.stints))
         : null,
   };
 }

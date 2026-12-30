@@ -275,7 +275,7 @@ Every score runs from 0 to 100, and the player sees both the number and its colo
 
 When the player goes to a race, the campus map gives way to a 2D animated track with a moving dot for each car. The race runs faster than real time, and the player manages it from the pit wall.
 
-A race takes about ten minutes to play at normal game speed, with 2× and 3× for less.
+A race takes about ten minutes to play at normal game speed, with 2× and 3× for less and 0.5× for more time to think.
 
 ### Before the race
 
@@ -285,13 +285,17 @@ Qualifying is simulated from car, driver and track, and sets the grid. The strat
 - **Balanced:** the strategist’s best estimate of the fastest race
 - **Aggressive:** softer tires and more stops, faster but riskier
 
-A better strategist makes more accurate recommendations.
+A better strategist makes more accurate recommendations. Every plan weighs the time lost as tires wear against the time a stop costs, including the traffic a driver usually comes out in.
+
+Next to the plans, the page shows the fastest strategy on paper for each number of stops, how far off it each plan is, and roughly how many stops the rivals are thinking of. It never gives away what a single rival will do. The times allow for the usual traffic after a stop, but safety cars and rain can change them.
 
 The player can also edit a plan: change the tires of a stint, move a stop, or add and remove stints. The race keeps to an edited plan for as long as it suits the track.
 
 The strategy page lines up the expected weather, the state of the track and each driver's tires on one timeline. The forecast shows when rain may come, how heavy it could be and how likely it is. It can be a few laps off, rain with a low chance may not come at all, and it gets more certain as the rain gets closer. The same timeline stays on screen during the race.
 
-On a wet track, the plans start on the tires the conditions call for and include the change to slicks when the strategist expects the track to dry. After any stop that was not planned, or if the track stays wet for longer than expected, the strategist makes a new plan for the rest of the race.
+On a wet track, the plans start on the tires the conditions call for and include the change to slicks when the strategist expects the track to dry. In the last laps before a planned stop, the strategist looks at the cars the driver would come out behind, and moves the stop by up to three laps if that avoids traffic. Rivals do the same. Plans the player has edited are left alone.
+
+After any stop that was not planned, or if the track stays wet for longer than expected, the strategist makes a new plan for the rest of the race.
 
 ### During the race
 
@@ -300,7 +304,11 @@ The screen shows the track, weather, how dry the track is, running order, tire w
 - Box a driver and choose the tires. A call before the last of the lap's three sectors means a stop at the end of that same lap, and the tires can be changed until the car enters the pit lane
 - See each driver's current strategy, switch to the safe, balanced or aggressive plan, and edit it: add, remove or move stops and change the tires
 - Tell a driver to push, hold pace, save the car or defend. Defending makes it harder for the car behind to pass, but wears the tires faster
-- Give team orders, such as letting a teammate past
+- Give team orders, such as letting a teammate past. The order stands until the teammate is through, which happens as soon as they are within two seconds. The driver then stays behind for three laps
+
+Each driver has a panel with their tires and the life left in them, the gaps, lap times, orders and strategy, all in view at once. On a laptop or larger screen the whole race fits on one page without scrolling.
+
+The panel always shows where a stop should put the driver, and behind whom. It also shows the fastest way to finish the race from the current lap, and how far off it the driver's own plan is. Each driver's last lap time comes with the change from the lap before.
 
 ### Incidents
 
@@ -318,7 +326,11 @@ The race pauses when something needs a decision. The strategist or race engineer
 
 If a call to the pits looks like a big mistake, the race also pauses so the strategist can say so. The player can follow the advice or ignore it.
 
+Every safety car has a cause that the radio and the prompt name. A crash always brings one out, unless the race is almost over. A car that broke down or debris on the track may do so. Rivals react to it as well. Tracks with walls close by, such as street circuits, turn more mistakes into crashes. A race has about one safety car on average.
+
 Under a safety car nobody passes, other than cars that go into the pits. The strategist gives advice for each driver separately, as a stop costs about half the usual time.
+
+Any stop also repairs a damaged car, unless too few laps are left to win back the time. A front wing is replaced, which takes about seven seconds and brings back full speed. A sidepod, floor, engine or gearbox can only be patched up in four or five seconds, so it keeps costing a little time each lap. The driver’s panel says what is damaged, what it costs and what a stop would do about it.
 
 Most races should have two or three incidents, so each one matters.
 

@@ -99,6 +99,43 @@ describe("simulateRace", () => {
   });
 });
 
+describe("safety cars", () => {
+  /** Who was out, or what was on the track, on the lap it was called. */
+  it("always has a cause, and every crash brings one out", () => {
+    const reasons = new Set<string>();
+    let crashes = 0;
+    for (const { safetyCars, incidents, conditions, trackId } of reports) {
+      const { laps } = CALENDAR_2026.find((t) => t.id === trackId)!;
+      const outOn = (lap: number) => conditions[lap - 1]?.safetyCar ?? false;
+      for (const { lap, reason, driverId } of safetyCars) {
+        reasons.add(reason);
+        expect(outOn(lap + 1)).toBe(true);
+        if (reason === "debris" && !driverId) continue;
+        const kinds = reason === "debris" ? ["damage", "puncture"] : [reason];
+        expect(
+          incidents.some(
+            (i) =>
+              i.lap === lap &&
+              i.driverIds[0] === driverId &&
+              kinds.includes(i.kind),
+          ),
+        ).toBe(true);
+      }
+      conditions.forEach(({ lap, safetyCar }) => {
+        if (!safetyCar || outOn(lap - 1)) return;
+        expect(safetyCars.some((c) => c.lap === lap - 1)).toBe(true);
+      });
+      for (const { kind, lap } of incidents) {
+        if (kind !== "crash" || lap >= laps - 1) continue;
+        crashes++;
+        expect(outOn(lap + 1)).toBe(true);
+      }
+    }
+    expect(crashes).toBeGreaterThan(20);
+    expect(reasons).toEqual(new Set(["crash", "breakdown", "debris"]));
+  });
+});
+
 describe("pit wall", () => {
   it("only changes the luck of the car whose strategy changed", () => {
     const plan: RacePlan = {

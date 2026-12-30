@@ -1,5 +1,5 @@
-import { planLeft, replan } from "../sim/race.ts";
-import { estimatePlan, isLegal } from "../sim/strategy.ts";
+import { planLeft, replan, trafficFor } from "../sim/race.ts";
+import { estimatePlan, isLegal, timePlan } from "../sim/strategy.ts";
 import { ALL_COMPOUNDS } from "../sim/tires.ts";
 import type { Compound, PlanStyle, Stint } from "../sim/types.ts";
 import {
@@ -43,9 +43,10 @@ export function pitWarning(
   if (car.puncture || car.damage > 0 || car.retired) return null;
 
   const { wetness } = raceForecast(race.state);
-  const now = { lap: lap - 1, wear: car.tireWear };
+  const traffic = trafficFor({ ...state, lap: lap - 1 }, car);
+  const now = { lap: lap - 1, wear: car.tireWear, traffic };
   const cost = (stints: Stint[]) =>
-    estimatePlan(track, car.entry, stints, wetness, now).seconds;
+    timePlan(track, car.entry, stints, wetness, now);
   const costOf = (fitted: Compound) => {
     const { stints } = replan({ ...state, lap }, car, car.plan.style, fitted);
     const cheap = underSafetyCar(race) ? track.pitLoss / 2 : 0;

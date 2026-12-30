@@ -1,3 +1,4 @@
+import type { DamagedPart, Repair, Wound } from "./repairs.ts";
 import type { LapWeather } from "./weather.ts";
 import type {
   CarRatings,
@@ -44,6 +45,8 @@ export interface Incident {
   options: DecisionOption[];
   advice?: DecisionOption;
   decision?: DecisionOption;
+  /** What was hit, for damage and car trouble. */
+  part?: DamagedPart;
   /** Seconds lost at once. Knock-on effects show up in the lap times. */
   timeLost: number;
 }
@@ -72,11 +75,20 @@ export interface PitStopRow {
   timeLost: number;
   error: boolean;
   placesLost: number;
+  repairs: Repair[];
 }
 
 export interface ConditionsRow extends LapWeather {
   lap: number;
   safetyCar: boolean;
+}
+
+/** Why the safety car came out at the end of a lap. */
+export interface SafetyCarCall {
+  lap: number;
+  reason: "crash" | "breakdown" | "debris";
+  /** The driver behind it, if anyone. */
+  driverId: string | null;
 }
 
 export interface StrategyRow {
@@ -103,6 +115,7 @@ export interface RaceReport {
   pitStops: PitStopRow[];
   incidents: Incident[];
   conditions: ConditionsRow[];
+  safetyCars: SafetyCarCall[];
   strategy: StrategyRow[];
   ratings: RatingsRow[];
 }
@@ -118,8 +131,11 @@ export interface RaceCommands {
   stints?: Record<string, Stint[]>;
   /** Drivers whose stop is cheap, as a safety car comes out during their lap. */
   cheapStop?: string[];
-  /** Drivers told to let their teammate past. */
-  letPast?: string[];
+  /**
+   * Tells a driver to let their teammate past, or takes that back. It stands
+   * until the teammate is through.
+   */
+  letPast?: Record<string, boolean>;
   /**
    * Answers to incidents, by incident id. The advice is the default for pending
    * ones. An answer can also be given ahead, to one that happens on this lap.
@@ -157,17 +173,22 @@ export interface RaceCar {
   /** The plan the car started the race on, for the reports. */
   firstPlan: RacePlan;
   pace: Pace;
-  /** Seconds per lap lost to damage. */
+  wounds: Wound[];
+  /** Seconds per lap lost to all of them. */
   damage: number;
   puncture: boolean;
   /** Chance per lap that a wounded car gives up. */
   failureChance: number;
   pitRequest: Compound | "auto" | null;
-  /** Seconds the next stop takes on top, to fix damage. */
-  repairTime: number;
+  /** The next stop is for repairs, whether they win back their time or not. */
+  repairAsked: boolean;
   /** Last lap on which the crew looked at changing tires for the weather. */
   weatherCheck: number;
   stops: number[];
+  /** Told to give up the place to their teammate, once close enough. */
+  lettingPast: boolean;
+  /** Does not try to win the place back from their teammate up to this lap. */
+  staysBehindUntil: number;
   retired: string | null;
 }
 
@@ -187,6 +208,11 @@ export interface RaceState {
   pitStops: PitStopRow[];
   incidents: Incident[];
   conditions: ConditionsRow[];
+  safetyCars: SafetyCarCall[];
+  /** Places given up to a teammate on the pit wall's orders. */
+  swaps: { lap: number; driverId: string; teammateId: string }[];
+  /** Stops of the player's cars that the strategist moved to avoid traffic. */
+  movedStops: { driverId: string; lap: number; from: number; to: number }[];
   /** Answers given ahead to incidents of the current lap. */
   answers: Record<number, DecisionOption>;
   /** The player's plans as the latest lap began, from the tires then in use. */

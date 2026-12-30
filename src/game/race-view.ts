@@ -1,5 +1,6 @@
 import type { RaceCar } from "../sim/race-types.ts";
-import { createReport, replan } from "../sim/race.ts";
+import { isWorthwhile, lossAfter, type DamagedPart } from "../sim/repairs.ts";
+import { createReport, replan, SWAP_GAP } from "../sim/race.ts";
 import {
   bestCompoundClass,
   INTERMEDIATE_LIMIT,
@@ -13,6 +14,12 @@ import type {
   Stint,
 } from "../sim/types.ts";
 import { nextWetness } from "../sim/weather.ts";
+import {
+  fastestRest,
+  nextRejoin,
+  type FastestFromHere,
+  type Rejoin,
+} from "./fastest.ts";
 import { checkPlan, stopsByStyle } from "./pit-advice.ts";
 import { MOST_STINTS } from "./plan-editor.ts";
 import {
@@ -20,6 +27,7 @@ import {
   comingStop,
   currentPlan,
   currentStyle,
+  hasShown,
   homeAt,
   lapsDone,
   nextCall,
@@ -34,7 +42,6 @@ import {
 } from "./race-day.ts";
 import {
   describeDecision,
-  describeNextStop,
   raceMessages,
   surname,
   type DecisionCard,
@@ -100,20 +107,40 @@ export interface DriverCard {
   styleStops: Record<PlanStyle, number> | null;
   /** The whole race on tires: what has been, then the plan. */
   tireHistory: Stint[];
-  /** In a few words, for when nothing is about to happen. */
-  nextStop: string;
   /** A stop that is on its way. */
   box: BoxCard | null;
   /** The lap at the end of which a driver called now would stop, if any. */
   boxLap: number | null;
-  /** The driver is still early enough on that lap to be called in on it. */
-  boxThisLap: boolean;
   /** The strategist's tires for the next stop. */
   suggested: Compound;
-  damage: number;
-  /** The teammate right behind, who could be let past. */
-  teammateBehind: string | null;
-  lettingPast: boolean;
+  damage: DamageNote[];
+  /** Where a stop should put the driver, called or not. */
+  rejoin: Rejoin | null;
+  /** The teammate right behind, or one the driver has been told to let past. */
+  letPast: {
+    name: string;
+    ordered: boolean;
+    /** Close enough for it to happen, going by the gap on the road. */
+    close: boolean;
+  } | null;
+  /** The last lap the driver was seen to finish. */
+  lastLap: {
+    time: string;
+    /** Seconds slower than the lap before, or quicker if below 0. */
+    change: number | null;
+  } | null;
+  /** The fastest way to finish the race from here, and how the plan compares. */
+  fastest: FastestFromHere | null;
+}
+
+export interface DamageNote {
+  part: DamagedPart;
+  /** Seconds a lap. */
+  loss: number;
+  /** The same after a stop, or null if there is nothing more to do. */
+  after: number | null;
+  /** Too few laps are left for the repair to win back its time. */
+  tooLate: boolean;
 }
 
 export interface PlanRow extends PlannedStint {
@@ -206,6 +233,57 @@ function gapTrend(
   return (gapAfter(last) - gapAfter(from)) / (last - from);
 }
 
+/** 81.234 seconds as 1:21.2, the way a pit board shows it. */
+const lapTime = (seconds: number): string => {
+  const tenths = Math.round(seconds * 10);
+  const rest = ((tenths % 600) / 10).toFixed(1).padStart(4, "0");
+  return `${Math.floor(tenths / 600)}:${rest}`;
+};
+
+function lastLapOf(race: LiveRace, driverId: string): DriverCard["lastLap"] {
+  const legs = race.legs[driverId];
+  const last = legs.findLastIndex(
+    (leg) => leg.end <= race.clock && leg.stoppedAt === null,
+  );
+  if (last < 0) return null;
+  const time = (i: number) => legs[i].end - legs[i].start;
+  return {
+    time: lapTime(time(last)),
+    change: last > 0 ? time(last) - time(last - 1) : null,
+  };
+}
+
+/** Whether a driver can be told to let their teammate past, or has been. */
+function teamOrder(
+  race: LiveRace,
+  own: Spot,
+  running: Spot[],
+): DriverCard["letPast"] {
+  const at = running.indexOf(own);
+  const { car } = own;
+  if (at < 0 || own.place.status === "home") return null;
+  const { id } = car.entry.driver;
+  const { swaps } = race.state;
+  // Worked out for this lap already, but not seen to the end yet.
+  const underWay = swaps.some(
+    (s) => s.driverId === id && !hasShown(race, id, s.lap),
+  );
+  const ordered = race.queued.letPast[id] ?? (car.lettingPast || underWay);
+  const right = running[at + 1];
+  const mate = ordered
+    ? running.find((o) => o !== own && o.car.isPlayer)
+    : right?.car.isPlayer
+      ? right
+      : undefined;
+  if (!mate) return null;
+  const gap = Number(gapBetween(race, own, mate));
+  return {
+    name: surname(mate.car.entry.driver.name),
+    ordered,
+    close: underWay || (mate === right && gap <= SWAP_GAP),
+  };
+}
+
 /** Everything on the race screen, except where the dots are. */
 export function raceView(race: LiveRace): RaceView {
   const { state } = race;
@@ -279,9 +357,6 @@ export function raceView(race: LiveRace): RaceView {
         };
       };
       const row = lastLap(car);
-      const inOrder = state.order.indexOf(car);
-      const behind = state.order[inOrder + 1];
-      const teammate = inOrder >= 0 && behind?.isPlayer ? behind : null;
       return {
         driverId: id,
         name,
@@ -299,8 +374,8 @@ export function raceView(race: LiveRace): RaceView {
         plan: currentStyle(race, id),
         ...pitWall(race, car, place),
         damage: knownDamage(race, car),
-        teammateBehind: teammate && surname(teammate.entry.driver.name),
-        lettingPast: race.queued.letPast.includes(id),
+        letPast: teamOrder(race, entry, running),
+        lastLap: lastLapOf(race, id),
       };
     });
 
@@ -385,7 +460,6 @@ function pitWall(race: LiveRace, car: RaceCar, place: Place) {
       latest: Math.min(laps - 1, (plan[i + 1]?.endLap ?? laps) - 1),
     };
   });
-  const own = racing && !currentStyle(race, id) ? "Your own plan. " : "";
   const isDone = (s: { driverId: string; lap: number }) =>
     s.driverId === id &&
     (s.lap < onLap || (s.lap === onLap && place.status === "pits"));
@@ -396,19 +470,19 @@ function pitWall(race: LiveRace, car: RaceCar, place: Place) {
   return {
     stints,
     planProblem: check?.problem ?? null,
+    fastest: racing ? fastestRest(race, id, plan) : null,
+    rejoin: racing ? nextRejoin(race, id) : null,
     canAddStop:
       plan.length < MOST_STINTS &&
       plan.some((stint, i) => stint.endLap - from(i) >= 2),
     styleStops: racing ? stopsByStyle(race, id) : null,
     tireHistory: [...past, ...stints],
-    nextStop: plan.length > 0 ? own + describeNextStop({ stints }, 0) : "",
     box: stop && {
       ...stop,
       thisLap: stop.lap === onLap,
       canCancel: stop.called && stop.lap >= call,
     },
     boxLap: racing && canCallIn(race, id) ? call : null,
-    boxThisLap: call === onLap,
     suggested: plan[1]?.compound ?? freshTires(race, car),
   };
 }
@@ -423,13 +497,26 @@ function freshTires({ state }: LiveRace, car: RaceCar): Compound {
     .compound;
 }
 
-/** Damage counts once the leader has finished the lap it happened on. */
-function knownDamage(race: LiveRace, car: RaceCar): number {
-  const reported = race.state.incidents.some(
-    ({ kind, lap, driverIds }) =>
-      (kind === "damage" || kind === "car-trouble") &&
-      driverIds[0] === car.entry.driver.id &&
-      lap <= lapsDone(race),
+/**
+ * What is wrong with a car, as far as anyone has seen. Damage counts once the
+ * leader has finished the lap it happened on, and repairs once they are done.
+ */
+function knownDamage(race: LiveRace, car: RaceCar): DamageNote[] {
+  const { state, past } = race;
+  const { id } = car.entry.driver;
+  const coming = state.pitStops.find(
+    (s) => s.driverId === id && !hasShown(race, id, s.lap),
   );
-  return reported ? car.damage : 0;
+  const { wounds } =
+    (coming && past.get(coming.lap)?.before.cars[car.index]) ?? car;
+  const done = lapsDone(race);
+  const tooLate = !isWorthwhile(wounds, state.setup.track.laps - done - 1);
+  return wounds
+    .filter((w) => w.lap <= done)
+    .map((w) => ({
+      part: w.part,
+      loss: w.loss,
+      after: w.patched ? null : lossAfter(w),
+      tooLate,
+    }));
 }
