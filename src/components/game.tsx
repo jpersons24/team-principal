@@ -3,6 +3,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { saveOpening, useOpening } from "@/db/local-opening";
 import { readSave, useSave, writeSave } from "@/db/local-save";
+import { startUpgrade } from "@/game/facilities";
 import { createOffers } from "@/game/offers";
 import {
   createOpening,
@@ -13,6 +14,7 @@ import {
 import { nextRace } from "@/game/race-day";
 import { settleRace } from "@/game/settle";
 import type { RaceReport } from "@/sim/race-types";
+import type { FacilityId } from "@/sim/types";
 import { SeasonCampus } from "./campus/season-campus";
 import { leaveBuilding, useAtRace } from "./campus/use-building";
 import styles from "./game.module.css";
@@ -54,6 +56,13 @@ function Season({ opening }: { opening: Opening }) {
     [opening, start],
   );
 
+  const upgrade = (id: FacilityId) => {
+    // Read again, so two tabs cannot spend the same points.
+    const latest = readSave();
+    const now = latest?.seed === opening.seed ? latest : start;
+    if (now) writeSave(startUpgrade(now, id));
+  };
+
   if (!save) {
     return (
       <main className={styles.title}>
@@ -81,6 +90,7 @@ function Season({ opening }: { opening: Opening }) {
   return (
     <SeasonCampus
       save={save}
+      onUpgrade={upgrade}
       extra={
         <>
           {setup && (

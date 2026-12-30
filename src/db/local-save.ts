@@ -1,5 +1,6 @@
 "use client";
 
+import { addFacilities } from "../game/facilities.ts";
 import type { SaveGame } from "../sim/types.ts";
 import { createLocalStore } from "./local-store.ts";
 
@@ -14,6 +15,7 @@ const store = createLocalStore<SaveGame>(
     Array.isArray(save.teams) &&
     Array.isArray(save.races) &&
     save.races.length === save.racesCompleted,
+  addFacilities,
 );
 
 export const readSave = store.read;

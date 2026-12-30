@@ -5,15 +5,24 @@ import { DRIVER_TYPES, DRIVER_POOL_TYPES } from "@/data/economy";
 import { CALENDAR_2026 } from "@/data/tracks";
 import { formatMoney } from "@/game/money";
 import { moodFor } from "@/game/mood";
+import {
+  costPerRace,
+  directorBoost,
+  practicedCrew,
+  researchTotal,
+  trainedConsistency,
+  trainedEngineer,
+} from "@/game/facilities";
 import { racesFunded } from "@/game/opening";
 import { championship, racesToGo } from "@/game/settle";
-import type { Rating, SaveGame } from "@/sim/types";
+import type { FacilityId, Rating, SaveGame } from "@/sim/types";
 import styles from "../game.module.css";
 import { MoneyLines } from "../money-lines";
 import { Ratings } from "../opening/option-card";
 import { describeTarget, ratingList } from "../opening/steps";
 import type { BuildingId } from "./buildings";
 import { CampusLayout, DEPARTMENTS } from "./campus-layout";
+import { FacilityPanel, facilityStatus } from "./facility-panel";
 import { placesIn, Schedule } from "./schedule";
 import { ordinal } from "../ordinal";
 import { Standings } from "../standings";
@@ -61,6 +70,34 @@ function Rows({
   );
 }
 
+/** Buttons that switch between the pages of a building. */
+function Tabs<T extends string>({
+  label,
+  pages,
+  value,
+  onChange,
+}: {
+  label: string;
+  pages: [T, string][];
+  value: T;
+  onChange: (page: T) => void;
+}) {
+  return (
+    <div className={styles.tabs} role="group" aria-label={label}>
+      {pages.map(([page, name]) => (
+        <button
+          key={page}
+          type="button"
+          aria-pressed={page === value}
+          onClick={() => onChange(page)}
+        >
+          {name}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 type HqPage = "money" | "standings" | "schedule";
 
 const HQ_PAGES: Record<HqPage, { tab: string; title: string; text: string }> = {
@@ -86,19 +123,30 @@ const seasons = (count: number) =>
 
 export function SeasonCampus({
   save,
+  onUpgrade,
   extra,
 }: {
   save: SaveGame;
+  onUpgrade: (id: FacilityId) => void;
   extra: ReactNode;
 }) {
   const team = save.teams.find((t) => t.id === save.playerTeamId)!;
   const [hqPage, setHqPage] = useState<HqPage>("money");
+  const [driverPage, setDriverPage] = useState<"drivers" | "simulator">(
+    "drivers",
+  );
   const toGo = racesToGo(save);
   const race = CALENDAR_2026.at(save.racesCompleted);
   const last = save.races.at(-1);
   const table = useMemo(() => championship(save), [save]);
   const funded = useMemo(
-    () => racesFunded(save.balance, save.sponsors[0], toGo),
+    () =>
+      racesFunded(
+        save.balance,
+        save.sponsors[0],
+        toGo,
+        costPerRace(save.facilities),
+      ),
     [save, toGo],
   );
   const raceDate =
@@ -108,6 +156,18 @@ export function SeasonCampus({
       day: "numeric",
       timeZone: "UTC",
     });
+
+  const { simulator, practice } = save.facilities;
+  const boost = directorBoost(save.technicalDirector.skill);
+  const facility = (id: FacilityId) => (
+    <FacilityPanel id={id} save={save} onUpgrade={onUpgrade} />
+  );
+  /** Where each facility is, for the dock and the cranes on the map. */
+  const sites: Partial<Record<BuildingId, FacilityId>> = {
+    development: "development",
+    drivers: "simulator",
+    practice: "practice",
+  };
 
   const money = (
     <>
@@ -123,6 +183,10 @@ export function SeasonCampus({
                 ],
               ]
             : []),
+          [
+            "Running costs",
+            `${formatMoney(costPerRace(save.facilities))} a race`,
+          ],
           ["Reputation", String(save.reputation)],
         ]}
       />
@@ -135,7 +199,11 @@ export function SeasonCampus({
       {last && (
         <section className={styles.rows}>
           <h3>Money from the last race</h3>
-          <MoneyLines money={last.money} balance={save.balance} />
+          <MoneyLines
+            money={last.money}
+            balance={last.balance}
+            now={save.balance}
+          />
           {last.sponsorNews.map((news) => (
             <p key={news} className={styles.help}>
               {news}
@@ -172,18 +240,15 @@ export function SeasonCampus({
       text: HQ_PAGES[hqPage].text,
       body: (
         <>
-          <div className={styles.tabs} role="group" aria-label="HQ pages">
-            {(Object.keys(HQ_PAGES) as HqPage[]).map((page) => (
-              <button
-                key={page}
-                type="button"
-                aria-pressed={page === hqPage}
-                onClick={() => setHqPage(page)}
-              >
-                {HQ_PAGES[page].tab}
-              </button>
-            ))}
-          </div>
+          <Tabs
+            label="HQ pages"
+            pages={(Object.keys(HQ_PAGES) as HqPage[]).map((page) => [
+              page,
+              HQ_PAGES[page].tab,
+            ])}
+            value={hqPage}
+            onChange={setHqPage}
+          />
           {hqPage === "standings" && <Standings save={save} table={table} />}
           {hqPage === "schedule" && <Schedule save={save} />}
           {hqPage === "money" && money}
@@ -192,17 +257,20 @@ export function SeasonCampus({
     },
     development: {
       title: "The car",
-      text: "A small workshop for now. This is where new parts will be designed and built.",
+      text: "Rivals improve their cars all season. A better workshop lets you do the same.",
       body: (
-        <Rows
-          ratings={[
-            ["Aero", team.car.aero],
-            ["Engine", team.car.engine],
-            ["Reliability", team.car.reliability],
-          ]}
-          rows={[["Engine supplier", team.engineSupplier]]}
-          mood={["Workshop mood", save.morale.development]}
-        />
+        <>
+          <Rows
+            ratings={[
+              ["Aero", Math.round(team.car.aero)],
+              ["Engine", team.car.engine],
+              ["Reliability", team.car.reliability],
+            ]}
+            rows={[["Engine supplier", team.engineSupplier]]}
+            mood={["Workshop mood", save.morale.development]}
+          />
+          {facility("development")}
+        </>
       ),
     },
     staff: {
@@ -213,14 +281,26 @@ export function SeasonCampus({
           <Rows
             title={`${save.technicalDirector.name}, technical director`}
             ratings={[["Skill", save.technicalDirector.skill]]}
-            rows={[["Temperament", save.technicalDirector.temperament]]}
+            rows={[
+              ["Temperament", save.technicalDirector.temperament],
+              [
+                "Research",
+                `+${Math.round(boost * 100)}% points from every race`,
+              ],
+            ]}
           />
           <Rows
             title="Race team"
             ratings={[
               ["Strategist", team.staff.strategist],
-              ["Race engineer 1", team.staff.raceEngineers[0]],
-              ["Race engineer 2", team.staff.raceEngineers[1]],
+              [
+                "Race engineer 1",
+                trainedEngineer(team.staff.raceEngineers[0], simulator),
+              ],
+              [
+                "Race engineer 2",
+                trainedEngineer(team.staff.raceEngineers[1], simulator),
+              ],
             ]}
             mood={["Mood", save.morale.raceTeam]}
           />
@@ -229,37 +309,61 @@ export function SeasonCampus({
       ),
     },
     drivers: {
-      title: "Your drivers",
-      text: "The simulator here is a basic desktop one, but it is a start.",
-      body: team.driverIds.map((id) => {
-        const driver = save.drivers.find((d) => d.id === id)!;
-        const contract = save.driverContracts[id];
-        return (
-          <Rows
-            key={id}
-            title={driver.name}
-            ratings={ratingList(driver.ratings)}
-            rows={[
-              ["Signed as", DRIVER_TYPES[DRIVER_POOL_TYPES[id]].label],
-              [
-                "Status",
-                contract.status === "number-one" ? "Number one" : "Equal",
-              ],
-              ["Contract", seasons(contract.seasonsLeft)],
+      title: driverPage === "drivers" ? "Your drivers" : "The simulator",
+      text: "Practice in the simulator means fewer mistakes, and a car that is set up right.",
+      body: (
+        <>
+          <Tabs
+            label="Driver building pages"
+            pages={[
+              ["drivers", "Drivers"],
+              ["simulator", "Simulator"],
             ]}
-            mood={["Mood", save.morale.drivers[id]]}
+            value={driverPage}
+            onChange={setDriverPage}
           />
-        );
-      }),
+          {driverPage === "drivers" &&
+            team.driverIds.map((id) => {
+              const driver = save.drivers.find((d) => d.id === id)!;
+              const contract = save.driverContracts[id];
+              return (
+                <Rows
+                  key={id}
+                  title={driver.name}
+                  ratings={ratingList({
+                    ...driver.ratings,
+                    consistency: trainedConsistency(
+                      driver.ratings.consistency,
+                      simulator,
+                    ),
+                  })}
+                  rows={[
+                    ["Signed as", DRIVER_TYPES[DRIVER_POOL_TYPES[id]].label],
+                    [
+                      "Status",
+                      contract.status === "number-one" ? "Number one" : "Equal",
+                    ],
+                    ["Contract", seasons(contract.seasonsLeft)],
+                  ]}
+                  mood={["Mood", save.morale.drivers[id]]}
+                />
+              );
+            })}
+          {driverPage === "simulator" && facility("simulator")}
+        </>
+      ),
     },
     practice: {
       title: "The pit crew",
-      text: "Practice happens in a pit box marked out in the car park. Skilled crews are quicker and make fewer mistakes.",
+      text: "Skilled crews are quicker and make fewer mistakes.",
       body: (
-        <Rows
-          ratings={[["Skill", team.staff.pitCrew]]}
-          mood={["Mood", save.morale.pitCrew]}
-        />
+        <>
+          <Rows
+            ratings={[["Skill", practicedCrew(team.staff.pitCrew, practice)]]}
+            mood={["Mood", save.morale.pitCrew]}
+          />
+          {facility("practice")}
+        </>
       ),
     },
   };
@@ -271,7 +375,14 @@ export function SeasonCampus({
       racesFunded={funded}
       racesToGo={toGo}
       dockLabel="Campus"
-      items={DEPARTMENTS}
+      items={DEPARTMENTS.map((item) => {
+        const id = sites[item.building];
+        return id ? { ...item, detail: facilityStatus(save, id) } : item;
+      })}
+      research={save.research}
+      building={(Object.keys(sites) as BuildingId[]).filter((place) =>
+        save.builds.some((b) => b.facility === sites[place]),
+      )}
       mapExtra={
         <>
           {last && (
@@ -281,6 +392,12 @@ export function SeasonCampus({
               <a href="#hq" onClick={() => setHqPage("standings")}>
                 See the standings
               </a>
+            </p>
+          )}
+          {last && (
+            <p className={styles.help}>
+              You earned {researchTotal(last.research)} research points.{" "}
+              {last.facilityNews.join(" ")}
             </p>
           )}
           {extra}

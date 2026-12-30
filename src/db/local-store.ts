@@ -4,6 +4,8 @@ import { useSyncExternalStore } from "react";
 export function createLocalStore<T>(
   key: string,
   isValid: (value: T) => boolean,
+  /** Adds what a value from an older version of the game lacks. */
+  upgrade: (value: T) => T = (value) => value,
 ) {
   const listeners = new Set<() => void>();
   let cachedText: string | null = null;
@@ -15,7 +17,7 @@ export function createLocalStore<T>(
     if (!text) return null;
     try {
       const value = JSON.parse(text) as T;
-      return isValid(value) ? value : null;
+      return isValid(value) ? upgrade(value) : null;
     } catch {
       return null;
     }

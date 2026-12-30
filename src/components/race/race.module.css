@@ -1450,6 +1450,10 @@
   margin-top: 0.6rem;
 }
 
+.settled .settledNext {
+  margin-top: 1.75rem;
+}
+
 .resultHead {
   margin-top: 1.75rem;
   font-size: 1.3rem;

@@ -11,10 +11,13 @@ export const signed = (amount: number) =>
 export function MoneyLines({
   money,
   balance,
+  now = balance,
 }: {
   money: MoneyLine[];
   /** Once all of it was paid. */
   balance: number;
+  /** The balance today, if some was spent since. */
+  now?: number;
 }) {
   const result = total(money);
   return (
@@ -37,6 +40,18 @@ export function MoneyLines({
         <dt>New balance</dt>
         <dd>{formatMoney(balance)}</dd>
       </div>
+      {now !== balance && (
+        <>
+          <div data-part>
+            <dt>Spent on upgrades since</dt>
+            <dd>{signed(now - balance)}</dd>
+          </div>
+          <div data-total>
+            <dt>Balance now</dt>
+            <dd>{formatMoney(now)}</dd>
+          </div>
+        </>
+      )}
     </dl>
   );
 }

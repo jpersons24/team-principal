@@ -33,6 +33,8 @@ export function CampusLayout({
   balance,
   racesFunded,
   racesToGo = CALENDAR_2026.length,
+  research,
+  building,
   dockLabel,
   items,
   mapTitle,
@@ -44,6 +46,10 @@ export function CampusLayout({
   balance: number;
   racesFunded: number;
   racesToGo?: number;
+  /** Points to spend. Left out before the season. */
+  research?: number;
+  /** Where an upgrade is under way. */
+  building?: BuildingId[];
   dockLabel: string;
   items: DockItem[];
   mapTitle: string;
@@ -83,6 +89,12 @@ export function CampusLayout({
             <dt>Balance</dt>
             <dd>{formatMoney(balance)}</dd>
           </div>
+          {research !== undefined && (
+            <div>
+              <dt>Research</dt>
+              <dd>{research}</dd>
+            </div>
+          )}
           {racesToGo > 0 && (
             <div data-low={racesFunded < Math.min(10, racesToGo) || undefined}>
               <dt>Money lasts</dt>
@@ -97,7 +109,7 @@ export function CampusLayout({
 
       {/* Zoomed in, the map is only a backdrop; the dock does the moving. */}
       <div className={styles.stage} inert={current !== null}>
-        <CampusMap status={status} focus={current} />
+        <CampusMap status={status} building={building} focus={current} />
       </div>
 
       {current && place ? (

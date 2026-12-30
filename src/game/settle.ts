@@ -3,6 +3,7 @@ import {
   REPAIR_COST,
   RUNNING_COST_PER_RACE,
 } from "../data/economy.ts";
+import { FACILITIES } from "../data/facilities.ts";
 import { CALENDAR_2026 } from "../data/tracks.ts";
 import type { RaceReport } from "../sim/race-types.ts";
 import { developRivals, standings, type Standing } from "../sim/season.ts";
@@ -13,6 +14,13 @@ import type {
   SaveGame,
   SponsorContract,
 } from "../sim/types.ts";
+import {
+  buildOn,
+  developCar,
+  facilityUpkeep,
+  researchFrom,
+  researchTotal,
+} from "./facilities.ts";
 
 /** The last place that scores points. */
 const POINTS_PLACE = 10;
@@ -82,6 +90,8 @@ export function settleRace(save: SaveGame, report: RaceReport): SaveGame {
     }
   }
   money.push({ label: "Running costs", amount: -RUNNING_COST_PER_RACE });
+  const upkeep = facilityUpkeep(save.facilities);
+  if (upkeep > 0) money.push({ label: "Facilities", amount: -upkeep });
   const repairBill = repairs(own, report);
   if (repairBill > 0) money.push({ label: "Repairs", amount: -repairBill });
   for (const row of own) {
@@ -94,22 +104,41 @@ export function settleRace(save: SaveGame, report: RaceReport): SaveGame {
   }
 
   const sponsors = save.sponsors.map((contract) => afterRace(contract, own));
+  const track = CALENDAR_2026[round - 1];
+  const research = researchFrom(save, report.results, track);
+  const { facilities, builds, finished } = buildOn(save);
+  const balance = save.balance + total(money);
+  // The workshop as it was during the race, not what has just opened.
+  const teams = save.teams.map((team) =>
+    team.id === save.playerTeamId
+      ? developCar(team, save.facilities.development)
+      : team,
+  );
   const race: CompletedRace = {
     trackId: report.trackId,
     results: report.results,
     money,
+    balance,
+    research,
     sponsorNews: sponsors.flatMap(({ news }) => news ?? []),
+    facilityNews: finished.map((id) => {
+      const { name, levels } = FACILITIES[id];
+      return `${name}: ${levels[facilities[id]].name.toLowerCase()} is ready.`;
+    }),
   };
   return {
     ...save,
     version: save.version + 1,
     racesCompleted: round,
-    balance: save.balance + total(money),
+    balance,
+    research: save.research + researchTotal(research),
+    facilities,
+    builds,
     sponsors: sponsors.flatMap(({ contract }) => contract ?? []),
     teams:
       round < CALENDAR_2026.length
-        ? developRivals(save.teams, save.seed, round, save.playerTeamId)
-        : save.teams,
+        ? developRivals(teams, save.seed, round, save.playerTeamId)
+        : teams,
     races: [...save.races, race],
   };
 }

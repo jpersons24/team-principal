@@ -507,6 +507,47 @@ function Practice() {
   );
 }
 
+/** A crane and scaffolding, for as long as an upgrade is being built. */
+function Works({ plot: { x, y, w, d } }: { plot: Site["plot"] }) {
+  const front = y + d - 0.15;
+  const [left, right] = [x + 0.3, x + Math.min(3, w * 0.55)];
+  const poles = Array.from(
+    { length: 5 },
+    (_, i) => left + ((right - left) * i) / 4,
+  );
+  const line = (from: Point, to: Point) => {
+    const [x1, y1] = project(from);
+    const [x2, y2] = project(to);
+    return { x1, y1, x2, y2 };
+  };
+  const [cx, cy, top] = [x + w - 0.35, y + d - 0.35, 4.1];
+  const [hookX, hookY] = project([cx - 2.1, cy, 2.7]);
+  return (
+    <g className={styles.works}>
+      {poles.map((at) => (
+        <line key={at} {...line([at, front, 0], [at, front, 1.5])} />
+      ))}
+      {[0.5, 1, 1.5].map((z) => (
+        <line key={z} {...line([left, front, z], [right, front, z])} />
+      ))}
+      <g className={styles.crane}>
+        <line {...line([cx, cy, 0], [cx, cy, top + 0.5])} />
+        <line {...line([cx + 0.9, cy, top], [cx - 2.9, cy, top])} />
+        <line {...line([cx, cy, top + 0.5], [cx - 2.4, cy, top])} />
+        <line {...line([cx, cy, top + 0.5], [cx + 0.8, cy, top])} />
+      </g>
+      <line {...line([cx - 2.1, cy, top], [cx - 2.1, cy, 2.7])} />
+      <rect x={hookX - 7} y={hookY} width={14} height={8} fill="#ff5a1f" />
+      <circle
+        cx={project([cx, cy, top + 0.5])[0]}
+        cy={project([cx, cy, top + 0.5])[1]}
+        r={2.6}
+        className={styles.beacon}
+      />
+    </g>
+  );
+}
+
 interface Site {
   Art: () => ReactNode;
   label: string;
@@ -552,9 +593,12 @@ const SITES: Record<BuildingId, Site> = {
 function BuildingLink({
   id,
   status,
+  works,
 }: {
   id: BuildingId;
   status?: "todo" | "done";
+  /** An upgrade is under way. */
+  works: boolean;
 }) {
   const { Art, label, roof, plot } = SITES[id];
   const [x, y] = project(roof);
@@ -565,7 +609,11 @@ function BuildingLink({
       href={`#${id}`}
       className={styles.site}
       data-status={status}
-      aria-label={name + (status ? suffix[status] : "")}
+      aria-label={
+        name +
+        (status ? suffix[status] : "") +
+        (works ? ", upgrade under way" : "")
+      }
     >
       <Flat {...plot} fill="transparent" />
       <rect
@@ -578,6 +626,7 @@ function BuildingLink({
         className={styles.plot}
       />
       <Art />
+      {works && <Works plot={plot} />}
       <g className={styles.callout}>
         <line x1={x} y1={y} x2={x} y2={y - 26} />
         <circle cx={x} cy={y - 26} r={status === "todo" ? 5 : 2.5} />
@@ -606,15 +655,20 @@ function cameraFor(focus: BuildingId | null): CSSProperties {
 
 export function CampusMap({
   status = {},
+  building = [],
   focus = null,
   labels = true,
 }: {
   status?: Partial<Record<BuildingId, "todo" | "done">>;
+  /** Where an upgrade is under way. */
+  building?: BuildingId[];
   /** The building to zoom in on, or null for the whole campus. */
   focus?: BuildingId | null;
   labels?: boolean;
 }) {
-  const site = (id: BuildingId) => <BuildingLink id={id} status={status[id]} />;
+  const site = (id: BuildingId) => (
+    <BuildingLink id={id} status={status[id]} works={building.includes(id)} />
+  );
   return (
     <svg
       viewBox={`${VIEW.x} ${VIEW.y} ${VIEW.width} ${VIEW.height}`}
