@@ -67,15 +67,19 @@ describe("playing a race live", () => {
     for (const seed of [2, 5, 9]) {
       const race = startRace(setup(seed), {});
       const last = new Map<string, number>();
+      let [shortest, longest] = [0, 0];
       play(race, 1, () => {
         for (const car of race.state.cars) {
           const { distance } = placeOf(race, car);
           const before = last.get(car.entry.driver.id) ?? distance;
-          expect(distance).toBeGreaterThanOrEqual(before - 1e-9);
-          expect(distance - before).toBeLessThan(0.05);
+          shortest = Math.min(shortest, distance - before);
+          longest = Math.max(longest, distance - before);
           last.set(car.entry.driver.id, distance);
         }
       });
+      expect(shortest).toBeGreaterThan(-1e-9);
+      expect(longest).toBeGreaterThan(0);
+      expect(longest).toBeLessThan(0.05);
     }
   });
 

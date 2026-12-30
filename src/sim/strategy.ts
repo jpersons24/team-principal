@@ -98,10 +98,11 @@ function evaluate(
   totalLaps: number,
   startWear: number,
   track: Track,
-  entry: RaceEntry,
+  /** Wear per lap of each compound, which is the slow part to work out. */
+  wearRates: Record<DryCompound, number>,
 ): Candidate {
   // Stints sized so every tire ends equally worn.
-  const rates = compounds.map((c) => wearPerLap(c, track, entry));
+  const rates = compounds.map((c) => wearRates[c]);
   const wear =
     (totalLaps + startWear / rates[0]) /
     rates.reduce((sum, r) => sum + 1 / r, 0);
@@ -110,6 +111,8 @@ function evaluate(
       (sum, share) => sum + wearPenalty(from + (wear - from) * share),
       0,
     ) / 4;
+  const firstPenalty = averagePenalty(startWear);
+  const laterPenalty = averagePenalty(0);
   const laps = rates.map((rate, i) =>
     i === 0 ? Math.max(1, (wear - startWear) / rate) : wear / rate,
   );
@@ -117,7 +120,7 @@ function evaluate(
   const cost = compounds.reduce(
     (sum, c, i) =>
       sum +
-      laps[i] * (compoundPenalty(c, 0) + averagePenalty(i ? 0 : startWear)),
+      laps[i] * (compoundPenalty(c, 0) + (i ? laterPenalty : firstPenalty)),
     stops * (track.pitLoss + 2.8),
   );
   return { compounds, stops, cost, wear, laps };
@@ -140,11 +143,22 @@ function planDryLaps(
   { lap, fitted, wear, used }: Situation,
 ): Record<PlanStyle, Stint[]> {
   const misjudgement = (100 - entry.strategist) * 0.07;
+  const wearRates = {
+    soft: wearPerLap("soft", track, entry),
+    medium: wearPerLap("medium", track, entry),
+    hard: wearPerLap("hard", track, entry),
+  };
   const legal = SEQUENCES.filter(
     (compounds) =>
       (!fitted || compounds[0] === fitted) && isLegal(compounds, used),
   ).map((compounds) => {
-    const candidate = evaluate(compounds, track.laps - lap, wear, track, entry);
+    const candidate = evaluate(
+      compounds,
+      track.laps - lap,
+      wear,
+      track,
+      wearRates,
+    );
     candidate.cost += gaussian(rng) * misjudgement;
     return candidate;
   });

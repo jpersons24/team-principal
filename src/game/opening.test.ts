@@ -177,7 +177,8 @@ describe("sponsor targets", () => {
     expect(ambitious).toBeGreaterThan(highStakes);
     expect(highStakes).toBeGreaterThan(0.08);
     expect(highStakes).toBeLessThan(0.5);
-  });
+    // This simulates 920 races, which takes a while on a slow computer.
+  }, 30_000);
 });
 
 describe("formatMoney", () => {
