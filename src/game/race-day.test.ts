@@ -154,9 +154,12 @@ describe("playing a race live", () => {
     for (let seed = 1; seed <= 8; seed++) {
       const race = startRace(setup(seed), {});
       play(race, 3, () => {
+        const out = race.state.incidents.filter(
+          ({ kind }) => kind === "crash" || kind === "breakdown",
+        );
+        if (!out.length) return;
         const { messages } = raceView(race);
-        for (const { kind, driverIds, id } of race.state.incidents) {
-          if (kind !== "crash" && kind !== "breakdown") continue;
+        for (const { driverIds, id } of out) {
           if (!messages.some((m) => m.id === `i${id}`)) continue;
           const car = race.state.cars.find(
             (c) => c.entry.driver.id === driverIds[0],
