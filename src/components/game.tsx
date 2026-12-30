@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { saveOpening, useOpening } from "@/db/local-opening";
 import { createOffers } from "@/game/offers";
 import {
@@ -9,12 +9,15 @@ import {
   isComplete,
   type Opening,
 } from "@/game/opening";
+import { nextRace } from "@/game/race-day";
 import { SeasonCampus } from "./campus/season-campus";
-import { leaveBuilding } from "./campus/use-building";
+import { leaveBuilding, useAtRace } from "./campus/use-building";
 import styles from "./game.module.css";
 import { Checklist } from "./opening/checklist";
 import { RestartButton } from "./opening/restart-button";
 import { TeamNameForm } from "./opening/team-name-form";
+import { RaceDay } from "./race/race-day";
+import type { RaceStore } from "./race/race-store";
 
 const newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
 
@@ -31,7 +34,12 @@ function Season({ opening }: { opening: Opening }) {
         : null,
     [opening],
   );
-  if (!save) {
+  const setup = useMemo(() => save && nextRace(save), [save]);
+  const atRace = useAtRace();
+  // Kept here so a trip back to the campus does not end the race.
+  const [store, setStore] = useState<RaceStore | null>(null);
+
+  if (!save || !setup) {
     return (
       <main className={styles.title}>
         <h1>{opening.teamName}</h1>
@@ -43,8 +51,23 @@ function Season({ opening }: { opening: Opening }) {
       </main>
     );
   }
+  if (atRace) {
+    return <RaceDay setup={setup} store={store} onChange={setStore} />;
+  }
   return (
-    <SeasonCampus save={save} extra={<RestartButton onRestart={restart} />} />
+    <SeasonCampus
+      save={save}
+      extra={
+        <>
+          <div className={styles.actions}>
+            <a href="#race" className={styles.primary}>
+              {store ? "Return to the race" : "Go to the race"}
+            </a>
+          </div>
+          <RestartButton onRestart={restart} />
+        </>
+      }
+    />
   );
 }
 

@@ -404,7 +404,7 @@ The work runs in nine phases, from an empty project to the live site. Each phase
 - [x] Build team naming and the opening checklist
 - [x] Build the campus map with clickable buildings
 - [x] Build sponsor, driver, engine and technical director choices
-- [ ] Build race day: track view, strategy, live decisions and incidents
+- [x] Build race day: track view, strategy, live decisions and incidents
 - [ ] Show results and money, then move to the next race
 - [ ] Save to the browser for now
 

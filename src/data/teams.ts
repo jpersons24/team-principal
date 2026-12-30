@@ -102,3 +102,18 @@ export const SAMPLE_PLAYER_TEAM: Team = {
   staff: { strategist: 60, raceEngineers: [62, 60], pitCrew: 58 },
   driverIds: ["tsu", "zho"],
 };
+
+/** Dots on the race map. The player's team uses the game's own orange. */
+export const TEAM_COLORS: Record<string, string> = {
+  mercedes: "#1fd6bd",
+  ferrari: "#e5283f",
+  "red-bull": "#4a7fe0",
+  mclaren: "#f2b33d",
+  "racing-bulls": "#8fb0ff",
+  alpine: "#2fa8ea",
+  haas: "#9aa1a9",
+  audi: "#b59f92",
+  williams: "#3667d6",
+  "aston-martin": "#2f9c78",
+  cadillac: "#dcdfe3",
+};

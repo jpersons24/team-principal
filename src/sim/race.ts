@@ -19,7 +19,14 @@ import {
   wearPenalty,
   wearPerLap,
 } from "./tires.ts";
-import type { Compound, Pace, PlanStyle, RaceEntry, Track } from "./types.ts";
+import type {
+  Compound,
+  Pace,
+  PlanStyle,
+  RaceEntry,
+  RacePlan,
+  Track,
+} from "./types.ts";
 import { createWeather } from "./weather.ts";
 
 export const POINTS = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1];
@@ -66,6 +73,19 @@ function noise(entry: RaceEntry): number {
   return 0.12 + (100 - entry.driver.ratings.consistency) * 0.006;
 }
 
+/** The strategist's three plans for one car on the grid. */
+export function plansFor(
+  setup: RaceSetup,
+  index: number,
+): Record<PlanStyle, RacePlan> {
+  const { seed, track, entries } = setup;
+  return recommendPlans(
+    track,
+    entries[index],
+    rngFor(seed, STREAM.plan, index),
+  );
+}
+
 /** Sets the grid and hands out race plans. The race has not started yet. */
 export function createRace(setup: RaceSetup): RaceState {
   const { seed, track, entries } = setup;
@@ -74,11 +94,7 @@ export function createRace(setup: RaceSetup): RaceState {
   const startClass = bestCompoundClass(wetness);
 
   const cars = entries.map((entry, index): RaceCar => {
-    const plans = recommendPlans(
-      track,
-      entry,
-      rngFor(seed, STREAM.plan, index),
-    );
+    const plans = plansFor(setup, index);
     const roll = rngFor(seed, STREAM.plan, index, 1)();
     const style: PlanStyle =
       roll < 0.65 ? "balanced" : roll < 0.85 ? "safe" : "aggressive";

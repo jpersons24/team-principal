@@ -182,7 +182,7 @@ export function SeasonCampus({
       items={DEPARTMENTS}
       mapExtra={extra}
       mapTitle={`Next: ${race.grandPrix}`}
-      mapText={`${race.circuit}, ${raceDate}, ${race.laps} laps. Race day is still being built, but you can look around your campus.`}
+      mapText={`${race.circuit}, ${raceDate}, ${race.laps} laps.`}
       renderBuilding={(id) => places[id]}
     />
   );
