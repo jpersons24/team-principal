@@ -26,6 +26,7 @@ import {
   type DecisionCard,
   type RaceMessage,
 } from "./race-messages.ts";
+import { skyFor, type Sky } from "./weather-outlook.ts";
 
 export interface BoardRow {
   driverId: string;
@@ -68,7 +69,7 @@ export interface DriverCard {
 type TireKind = "slicks" | "intermediate" | "wet";
 
 export interface Conditions {
-  sky: "No rain" | "Light rain" | "Rain" | "Heavy rain";
+  sky: Sky;
   /** Percent. 0 is standing water. */
   dryness: number;
   trend: "drying" | "wetter" | "steady";
@@ -233,14 +234,7 @@ function describeConditions(race: LiveRace): Conditions {
     ahead = nextWetness(ahead, rain);
   }
   return {
-    sky:
-      rain === 0
-        ? "No rain"
-        : rain < 0.5
-          ? "Light rain"
-          : rain < 0.75
-            ? "Rain"
-            : "Heavy rain",
+    sky: skyFor(rain),
     dryness: Math.round((1 - wetness) * 100),
     trend:
       Math.abs(next - wetness) < 0.005

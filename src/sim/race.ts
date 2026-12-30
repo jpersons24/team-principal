@@ -91,6 +91,13 @@ function forecast(
   return forecastWetStints(weather, lap, entry.strategist, rng);
 }
 
+/** The wet laps the player's strategist expects, as seen from the grid. */
+export function expectedWetStints(setup: RaceSetup) {
+  const { seed, track, entries, playerDriverIds } = setup;
+  const own = entries.find((e) => playerDriverIds?.includes(e.driver.id))!;
+  return forecast(setup, createWeather(seed, track), own, 0);
+}
+
 /** The strategist's three plans for one car on the grid. */
 export function plansFor(
   setup: RaceSetup,

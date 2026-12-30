@@ -2,12 +2,14 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { strategyChoices, tireLives } from "@/game/race-day";
-import { TIRE_NAMES } from "@/game/race-messages";
+import { surname, TIRE_NAMES } from "@/game/race-messages";
+import { weatherOutlook } from "@/game/weather-outlook";
 import { createRace } from "@/sim/race";
 import type { RaceSetup } from "@/sim/race-types";
 import { isDry } from "@/sim/tires";
 import type { PlanStyle, RacePlan } from "@/sim/types";
 import styles from "./race.module.css";
+import { RaceTimeline } from "./race-timeline";
 import { TeamMark } from "./team-mark";
 import { CircuitMap } from "./track-map";
 import { Tire, TIRE_LABELS } from "./tire";
@@ -21,12 +23,6 @@ const PLANS: { style: PlanStyle; label: string; text: string }[] = [
     text: "More stops, fresher tires",
   },
 ];
-
-/** When a plan moves from wet tires to slicks, or null if it never does. */
-function dryLap({ stints }: RacePlan): number | null {
-  const i = stints.findIndex(({ compound }) => isDry(compound));
-  return i < 0 ? null : (stints[i - 1]?.endLap ?? 0);
-}
 
 function Stints({ plan, laps }: { plan: RacePlan; laps: number }) {
   return (
@@ -61,11 +57,12 @@ export function StrategyScreen({
   const [chosen, setChosen] = useState<Record<string, PlanStyle>>({});
   const choices = useMemo(() => strategyChoices(setup), [setup]);
   const grid = useMemo(() => createRace(setup), [setup]);
+  const outlook = useMemo(() => weatherOutlook(setup), [setup]);
   const own = grid.order.filter((car) => car.isPlayer);
   const teamOf = new Map(entries.map((e) => [e.driver.id, e.teamId]));
   const startTires = grid.cars[0].compound;
   const wetStart = !isDry(startTires);
-  const dryFrom = dryLap(choices[own[0].entry.driver.id].balanced);
+  const wetUntil = outlook.phases.findLast((p) => p.tires !== "slicks")?.endLap;
 
   useEffect(() => {
     window.scrollTo({ top: 0 });
@@ -85,11 +82,11 @@ export function StrategyScreen({
           {track.circuit}, {track.laps} laps of {track.lengthKm.toFixed(3)} km.{" "}
           {wetStart
             ? `The track is wet, so everyone starts on ${TIRE_NAMES[startTires]}. ${
-                dryFrom === null
+                wetUntil === track.laps
                   ? "Your strategist expects it to stay wet to the end."
-                  : `Your strategist expects it to be dry around lap ${dryFrom}.`
+                  : `Your strategist expects it to be dry around lap ${wetUntil}.`
               }`
-            : `Dry start, with a ${Math.round(track.rainChance * 100)}% chance of rain here.`}
+            : `Dry start, with a ${outlook.chanceOfRain}% chance of rain during the race.`}
         </p>
       </header>
 
@@ -99,32 +96,17 @@ export function StrategyScreen({
 
       <section className={styles.plans}>
         <h2>Pick a plan for each driver</h2>
-        {wetStart && (
-          <p className={styles.muted}>
-            The first stops depend on when the track dries. If that changes,
-            your strategist makes a new plan.
-          </p>
-        )}
-        <div className={styles.tireGuide}>
-          <h3>How long tires last here</h3>
-          <dl>
-            {tireLives(setup).map(({ compound, pushing, saving }) => (
-              <div key={compound}>
-                <dt>
-                  <Tire compound={compound} />
-                  <span aria-hidden>{TIRE_LABELS[compound]}</span>
-                </dt>
-                <dd>
-                  {pushing}–{saving} laps
-                </dd>
-              </div>
-            ))}
-          </dl>
-          <p className={styles.muted}>
-            From pushing all the way to saving them, on the track they are made
-            for. Worn tires get slower well before the end.
-          </p>
-        </div>
+        <RaceTimeline
+          outlook={outlook}
+          laps={track.laps}
+          plans={own.map(({ entry }) => ({
+            id: entry.driver.id,
+            name: surname(entry.driver.name),
+            plan: choices[entry.driver.id][
+              chosen[entry.driver.id] ?? "balanced"
+            ],
+          }))}
+        />
         {own.map(({ entry, grid: slot }) => {
           const { id, name } = entry.driver;
           return (
@@ -157,6 +139,26 @@ export function StrategyScreen({
             </fieldset>
           );
         })}
+        <div className={styles.tireGuide}>
+          <h3>How long tires last here</h3>
+          <dl>
+            {tireLives(setup).map(({ compound, pushing, saving }) => (
+              <div key={compound}>
+                <dt>
+                  <Tire compound={compound} />
+                  <span aria-hidden>{TIRE_LABELS[compound]}</span>
+                </dt>
+                <dd>
+                  {pushing}–{saving} laps
+                </dd>
+              </div>
+            ))}
+          </dl>
+          <p className={styles.muted}>
+            From pushing all the way to saving them, on the track they are made
+            for. Worn tires get slower well before the end.
+          </p>
+        </div>
         <button
           type="button"
           className={styles.primary}

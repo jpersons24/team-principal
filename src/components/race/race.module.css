@@ -230,6 +230,139 @@
   gap: 1.5rem;
 }
 
+/* Weather and tires, lap by lap */
+
+.timeline {
+  --names: 5.5rem;
+
+  display: grid;
+  gap: 0.75rem;
+}
+
+.timeline h3 {
+  font-weight: 650;
+}
+
+.timeline > p {
+  font-size: 0.9rem;
+}
+
+.timelineRows {
+  position: relative;
+  padding-top: 1.75rem;
+}
+
+.timelineRows ul {
+  position: relative;
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.timelineRows li {
+  display: grid;
+  grid-template-columns: var(--names) minmax(0, 1fr);
+  align-items: center;
+}
+
+/* The drivers' tires sit a little apart from the weather. */
+.timelineRows li:nth-child(3) {
+  margin-top: 0.6rem;
+}
+
+.rowName {
+  overflow: hidden;
+  padding-right: 0.6rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rowBar {
+  position: relative;
+  height: 1.9rem;
+}
+
+.rowBar > span {
+  --look: #f2f5f8;
+
+  position: absolute;
+  inset-block: 0;
+  overflow: hidden;
+  padding: 0.3rem 0.5rem;
+  border-right: 2px solid var(--background);
+  border-left: 3px solid var(--look);
+  background: color-mix(in srgb, var(--look) 24%, var(--background));
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1.3rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rowBar > [data-look="soft"] {
+  --look: #ff5757;
+}
+
+.rowBar > [data-look="medium"] {
+  --look: #ffc53d;
+}
+
+.rowBar > [data-look="intermediate"] {
+  --look: #4cc96c;
+}
+
+.rowBar > :is([data-look="wet"], [data-look="rain"]) {
+  --look: #58a6ff;
+}
+
+.rowBar > :is([data-look="clear"], [data-look="chance"]) {
+  --look: #5b6877;
+}
+
+.rowBar > [data-look="chance"] {
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--surface-raised) 0 6px,
+    var(--background) 6px 12px
+  );
+}
+
+.lapName {
+  position: absolute;
+  top: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.lapLines {
+  position: absolute;
+  inset: 0 0 0 var(--names);
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.lapLines > span {
+  position: absolute;
+  inset-block: 1.4rem 0;
+  border-left: 1px solid var(--line-strong);
+}
+
+.lapLines > span > span {
+  position: absolute;
+  bottom: 100%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.lapLines > :last-child > span {
+  transform: translateX(-100%);
+}
+
 .tireGuide h3 {
   font-weight: 650;
 }
@@ -983,6 +1116,15 @@
 
   .beforeMap {
     height: auto;
+  }
+
+  .timeline {
+    --names: 4.25rem;
+  }
+
+  .rowBar > span {
+    padding-inline: 0.3rem;
+    font-size: 0.75rem;
   }
 
   .tireGuide dl {

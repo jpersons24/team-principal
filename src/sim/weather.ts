@@ -8,6 +8,13 @@ export interface LapWeather {
   wetness: number;
 }
 
+/** The chance that a race with a dry start sees rain after all. */
+export function chanceOfRainLater({ laps, rainChance }: Track): number {
+  // Rain is equally likely to start on any lap from 12 before the race.
+  const byTheStart = (rainChance * 13) / (laps + 10);
+  return (rainChance - byTheStart) / (1 - byTheStart);
+}
+
 /** How wet the track is a lap later, if it rains this hard. */
 export function nextWetness(wetness: number, rain: number): number {
   return rain > wetness
