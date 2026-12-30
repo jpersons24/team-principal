@@ -2,12 +2,13 @@ import { describe, expect, it } from "vitest";
 import { DRIVER_POOL, RACE_DRIVERS } from "@/data/drivers";
 import { RIVAL_TEAMS, SAMPLE_PLAYER_TEAM } from "@/data/teams";
 import { CALENDAR_2026 } from "@/data/tracks";
+import { createRace } from "@/sim/race";
 import type { RaceSetup } from "@/sim/race-types";
 import { createEntries } from "@/sim/season";
 import { bestCompoundClass } from "@/sim/tires";
-import { chanceOfRainLater, createWeather } from "@/sim/weather";
+import { createWeather } from "@/sim/weather";
 import { strategyChoices } from "./race-day";
-import { weatherOutlook } from "./weather-outlook";
+import { raceForecast, weatherOutlook } from "./weather-outlook";
 
 const entries = createEntries(
   [...RIVAL_TEAMS, SAMPLE_PLAYER_TEAM],
@@ -65,22 +66,67 @@ describe("weather outlook", () => {
     expect(average).toBeLessThan(0.1);
   });
 
-  it("gives an honest chance of rain, and no hint of when", () => {
+  it("gives an honest chance of rain", () => {
     const dry = races.filter((r) => r.weather[0].wetness === 0);
-    for (const { setup, outlook } of dry) {
-      expect(outlook).toEqual({
-        sky: "No rain",
-        rainUntil: 0,
-        chanceOfRain: Math.round(chanceOfRainLater(setup.track) * 100),
-        phases: [{ tires: "slicks", endLap: setup.track.laps }],
-        wetness: Array(setup.track.laps + 1).fill(0),
-      });
+    const rains = (r: (typeof dry)[number]) =>
+      r.weather.some((w) => w.rain > 0);
+    for (const shown of [true, false]) {
+      const group = dry.filter(
+        ({ outlook }) => outlook.skies.some((s) => s.chance !== null) === shown,
+      );
+      expect(group.length).toBeGreaterThan(200);
+      const expected =
+        group.reduce((sum, r) => sum + r.outlook.chanceOfRain!, 0) / 100;
+      const difference = group.filter(rains).length - expected;
+      expect(Math.abs(difference) / group.length).toBeLessThan(0.06);
     }
-    const expected = dry.reduce(
-      (sum, r) => sum + chanceOfRainLater(r.setup.track),
-      0,
+    // The plans are for the track as it is, until the rain really comes.
+    for (const { outlook, setup } of dry) {
+      expect(outlook.phases).toEqual([
+        { tires: "slicks", endLap: setup.track.laps },
+      ]);
+    }
+  });
+
+  it("closes in on the rain as it comes nearer", () => {
+    const rainy = races.filter(
+      ({ weather }) => weather.findIndex((w) => w.rain > 0) > 20,
     );
-    const rained = dry.filter((r) => r.weather.some((w) => w.rain > 0));
-    expect(Math.abs(rained.length - expected) / dry.length).toBeLessThan(0.03);
+    expect(rainy.length).toBeGreaterThan(50);
+    const missedBy = (lapsAhead: number) => {
+      const errors = rainy.map(({ setup, weather }) => {
+        const first = weather.findIndex((w) => w.rain > 0);
+        const lap = first - lapsAhead;
+        const { skies } = raceForecast({ ...createRace(setup), lap });
+        const i = skies.findIndex((s) => s.chance !== null);
+        if (i < 0) return null;
+        return Math.abs((skies[i - 1]?.endLap ?? 0) + 1 - first);
+      });
+      return errors.filter((e) => e !== null);
+    };
+    const mean = (list: number[]) =>
+      list.reduce((a, b) => a + b, 0) / list.length;
+    // Not everyone is warned from afar, but nobody is surprised at the end.
+    expect(missedBy(20).length).toBeLessThan(rainy.length);
+    expect(missedBy(4)).toHaveLength(rainy.length);
+    expect(mean(missedBy(4))).toBeLessThan(mean(missedBy(20)));
+    expect(mean(missedBy(20))).toBeLessThan(4);
+  });
+
+  it("covers every lap to the flag at any time", () => {
+    for (const { setup } of races.slice(0, 200)) {
+      const state = createRace(setup);
+      const { laps } = setup.track;
+      for (const lap of [0, 1, 15, 30, laps]) {
+        const { skies, track, wetness } = raceForecast({ ...state, lap });
+        for (const list of [skies, track]) {
+          expect(list.at(-1)!.endLap).toBe(laps);
+          list.slice(1).forEach(({ endLap }, i) => {
+            expect(endLap).toBeGreaterThan(list[i].endLap);
+          });
+        }
+        expect(wetness.length).toBe(laps + 1);
+      }
+    }
   });
 });

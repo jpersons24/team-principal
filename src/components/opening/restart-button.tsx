@@ -19,7 +19,7 @@ export function RestartButton({ onRestart }: { onRestart: () => void }) {
   }
   return (
     <div className={styles.confirm}>
-      <p>This deletes your team and its offers.</p>
+      <p>This deletes your team and everything it has done.</p>
       <button type="button" className={styles.quiet} onClick={onRestart}>
         Delete team
       </button>

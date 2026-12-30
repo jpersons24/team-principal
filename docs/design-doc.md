@@ -271,7 +271,7 @@ A better strategist makes more accurate recommendations.
 
 The player can also edit a plan: change the tires of a stint, move a stop, or add and remove stints. The race keeps to an edited plan for as long as it suits the track.
 
-The strategy page lines up the expected weather, the state of the track and each driver's tires on one timeline. With a dry start it gives the chance of rain, but not when.
+The strategy page lines up the expected weather, the state of the track and each driver's tires on one timeline. The forecast shows when rain may come, how heavy it could be and how likely it is. It can be a few laps off, rain with a low chance may not come at all, and it gets more certain as the rain gets closer. The same timeline stays on screen during the race.
 
 On a wet track, the plans start on the tires the conditions call for and include the change to slicks when the strategist expects the track to dry. After any stop that was not planned, or if the track stays wet for longer than expected, the strategist makes a new plan for the rest of the race.
 
@@ -279,9 +279,9 @@ On a wet track, the plans start on the tires the conditions call for and include
 
 The screen shows the track, weather, how dry the track is, running order, tire wear, gaps and messages from the race engineers. The player can pause or change speed at any time, and can always:
 
-- Call a driver into the pits and choose the tires
-- Switch to a different plan
-- Tell a driver to push, hold pace or save the car
+- Box a driver and choose the tires. A call before the last of the lap's three sectors means a stop at the end of that same lap, and the tires can be changed until the car enters the pit lane
+- See each driver's current strategy, switch to the safe, balanced or aggressive plan, and edit it: add, remove or move stops and change the tires
+- Tell a driver to push, hold pace, save the car or defend. Defending makes it harder for the car behind to pass, but wears the tires faster
 - Give team orders, such as letting a teammate past
 
 ### Incidents
@@ -298,11 +298,15 @@ The race pauses when something needs a decision. The strategist or race engineer
 | Slow or botched pit stop | Low pit crew skill or morale | Push to recover or settle |
 | Teammates fighting | Close pace, poor morale | Let them race or give a team order |
 
+If a call to the pits looks like a big mistake, the race also pauses so the strategist can say so. The player can follow the advice or ignore it.
+
+Under a safety car nobody passes, other than cars that go into the pits. The strategist gives advice for each driver separately, as a stop costs about half the usual time.
+
 Most races should have two or three incidents, so each one matters.
 
 ### After the race
 
-A summary shows the results, prize money, sponsor targets, repair bill, driver experience and morale changes. The player then returns to the campus map.
+A summary shows the results, the balance before and after the race, both championship tables, prize money, sponsor targets, repair bill, driver experience and morale changes. The player then returns to the campus map.
 
 ## Race data
 
@@ -411,8 +415,8 @@ The work runs in nine phases, from an empty project to the live site. Each phase
 - [x] Build the campus map with clickable buildings
 - [x] Build sponsor, driver, engine and technical director choices
 - [x] Build race day: track view, strategy, live decisions and incidents
-- [ ] Show results and money, then move to the next race
-- [ ] Save to the browser for now
+- [x] Show results and money, then move to the next race
+- [x] Save to the browser for now
 
 **Done when:** one player can start a team and finish a season on one device.
 

@@ -119,16 +119,26 @@ export function StrategyScreen({
 
       <section className={styles.plans}>
         <h2>Pick a plan for each driver</h2>
-        <RaceTimeline
-          pinned={Object.keys(edits).length > 0}
-          outlook={outlook}
-          laps={track.laps}
-          plans={own.map(({ entry }) => ({
-            id: entry.driver.id,
-            name: surname(entry.driver.name),
-            plan: planFor(entry.driver.id),
-          }))}
-        />
+        <div
+          className={styles.timeline}
+          data-pinned={Object.keys(edits).length > 0 || undefined}
+        >
+          <h3>Weather and tires over the race</h3>
+          <RaceTimeline
+            forecast={outlook}
+            laps={track.laps}
+            plans={own.map(({ entry }) => ({
+              id: entry.driver.id,
+              name: surname(entry.driver.name),
+              stints: planFor(entry.driver.id).stints,
+            }))}
+          />
+          <p className={styles.muted}>
+            {outlook.chanceOfRain === null
+              ? "This is your strategist’s forecast, so the track may dry sooner or later than shown. If it does, the stops can move with it."
+              : "A forecast can be a few laps off, and rain with a percentage may not come at all. The plans are for a dry race; if rain comes, your strategist makes a new one."}
+          </p>
+        </div>
         {own.map(({ entry, grid: slot }) => {
           const { id, name } = entry.driver;
           return (

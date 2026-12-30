@@ -70,7 +70,8 @@ export interface Track {
 
 export type DryCompound = "soft" | "medium" | "hard";
 export type Compound = DryCompound | "intermediate" | "wet";
-export type Pace = "push" | "hold" | "save";
+/** "defend" gives up a little speed to keep the car behind from passing. */
+export type Pace = "push" | "hold" | "save" | "defend";
 export type PlanStyle = "safe" | "balanced" | "aggressive";
 
 export interface Stint {
@@ -116,6 +117,8 @@ export interface SponsorContract {
   renewalCondition: SponsorTarget;
   lengthInRaces: number;
   racesLeft: number;
+  /** Finishes that count towards the renewal condition so far. */
+  targetHits: number;
 }
 
 // People under contract
@@ -135,6 +138,40 @@ export interface DriverContract {
   /** Paid to the driver for each points finish. */
   pointsBonus: number;
   status: "equal" | "number-one";
+}
+
+// Season
+
+export interface MoneyLine {
+  label: string;
+  /** In dollars. Negative for costs. */
+  amount: number;
+}
+
+export interface ResultRow {
+  position: number;
+  driverId: string;
+  teamId: string;
+  grid: number;
+  lapsCompleted: number;
+  totalTime: number;
+  /** Seconds behind the winner. */
+  gap: number;
+  lapsDown: number;
+  fastestLap: number | null;
+  stops: number;
+  points: number;
+  /** Why the car stopped, or null if it finished. */
+  retired: string | null;
+}
+
+/** What is kept of a race once it is over. */
+export interface CompletedRace {
+  trackId: string;
+  results: ResultRow[];
+  money: MoneyLine[];
+  /** News from the sponsors, such as a contract that ended. */
+  sponsorNews: string[];
 }
 
 // Saves
@@ -164,4 +201,6 @@ export interface SaveGame {
     office: Rating;
   };
   sponsors: SponsorContract[];
+  /** This season so far, first race first. */
+  races: CompletedRace[];
 }

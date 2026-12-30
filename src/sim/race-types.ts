@@ -8,6 +8,8 @@ import type {
   RaceEntry,
   RacePlan,
   Rating,
+  ResultRow,
+  Stint,
   Track,
 } from "./types.ts";
 
@@ -46,22 +48,6 @@ export interface Incident {
   timeLost: number;
 }
 
-export interface ResultRow {
-  position: number;
-  driverId: string;
-  teamId: string;
-  grid: number;
-  lapsCompleted: number;
-  totalTime: number;
-  /** Seconds behind the winner. */
-  gap: number;
-  lapsDown: number;
-  fastestLap: number | null;
-  stops: number;
-  points: number;
-  retired: string | null;
-}
-
 export interface LapRow {
   driverId: string;
   lap: number;
@@ -82,6 +68,8 @@ export interface PitStopRow {
   to: Compound;
   /** Seconds stationary. */
   stopTime: number;
+  /** Seconds lost in all, with the drive through the pit lane. */
+  timeLost: number;
   error: boolean;
   placesLost: number;
 }
@@ -126,9 +114,16 @@ export interface RaceCommands {
   pit?: Record<string, Compound | "auto">;
   /** Switch to a plan of this style, made for the rest of the race. */
   plan?: Record<string, PlanStyle>;
+  /** The player's own plan from this lap on, starting with the tires in use. */
+  stints?: Record<string, Stint[]>;
+  /** Drivers whose stop is cheap, as a safety car comes out during their lap. */
+  cheapStop?: string[];
   /** Drivers told to let their teammate past. */
   letPast?: string[];
-  /** Answers to pending incidents, by incident id. The advice is the default. */
+  /**
+   * Answers to incidents, by incident id. The advice is the default for pending
+   * ones. An answer can also be given ahead, to one that happens on this lap.
+   */
   decisions?: Record<number, DecisionOption>;
 }
 
@@ -192,6 +187,12 @@ export interface RaceState {
   pitStops: PitStopRow[];
   incidents: Incident[];
   conditions: ConditionsRow[];
+  /** Answers given ahead to incidents of the current lap. */
+  answers: Record<number, DecisionOption>;
+  /** The player's plans as the latest lap began, from the tires then in use. */
+  planned: Record<string, Stint[]>;
+  /** Where everyone was on the latest lap when a safety car came out on it. */
+  caution: { time: number; shares: Record<string, number> } | null;
   /** New plans for the player's cars that the race forced on them. */
   replans: { driverId: string; lap: number; plan: RacePlan }[];
 }

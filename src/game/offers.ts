@@ -127,6 +127,7 @@ function sponsorOffers(rng: Rng): SponsorOffer[] {
         renewalCondition,
         lengthInRaces: races,
         racesLeft: races,
+        targetHits: 0,
       },
     };
   });

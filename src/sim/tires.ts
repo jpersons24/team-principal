@@ -23,7 +23,12 @@ const OFFSET: Record<DryCompound, number> = {
   hard: 0.8,
 };
 
-const PACE_WEAR: Record<Pace, number> = { push: 1.3, hold: 1, save: 0.72 };
+const PACE_WEAR: Record<Pace, number> = {
+  push: 1.3,
+  hold: 1,
+  save: 0.72,
+  defend: 1.15,
+};
 
 export function isDry(compound: Compound): compound is DryCompound {
   return compound !== "intermediate" && compound !== "wet";

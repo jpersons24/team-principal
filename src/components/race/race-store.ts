@@ -1,20 +1,31 @@
 import {
   answer,
   callIn,
+  cancelCall,
+  currentPlan,
   letPast,
   openDecisions,
   placeOf,
+  planStart,
   playOn,
   type PlanChoice,
   setPace,
+  setStints,
   startRace,
   switchPlan,
   type LiveRace,
   type Place,
 } from "@/game/race-day";
-import { describeSecondStop, type DecisionCard } from "@/game/race-messages";
+import { addStop, moveStop, removeStint, setTires } from "@/game/plan-editor";
+import {
+  describeCall,
+  type CallAnswer,
+  type DecisionCard,
+} from "@/game/race-messages";
+import { pitWarning } from "@/game/pit-advice";
 import { raceView, type RaceView } from "@/game/race-view";
-import type { DecisionOption, RaceSetup } from "@/sim/race-types";
+import { createReport } from "@/sim/race";
+import type { DecisionOption, RaceReport, RaceSetup } from "@/sim/race-types";
 import type { Compound, Pace, PlanStyle } from "@/sim/types";
 
 export const SPEEDS = [1, 2, 3] as const;
@@ -28,8 +39,8 @@ const VIEW_INTERVAL = 200;
 export interface RaceSnapshot extends RaceView {
   paused: boolean;
   speed: Speed;
-  /** Asks about a second stop. The race waits for the answer. */
-  secondStop: DecisionCard<"pit" | "cancel"> | null;
+  /** The strategist doubts a call. The race waits for the answer. */
+  doubt: DecisionCard<CallAnswer> | null;
 }
 
 type FrameListener = (placeOf: (driverId: string) => Place) => void;
@@ -37,19 +48,34 @@ type FrameListener = (placeOf: (driverId: string) => Place) => void;
 /** Runs a live race against the browser's clock and tells the screen about it. */
 export class RaceStore {
   readonly setup: RaceSetup;
+  /** Which race of the season it is, from 1. */
+  readonly round: number;
   private race: LiveRace;
   private paused = false;
   private speed: Speed = 1;
-  private secondStop: { id: string; tires: Compound } | null = null;
+  private doubt: {
+    id: string;
+    tires: Compound;
+    better: Compound;
+    card: DecisionCard<CallAnswer>;
+  } | null = null;
   private snapshot: RaceSnapshot;
   private listeners = new Set<() => void>();
   private frameListeners = new Set<FrameListener>();
 
-  constructor(setup: RaceSetup, chosen: Record<string, PlanChoice>) {
+  constructor(
+    setup: RaceSetup,
+    round: number,
+    chosen: Record<string, PlanChoice>,
+  ) {
+    this.round = round;
     this.setup = setup;
     this.race = startRace(setup, chosen);
     this.snapshot = this.look();
   }
+
+  /** Everything about the race, once it is over. */
+  report = (): RaceReport => createReport(this.race.state);
 
   getSnapshot = (): RaceSnapshot => this.snapshot;
 
@@ -100,20 +126,55 @@ export class RaceStore {
     });
   setPace = (id: string, pace: Pace) =>
     this.change(() => setPace(this.race, id, pace));
-  callIn = (id: string, tires: Compound | null) =>
+  /** Calls a driver in, unless the strategist sees a big mistake. */
+  callIn = (id: string, tires: Compound) =>
     this.change(() => {
-      if (tires && describeSecondStop(this.race, id, tires)) {
-        this.secondStop = { id, tires };
+      const card = describeCall(this.race, id, tires);
+      if (card) {
+        const better = pitWarning(this.race, id, tires)?.better ?? tires;
+        this.doubt = { id, tires, better, card };
       } else {
         callIn(this.race, id, tires);
       }
     });
-  answerSecondStop = (option: "pit" | "cancel") =>
+  answerDoubt = (option: CallAnswer) =>
     this.change(() => {
-      const { id, tires } = this.secondStop!;
-      this.secondStop = null;
+      const { id, tires, better } = this.doubt!;
+      this.doubt = null;
       if (option === "pit") callIn(this.race, id, tires);
+      if (option === "change") callIn(this.race, id, better);
     });
+  cancelCall = (id: string) => this.change(() => cancelCall(this.race, id));
+  moveStop = (id: string, stint: number, lap: number) =>
+    this.change(() =>
+      setStints(
+        this.race,
+        id,
+        moveStop(currentPlan(this.race, id), stint, lap),
+      ),
+    );
+  setTires = (id: string, stint: number, tires: Compound) =>
+    this.change(() =>
+      setStints(
+        this.race,
+        id,
+        setTires(currentPlan(this.race, id), stint, tires),
+      ),
+    );
+  addStop = (id: string) =>
+    this.change(() => {
+      const done = planStart(this.race, id).lap - 1;
+      setStints(this.race, id, addStop(currentPlan(this.race, id), done));
+    });
+  /** Leaves out the stop that ends a stint, so its tires stay on for longer. */
+  removeStop = (id: string, stint: number) =>
+    this.change(() =>
+      setStints(
+        this.race,
+        id,
+        removeStint(currentPlan(this.race, id), stint + 1),
+      ),
+    );
   switchPlan = (id: string, style: PlanStyle) =>
     this.change(() => switchPlan(this.race, id, style));
   letPast = (id: string, on: boolean) =>
@@ -128,15 +189,13 @@ export class RaceStore {
     );
 
   private waiting = () =>
-    this.secondStop !== null || openDecisions(this.race).length > 0;
+    this.doubt !== null || openDecisions(this.race).length > 0;
 
   private look = (): RaceSnapshot => ({
     ...raceView(this.race),
     paused: this.paused,
     speed: this.speed,
-    secondStop:
-      this.secondStop &&
-      describeSecondStop(this.race, this.secondStop.id, this.secondStop.tires),
+    doubt: this.doubt?.card ?? null,
   });
 
   private change(action: () => void): void {

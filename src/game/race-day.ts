@@ -1,28 +1,45 @@
 import { CALENDAR_2026 } from "../data/tracks.ts";
 import type {
   DecisionOption,
+  Incident,
   PitStopRow,
   RaceCar,
   RaceCommands,
   RaceSetup,
   RaceState,
 } from "../sim/race-types.ts";
-import { advanceLap, changeStop, createRace, plansFor } from "../sim/race.ts";
+import {
+  advanceLap,
+  copyRace,
+  createRace,
+  PIT_ENTRY,
+  planLeft,
+  plansFor,
+} from "../sim/race.ts";
 import { createEntries, raceSeed } from "../sim/season.ts";
-import { ALL_COMPOUNDS, isDry, wearPerLap } from "../sim/tires.ts";
+import {
+  ALL_COMPOUNDS,
+  bestCompoundClass,
+  isDry,
+  wearPerLap,
+} from "../sim/tires.ts";
 import type {
   Compound,
   Pace,
   PlanStyle,
   RacePlan,
   SaveGame,
+  Stint,
 } from "../sim/types.ts";
 
 // The simulation works out a whole lap at a time. This plays the laps back
-// against a clock, so every car can be placed on the track at any moment.
+// against a clock, so every car can be placed on the track at any moment. An
+// order that comes in during a lap goes back to its start and runs it again.
+// Luck depends only on the car and the lap, so everything else stays the same.
 
-/** The next race, with everyone's ratings and moods as they are now. */
-export function nextRace(save: SaveGame): RaceSetup {
+/** The next race, with everyone's ratings and moods, or null after the last. */
+export function nextRace(save: SaveGame): RaceSetup | null {
+  if (save.racesCompleted >= CALENDAR_2026.length) return null;
   const team = save.teams.find((t) => t.id === save.playerTeamId)!;
   return {
     seed: raceSeed(save.seed, save.racesCompleted + 1),
@@ -87,10 +104,27 @@ export type PlanChoice = PlanStyle | RacePlan;
 interface Leg {
   start: number;
   end: number;
-  /** Seconds spent in the pits at the end of the lap. */
+  /** Seconds at the end of the lap from the pit entry to the finish line. */
   pit: number;
   /** Where the car stopped for good, as a share of the lap. */
   stoppedAt: number | null;
+  /** Points passed on the way at another speed than the rest suggests. */
+  bends: { time: number; share: number }[];
+}
+
+export type Orders = Required<
+  Pick<
+    RaceCommands,
+    "pace" | "pit" | "plan" | "stints" | "cheapStop" | "decisions" | "letPast"
+  >
+>;
+
+/** A lap that has been worked out, with all it takes to run it again. */
+interface PastLap {
+  before: RaceState;
+  orders: Orders;
+  /** The player's plans as the lap began. */
+  planned: Record<string, Stint[]>;
 }
 
 export interface LiveRace {
@@ -101,22 +135,22 @@ export interface LiveRace {
   lapEnd: number;
   /** Laps by driver id, first lap first. */
   legs: Record<string, Leg[]>;
-  /** Orders that take effect when the leader starts the next lap. */
-  queued: Required<
-    Pick<RaceCommands, "pace" | "pit" | "plan" | "decisions">
-  > & {
-    letPast: string[];
-  };
+  /** Orders for the lap after the latest one worked out. */
+  queued: Orders;
+  /** The last few laps, by lap. */
+  past: Map<number, PastLap>;
   /** When the winner took the flag. */
   wonAt: number | null;
   /** True once every car is home. */
   over: boolean;
 }
 
-const noOrders = (): LiveRace["queued"] => ({
+const noOrders = (): Orders => ({
   pace: {},
   pit: {},
   plan: {},
+  stints: {},
+  cheapStop: [],
   decisions: {},
   letPast: [],
 });
@@ -139,6 +173,7 @@ export function startRace(
     lapEnd: 0,
     legs: Object.fromEntries(state.cars.map((c) => [c.entry.driver.id, []])),
     queued: noOrders(),
+    past: new Map(),
     wonAt: null,
     over: false,
   };
@@ -152,38 +187,87 @@ export function openDecisions(race: LiveRace) {
   return race.state.pending.filter((i) => !race.queued.decisions[i.id]);
 }
 
+/** More laps than any car is likely to be behind the leader. */
+const LAPS_KEPT = 5;
+
 function startLap(race: LiveRace): void {
+  const orders = race.queued;
+  race.queued = noOrders();
+  runLap(race, orders);
+}
+
+/** Works out the next lap for everyone. */
+function runLap(race: LiveRace, orders: Orders): void {
   const { state } = race;
-  const { track } = state.setup;
   const running = [...state.order];
   const stopsBefore = state.pitStops.length;
-  advanceLap(state, race.queued);
-  race.queued = noOrders();
+  const before = copyRace(state);
+  advanceLap(state, orders);
+  race.past.set(state.lap, { before, orders, planned: state.planned });
+  race.past.delete(state.lap - LAPS_KEPT);
 
   race.lapEnd =
     state.order[0]?.totalTime ??
     Math.max(...running.map((car) => car.totalTime));
 
   const stops = new Map(
-    state.pitStops.slice(stopsBefore).map((s) => [s.driverId, s.stopTime]),
+    state.pitStops.slice(stopsBefore).map((s) => [s.driverId, s.timeLost]),
   );
-  const safetyCar = state.conditions.at(-1)?.safetyCar ?? false;
   for (const car of running) {
     const { id } = car.entry.driver;
     const legs = race.legs[id];
     const start = legs.at(-1)?.end ?? 0;
+    const end = car.totalTime;
     // Retired on the pit wall's orders, so there is no lap to show.
-    if (car.totalTime <= start) continue;
-    const stopTime = stops.get(id);
-    legs.push({
+    if (end <= start) continue;
+    const lost = stops.get(id) ?? 0;
+    // The last bit of the lap is driven too, only through the pit lane.
+    const pit = lost && lost + (end - start - lost) * (1 - PIT_ENTRY);
+    const leg: Leg = {
       start,
-      end: car.totalTime,
-      pit:
-        stopTime === undefined
-          ? 0
-          : track.pitLoss * (safetyCar ? 0.5 : 1) + stopTime,
+      end,
+      pit,
       stoppedAt: car.retired ? stopPoint(race, car, start) : null,
-    });
+      bends: [],
+    };
+    // Held up from the moment the safety car came out, but not before it.
+    const share = state.caution?.shares[id] ?? 0;
+    if (share > 0 && share < (pit ? PIT_ENTRY : 1)) {
+      leg.bends.push({ time: state.caution!.time, share });
+    }
+    legs.push(leg);
+  }
+}
+
+/** Runs the race again from the start of a lap, after its orders changed. */
+function runAgain(race: LiveRace, from: number): void {
+  const { state, legs: old, clock } = race;
+  const laps = Array.from(
+    { length: state.lap - from + 1 },
+    (_, i) => race.past.get(from + i)!.orders,
+  );
+  race.state = copyRace(race.past.get(from)!.before);
+  race.legs = Object.fromEntries(
+    Object.entries(old).map(([id, legs]) => [id, legs.slice(0, from - 1)]),
+  );
+  for (const orders of laps) runLap(race, orders);
+
+  // Whatever has been seen stays as it was. Only the road ahead is new.
+  for (const [id, legs] of Object.entries(race.legs)) {
+    for (let i = from - 1; i < legs.length; i++) {
+      const [was, now] = [old[id][i], legs[i]];
+      if (!was) continue;
+      const same =
+        was.start === now.start && was.end === now.end && was.pit === now.pit;
+      if (same) {
+        legs[i] = was;
+      } else if (was.start < clock && was.stoppedAt === null) {
+        const seen = was.bends.filter((bend) => bend.time < clock);
+        const ahead = now.bends.filter((bend) => bend.time > clock);
+        const here = { time: clock, share: shareAt(was, clock) };
+        now.bends = [...seen, here, ...ahead];
+      }
+    }
   }
 }
 
@@ -244,8 +328,24 @@ export interface Place {
   status: "racing" | "pits" | "stopped" | "gone" | "home";
 }
 
-/** Cars reach the pits this far around the lap. */
-const PIT_ENTRY = 0.96;
+/** The times at which a car passes some points of its lap, start to end. */
+const pointsOf = ({ start, end, pit, bends }: Leg) => [
+  { time: start, share: 0 },
+  ...bends,
+  ...(pit > 0 ? [{ time: end - pit, share: PIT_ENTRY }] : []),
+  { time: end, share: 1 },
+];
+
+/** How far around the lap a car is. */
+function shareAt(leg: Leg, time: number): number {
+  const points = pointsOf(leg);
+  const next = points.findIndex((p) => p.time > time);
+  if (next < 0) return 1;
+  if (next === 0) return 0;
+  const [a, b] = [points[next - 1], points[next]];
+  return a.share + ((b.share - a.share) * (time - a.time)) / (b.time - a.time);
+}
+
 const GRID_SLOT = 0.0022;
 
 export function placeOf(race: LiveRace, car: RaceCar): Place {
@@ -274,16 +374,10 @@ export function placeOf(race: LiveRace, car: RaceCar): Place {
     return { distance: i + 1, status: "gone" };
   }
 
-  const length = leg.end - leg.start;
-  const driving = length - leg.pit;
-  if (leg.pit > 0 && time > driving) {
-    const share = Math.min(1, (time - driving) / leg.pit);
-    return {
-      distance: i + PIT_ENTRY + (1 - PIT_ENTRY) * share,
-      status: "pits",
-    };
+  const share = shareAt(leg, clock);
+  if (leg.pit > 0 && clock > leg.end - leg.pit) {
+    return { distance: i + share, status: "pits" };
   }
-  const share = Math.min(1, time / driving) * (leg.pit > 0 ? PIT_ENTRY : 1);
   const slot = i === 0 ? car.grid * GRID_SLOT * (1 - share) : 0;
   return { distance: i + share - slot, status: "racing" };
 }
@@ -298,11 +392,11 @@ export function timeAt(
   const leg = race.legs[car.entry.driver.id][lap];
   if (!leg) return null;
   const share = Math.max(0, distance - lap);
-  const driving = leg.end - leg.start - leg.pit;
-  if (leg.pit === 0) return leg.start + driving * share;
-  return share <= PIT_ENTRY
-    ? leg.start + (driving * share) / PIT_ENTRY
-    : leg.start + driving + (leg.pit * (share - PIT_ENTRY)) / (1 - PIT_ENTRY);
+  const points = pointsOf(leg);
+  const next = points.findIndex((p) => p.share > share);
+  if (next < 1) return leg.end;
+  const [a, b] = [points[next - 1], points[next]];
+  return a.time + ((b.time - a.time) * (share - a.share)) / (b.share - a.share);
 }
 
 /** True once a car has been seen to finish a lap, or to stop during it. */
@@ -325,69 +419,274 @@ export const lapsDone = ({ state, clock, lapEnd, wonAt }: LiveRace) =>
 
 // Orders from the pit wall
 
+/** Orders to stop on this lap must come before the last of its three sectors. */
+export const LAST_SECTOR = 2 / 3;
+
+export const carOf = ({ state }: LiveRace, driverId: string): RaceCar =>
+  state.cars.find((c) => c.entry.driver.id === driverId)!;
+
+/** The lap a car is on, from 1, and how far around it. */
+function onLap(race: LiveRace, driverId: string) {
+  const { distance, status } = placeOf(race, carOf(race, driverId));
+  const lap = Math.max(1, Math.floor(distance) + 1);
+  return { lap, share: distance - lap + 1, status };
+}
+
+/** The first lap at the end of which a driver can still be told to stop. */
+export function nextCall(race: LiveRace, driverId: string): number {
+  const { lap, share } = onLap(race, driverId);
+  const oldest = Math.max(1, race.state.lap - LAPS_KEPT + 1);
+  return Math.max(oldest, share < LAST_SECTOR ? lap : lap + 1);
+}
+
 /** Changing tires on the final lap is not allowed, so the last call is early. */
-export const canCallIn = ({ state }: LiveRace) =>
-  state.lap <= state.setup.track.laps - 2;
+export const canCallIn = (race: LiveRace, driverId: string) =>
+  race.wonAt === null && nextCall(race, driverId) < race.state.setup.track.laps;
+
+/** For a car many laps down, the lap may be too old to change any more. */
+const ordersFor = (race: LiveRace, lap: number): Orders =>
+  lap > race.state.lap
+    ? race.queued
+    : (race.past.get(lap)?.orders ?? noOrders());
+
+/** Changes the orders for a lap, and runs it again if it is under way. */
+function order(
+  race: LiveRace,
+  lap: number,
+  change: (orders: Orders) => void,
+): void {
+  if (lap <= race.state.lap && !race.past.has(lap)) return;
+  change(ordersFor(race, lap));
+  if (lap <= race.state.lap) runAgain(race, lap);
+}
+
+/** True while the safety car is out, as everyone can see. */
+export const underSafetyCar = ({ state, clock, lapEnd }: LiveRace): boolean =>
+  state.conditions.at(-1)!.safetyCar ||
+  (state.caution !== null && clock >= lapEnd);
 
 export function setPace(race: LiveRace, driverId: string, pace: Pace): void {
   race.queued.pace[driverId] = pace;
 }
 
+/** A stop that is on its way, whoever it was that asked for it. */
+export interface ComingStop {
+  /** The car stops at the end of this lap. */
+  lap: number;
+  tires: Compound;
+  /** Called by the player, not part of the plan. */
+  called: boolean;
+}
+
+/** Incidents of a driver that the player has answered with a stop. */
+const pitAnswers = ({ state }: LiveRace, orders: Orders, driverId: string) =>
+  state.incidents.filter(
+    (i) => orders.decisions[i.id] === "pit" && i.driverIds[0] === driverId,
+  );
+
+/** The race a lap on, if orders are waiting that change a driver's plan. */
+function lookAhead(race: LiveRace, driverId: string): RaceState | null {
+  const { state, queued } = race;
+  if (state.finished) return null;
+  const { pit, plan, stints } = queued;
+  const changed =
+    [pit, plan, stints].some((orders) => driverId in orders) ||
+    pitAnswers(race, queued, driverId).length > 0;
+  if (!changed) return null;
+  return advanceLap(copyRace(state), queued);
+}
+
+/** The next stop, if it is on this lap or the player has asked for it. */
+export function comingStop(
+  race: LiveRace,
+  driverId: string,
+  ahead = lookAhead(race, driverId),
+): ComingStop | null {
+  const { lap, status } = onLap(race, driverId);
+  if (status !== "racing") return null;
+  const stops = [...race.state.pitStops, ...(ahead?.pitStops.slice(-24) ?? [])];
+  const stop = stops.find((s) => s.driverId === driverId && s.lap >= lap);
+  if (!stop) return null;
+  const orders = ordersFor(race, stop.lap);
+  const called =
+    driverId in orders.pit || pitAnswers(race, orders, driverId).length > 0;
+  if (stop.lap > lap && !called) return null;
+  return { lap: stop.lap, tires: stop.to, called };
+}
+
+export interface PlannedStint extends Stint {
+  /** False once it is too late to change when it ends. */
+  canMove: boolean;
+}
+
+/** What a driver is going to do, from the tires that are on the car now. */
+export function currentPlan(race: LiveRace, driverId: string): PlannedStint[] {
+  const { state, past } = race;
+  const ahead = lookAhead(race, driverId);
+  /** The plan as a lap begins. */
+  const from = (lap: number): Stint[] => {
+    if (lap <= state.lap) return past.get(lap)?.planned[driverId] ?? [];
+    if (lap === state.lap + 1 && ahead) return ahead.planned[driverId] ?? [];
+    return planLeft(carOf(race, driverId));
+  };
+  const afterStop = (lap: number): Stint[] => {
+    const car = ahead?.cars.find((c) => c.entry.driver.id === driverId);
+    return lap > state.lap && car ? planLeft(car) : from(lap + 1);
+  };
+  const { laps } = state.setup.track;
+  const call = nextCall(race, driverId);
+  const movable = (stints: Stint[]) =>
+    stints.map((stint) => ({ ...stint, canMove: stint.endLap < laps }));
+
+  const stop = comingStop(race, driverId, ahead);
+  if (!stop) return movable(from(Math.min(call, state.lap + 1)));
+  const { lap } = onLap(race, driverId);
+  const { compound } = from(lap)[0] ?? { compound: stop.tires };
+  return [
+    { compound, endLap: stop.lap, canMove: stop.lap >= call },
+    ...movable(afterStop(stop.lap)),
+  ];
+}
+
+/** The first lap that a new plan can still change, and the race before it. */
+export function planStart(race: LiveRace, driverId: string) {
+  const lap = Math.min(nextCall(race, driverId), race.state.lap + 1);
+  const before = race.past.get(lap)?.before ?? race.state;
+  return { lap, before, car: before.cars[carOf(race, driverId).index] };
+}
+
+/** Takes back the plans asked for from a lap on. Returns the last style. */
+function clearPlans(
+  race: LiveRace,
+  driverId: string,
+  from: number,
+): PlanStyle | undefined {
+  let style: PlanStyle | undefined;
+  for (let n = from; n <= race.state.lap + 1; n++) {
+    const orders = ordersFor(race, n);
+    style = orders.plan[driverId] ?? style;
+    delete orders.plan[driverId];
+    delete orders.stints[driverId];
+  }
+  return style;
+}
+
+/** Puts a driver on a plan of the player's own, from the next call on. */
+export function setStints(
+  race: LiveRace,
+  driverId: string,
+  stints: Stint[],
+): void {
+  const { lap } = planStart(race, driverId);
+  // The first tires are gone by then if a stop can no longer be moved.
+  const left = stints
+    .filter((stint) => stint.endLap >= lap)
+    .map(({ compound, endLap }) => ({ compound, endLap }));
+  const stop = comingStop(race, driverId);
+  if (stop?.called && stop.lap !== left[0].endLap) cancelCall(race, driverId);
+  const style = clearPlans(race, driverId, lap);
+  for (let n = lap; n <= race.state.lap + 1; n++) {
+    delete ordersFor(race, n).pit[driverId];
+  }
+  order(race, lap, (orders) => {
+    orders.stints[driverId] = left;
+    // An edited plan keeps the style it started from.
+    if (style) orders.plan[driverId] = style;
+  });
+}
+
 export interface RecentStop {
   stop: PitStopRow;
-  status: "coming" | "under way" | "done";
-  /** The stop can still be for other tires. */
-  canChange: boolean;
+  status: "under way" | "done";
   /** The stop was in the plan, not forced by the race or called by the player. */
   planned: boolean;
 }
 
 /** A stop on this lap or the last one, so another so soon may be a mistake. */
 export function recentStop(
-  { state, legs, clock }: LiveRace,
+  race: LiveRace,
   driverId: string,
 ): RecentStop | null {
-  const stop = state.pitStops.findLast((s) => s.driverId === driverId);
-  if (!stop || state.lap - stop.lap > 1) return null;
-  const { end, pit } = legs[driverId][stop.lap - 1];
-  const status =
-    clock < end - pit ? "coming" : clock < end ? "under way" : "done";
+  const { state } = race;
+  const { lap, status } = onLap(race, driverId);
+  const isPast = (stop: PitStopRow) =>
+    stop.driverId === driverId &&
+    (stop.lap < lap || (stop.lap === lap && status === "pits"));
+  const stop = state.pitStops.findLast(isPast);
+  if (!stop || lap - stop.lap > 1) return null;
   return {
     stop,
-    status,
-    canChange: status === "coming" && stop.lap === state.lap,
+    status: status === "pits" && stop.lap === lap ? "under way" : "done",
     planned: !state.replans.some(
       (r) => r.driverId === driverId && r.lap === stop.lap,
     ),
   };
 }
 
-/** Calls a driver in, or changes the tires of a stop that is about to happen. */
+/**
+ * Calls a driver in at the first chance. If a stop is coming already, it
+ * changes the tires for it, which can be done until the car is in the pits.
+ */
 export function callIn(
   race: LiveRace,
   driverId: string,
-  tires: Compound | null,
+  tires: Compound | "auto",
+  onLap = nextCall(race, driverId),
 ): void {
-  if (tires && recentStop(race, driverId)?.canChange) {
-    const car = race.state.cars.find((c) => c.entry.driver.id === driverId)!;
-    changeStop(race.state, car, tires);
-    return;
-  }
-  if (tires && canCallIn(race)) race.queued.pit[driverId] = tires;
-  else delete race.queued.pit[driverId];
+  const stop = comingStop(race, driverId);
+  if (stop?.tires === tires || (stop && tires === "auto")) return;
+  if (!stop && !canCallIn(race, driverId)) return;
+  const lap = stop?.lap ?? onLap;
+  order(race, lap, (orders) => {
+    orders.pit[driverId] = tires;
+    // For a car so far behind that the safety car is not out on its lap yet.
+    const cheap = underSafetyCar(race) && !orders.cheapStop.includes(driverId);
+    if (!stop && cheap && lap <= race.state.lap) {
+      orders.cheapStop.push(driverId);
+    }
+  });
 }
 
-/** Asks for a new plan of another style. Picking the current one calls it off. */
+/** Takes back a call, as long as the car is not in its last sector. */
+export function cancelCall(race: LiveRace, driverId: string): void {
+  const stop = comingStop(race, driverId);
+  if (!stop?.called || stop.lap < nextCall(race, driverId)) return;
+  order(race, stop.lap, (orders) => {
+    delete orders.pit[driverId];
+    for (const { id, options } of pitAnswers(race, orders, driverId)) {
+      orders.decisions[id] = options.find((option) => option !== "pit")!;
+    }
+    orders.cheapStop = orders.cheapStop.filter((id) => id !== driverId);
+  });
+}
+
+/** The style of plan a driver is on. Null for a plan of the player's own. */
+export function currentStyle(
+  race: LiveRace,
+  driverId: string,
+): PlanStyle | null {
+  const car = carOf(race, driverId);
+  const { plan } = lookAhead(race, driverId)?.cars[car.index] ?? car;
+  return plan.custom ? null : plan.style;
+}
+
+/**
+ * Puts a driver on the strategist's plan of a style, from the next call on. It
+ * replaces any edits. Going back to the style before leaves that plan as it was.
+ */
 export function switchPlan(
   race: LiveRace,
   driverId: string,
   style: PlanStyle,
 ): void {
-  const car = race.state.cars.find((c) => c.entry.driver.id === driverId)!;
-  const { plan } = car;
-  const current = plan.custom ? race.queued.plan[driverId] : plan.style;
-  if (current === style) delete race.queued.plan[driverId];
-  else race.queued.plan[driverId] = style;
+  if (currentStyle(race, driverId) === style) return;
+  const { lap, car } = planStart(race, driverId);
+  clearPlans(race, driverId, lap);
+  order(race, lap, (orders) => {
+    if (car.plan.custom || car.plan.style !== style) {
+      orders.plan[driverId] = style;
+    }
+  });
 }
 
 /** Tells a driver to let the teammate right behind them through. */
@@ -395,10 +694,50 @@ export function letPast(race: LiveRace, driverId: string, on: boolean): void {
   race.queued.letPast = on ? [driverId] : [];
 }
 
+/**
+ * The lap a driver stops on if an incident is answered with a stop. That is as
+ * soon as possible, but a change for the weather waits until the track is ready
+ * for the new tires.
+ */
+export function answerLap(race: LiveRace, incident: Incident): number {
+  const { state } = race;
+  const next = state.lap + 1;
+  let lap = Math.min(next, nextCall(race, incident.driverIds[0]));
+  if (incident.kind !== "weather-change") return lap;
+  const bestOn = (n: number) =>
+    bestCompoundClass(
+      state.weather[Math.min(n, state.setup.track.laps)].wetness,
+    );
+  while (lap < next && bestOn(lap + 1) !== bestOn(next + 1)) lap++;
+  return lap;
+}
+
+/** The lap a car is on, as everyone can see. */
+export const currentLap = (race: LiveRace, driverId: string): number =>
+  onLap(race, driverId).lap;
+
+/** A driver told to stop does so on this lap if there is still time. */
 export function answer(
   race: LiveRace,
   incidentId: number,
   option: DecisionOption,
 ): void {
-  race.queued.decisions[incidentId] = option;
+  const { state, queued } = race;
+  queued.decisions[incidentId] = option;
+  const incident = state.incidents.find((i) => i.id === incidentId);
+  if (option !== "pit" || !incident) return;
+  const [id] = incident.driverIds;
+  const lap = answerLap(race, incident);
+  if (lap > state.lap) return;
+  const onWeather =
+    incident.kind === "safety-car" || incident.kind === "weather-change";
+  if (onWeather) {
+    // The stop settles it, so there is nothing left to do a lap later.
+    queued.decisions[incidentId] = "hold";
+    callIn(race, id, "auto", lap);
+  } else {
+    const { orders } = race.past.get(incident.lap)!;
+    orders.decisions[incidentId] = option;
+    runAgain(race, incident.lap);
+  }
 }

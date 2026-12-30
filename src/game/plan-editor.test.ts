@@ -187,7 +187,7 @@ describe("racing on an edited plan", () => {
     callIn(race, id, "hard");
     play(race, () => ownStops(race).length > 0);
     const car = race.state.cars.find((c) => c.entry.driver.id === id)!;
-    expect(ownStops(race)).toEqual([{ lap: 11, to: "hard" }]);
+    expect(ownStops(race)).toEqual([{ lap: 10, to: "hard" }]);
     expect(car.plan.custom).toBe(true);
     expect(race.state.replans).toEqual([]);
   });
@@ -199,8 +199,9 @@ describe("racing on an edited plan", () => {
     expect(card().nextStop).toBe("Your own plan. Next stop lap 16, for softs");
     switchPlan(race, id, "balanced");
     expect(card().plan).toBe("balanced");
+    // A second click changes nothing.
     switchPlan(race, id, "balanced");
-    expect(card().plan).toBeNull();
+    expect(card().plan).toBe("balanced");
     switchPlan(race, id, "safe");
     play(race);
     expect(createReport(race.state).results).toHaveLength(24);

@@ -11,6 +11,19 @@ export const STARTING_BUDGET = 45 * MILLION;
 /** Travel, wages and running the factory, for each race. */
 export const RUNNING_COST_PER_RACE = 2 * MILLION;
 
+/** Prize money for each car, by finishing place. */
+export const PRIZE_MONEY = [
+  5, 4, 3.4, 3, 2.6, 2.3, 2, 1.8, 1.6, 1.4, 1.2, 1.05, 0.9, 0.75, 0.6, 0.5,
+  0.45, 0.4, 0.35, 0.3, 0.25, 0.2, 0.15, 0.1,
+].map((millions) => millions * MILLION);
+
+/** What it takes to put the car right after each kind of trouble. */
+export const REPAIR_COST = {
+  crash: 0.6 * MILLION,
+  breakdown: 0.3 * MILLION,
+  damage: 0.15 * MILLION,
+};
+
 export const STARTING_REPUTATION = 20;
 export const STARTING_MORALE = 60;
 

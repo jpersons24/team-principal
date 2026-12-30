@@ -1,7 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { saveOpening, useOpening } from "@/db/local-opening";
+import { readSave, useSave, writeSave } from "@/db/local-save";
 import { createOffers } from "@/game/offers";
 import {
   createOpening,
@@ -10,6 +11,8 @@ import {
   type Opening,
 } from "@/game/opening";
 import { nextRace } from "@/game/race-day";
+import { settleRace } from "@/game/settle";
+import type { RaceReport } from "@/sim/race-types";
 import { SeasonCampus } from "./campus/season-campus";
 import { leaveBuilding, useAtRace } from "./campus/use-building";
 import styles from "./game.module.css";
@@ -23,23 +26,35 @@ const newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
 
 function restart(): void {
   leaveBuilding();
+  writeSave(null);
   saveOpening(null);
 }
 
 function Season({ opening }: { opening: Opening }) {
-  const save = useMemo(
+  const stored = useSave();
+  const start = useMemo(
     () =>
       isComplete(opening, createOffers(opening.seed))
         ? createSaveGame(opening)
         : null,
     [opening],
   );
+  const save = stored?.seed === opening.seed ? stored : start;
   const setup = useMemo(() => save && nextRace(save), [save]);
   const atRace = useAtRace();
   // Kept here so a trip back to the campus does not end the race.
   const [store, setStore] = useState<RaceStore | null>(null);
+  const finish = useCallback(
+    (round: number, report: RaceReport) => {
+      // Read again, as another tab may have finished this race already.
+      const latest = readSave();
+      const now = latest?.seed === opening.seed ? latest : start;
+      if (now?.racesCompleted === round - 1) writeSave(settleRace(now, report));
+    },
+    [opening, start],
+  );
 
-  if (!save || !setup) {
+  if (!save) {
     return (
       <main className={styles.title}>
         <h1>{opening.teamName}</h1>
@@ -51,19 +66,34 @@ function Season({ opening }: { opening: Opening }) {
       </main>
     );
   }
-  if (atRace) {
-    return <RaceDay setup={setup} store={store} onChange={setStore} />;
+  if (atRace && (store || setup)) {
+    return (
+      <RaceDay
+        save={save}
+        setup={setup}
+        store={store}
+        onChange={setStore}
+        onFinish={finish}
+      />
+    );
   }
+  const underWay = store !== null && store.round > save.racesCompleted;
   return (
     <SeasonCampus
       save={save}
       extra={
         <>
-          <div className={styles.actions}>
-            <a href="#race" className={styles.primary}>
-              {store ? "Return to the race" : "Go to the race"}
-            </a>
-          </div>
+          {setup && (
+            <div className={styles.actions}>
+              <a
+                href="#race"
+                className={styles.primary}
+                onClick={() => !underWay && setStore(null)}
+              >
+                {underWay ? "Return to the race" : "Go to the race"}
+              </a>
+            </div>
+          )}
           <RestartButton onRestart={restart} />
         </>
       }
@@ -80,6 +110,7 @@ export function Game() {
       <TeamNameForm
         onSubmit={(name) => {
           leaveBuilding();
+          writeSave(null);
           saveOpening({
             opening: createOpening(newSeed(), name),
             started: false,

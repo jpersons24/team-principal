@@ -6,21 +6,35 @@ import { CALENDAR_2026 } from "@/data/tracks";
 import type { RaceSetup } from "@/sim/race-types";
 import { createReport, simulateRace } from "@/sim/race";
 import { createEntries } from "@/sim/season";
+import { isDry } from "@/sim/tires";
+import { createWeather } from "@/sim/weather";
 import {
   answer,
   callIn,
+  cancelCall,
+  carOf,
+  comingStop,
+  currentPlan,
+  currentStyle,
   lapsDone,
+  nextCall,
   openDecisions,
   placeOf,
   playOn,
+  switchPlan,
+  planStart,
   recentStop,
   setPace,
+  setStints,
   startRace,
   strategyChoices,
   tireLives,
+  underSafetyCar,
   type LiveRace,
 } from "./race-day";
-import { describeSecondStop } from "./race-messages";
+import { checkPlan, stopsByStyle } from "./pit-advice";
+import { addStop, moveStop, removeStint, setTires } from "./plan-editor";
+import { describeCall } from "./race-messages";
 import { raceView } from "./race-view";
 
 const setup = (seed: number, round = 0): RaceSetup => ({
@@ -53,7 +67,14 @@ function play(
 describe("playing a race live", () => {
   it("gives the same result as simulating it in one go", () => {
     for (let seed = 1; seed <= 12; seed++) {
-      const race = play(startRace(setup(seed, seed), {}), 31);
+      const race = startRace(setup(seed, seed), {});
+      while (!race.over) {
+        playOn(race, 31);
+        // As the simulation does it, with every stop on the next lap.
+        for (const { id, advice } of openDecisions(race)) {
+          race.queued.decisions[id] = advice!;
+        }
+      }
       expect(createReport(race.state)).toEqual(simulateRace(setup(seed, seed)));
     }
   });
@@ -154,13 +175,13 @@ describe("playing a race live", () => {
     callIn(race, id, "hard");
     setPace(race, id, "save");
     expect(raceView(race).drivers[0]).toMatchObject({
-      calledIn: "hard",
+      box: { lap: 1, tires: "hard", called: true, thisLap: true },
       pace: "save",
     });
     play(race);
     const { pitStops, laps } = createReport(race.state);
     expect(pitStops.find((s) => s.driverId === id)).toMatchObject({
-      lap: 2,
+      lap: 1,
       to: "hard",
     });
     expect(laps.find((l) => l.driverId === id && l.lap === 2)?.pace).toBe(
@@ -179,16 +200,24 @@ describe("playing a race live", () => {
   });
 });
 
+/** Plays on for a bit, taking the advice. */
+function step(race: LiveRace, seconds: number): void {
+  if (race.over) throw new Error("The race is over.");
+  playOn(race, seconds);
+  for (const i of openDecisions(race)) answer(race, i.id, i.advice!);
+}
+
 describe("a stop that has just been made", () => {
   const [id] = SAMPLE_PLAYER_TEAM.driverIds;
 
   /** A dry race, played until the first stop looks like this. */
   function untilStop(status: "coming" | "under way" | "done"): LiveRace {
     const race = startRace(setup(3), {});
-    while (recentStop(race, id)?.status !== status) {
+    const now = () =>
+      comingStop(race, id) ? "coming" : recentStop(race, id)?.status;
+    while (now() !== status) {
       if (race.over) throw new Error("No such stop.");
-      playOn(race, 1);
-      for (const i of openDecisions(race)) answer(race, i.id, i.advice!);
+      step(race, 1);
     }
     return race;
   }
@@ -199,12 +228,12 @@ describe("a stop that has just been made", () => {
     const race = untilStop("coming");
     const [{ to, lap }] = stopsOf(race);
     const other = to === "soft" ? "hard" : "soft";
-    expect(raceView(race).drivers[0].stoppingFor).toBe(to);
-    expect(describeSecondStop(race, id, other)).toBeNull();
+    // Also in the last sector, when it is too late for a new call.
+    while (nextCall(race, id) === lap) step(race, 1);
+    expect(raceView(race).drivers[0].box).toMatchObject({ tires: to, lap });
 
     callIn(race, id, other);
-    expect(raceView(race).drivers[0].stoppingFor).toBe(other);
-    expect(race.queued.pit).toEqual({});
+    expect(raceView(race).drivers[0].box?.tires).toBe(other);
     expect(stopsOf(race)).toMatchObject([{ to: other, lap }]);
 
     play(race);
@@ -220,21 +249,435 @@ describe("a stop that has just been made", () => {
     for (const status of ["under way", "done"] as const) {
       const race = untilStop(status);
       const [{ to }] = stopsOf(race);
-      const card = describeSecondStop(race, id, to)!;
+      const card = describeCall(race, id, to)!;
       expect(card.text).toContain("according to the planned strategy");
       expect(card.text).toContain(`another set of ${to} tires?`);
       expect(card.choices.map((c) => c.option)).toEqual(["cancel", "pit"]);
     }
   });
+});
 
-  it("does not ask once the stop is a lap old", () => {
-    const race = untilStop("done");
-    const { lap } = stopsOf(race)[0];
-    while (race.state.lap < lap + 2) {
-      playOn(race, 5);
+describe("boxing on the same lap", () => {
+  const ids = SAMPLE_PLAYER_TEAM.driverIds;
+  const advise = (race: LiveRace) => {
+    for (const i of openDecisions(race)) answer(race, i.id, i.advice!);
+  };
+  const shareOf = (race: LiveRace, id: string) => {
+    const { distance } = placeOf(race, carOf(race, id));
+    return { lap: Math.floor(distance) + 1, share: distance % 1 };
+  };
+
+  it("stops on this lap before the last sector, and on the next after it", () => {
+    let [early, late, lapped] = [0, 0, 0];
+    for (let seed = 1; seed <= 10; seed++) {
+      for (const id of ids) {
+        const race = startRace(setup(seed, seed), {});
+        const lap = 6 + seed * 2;
+        const wanted = [0.02, 0.3, 0.6, 0.65, 0.7, 0.93][seed % 6];
+        let ready = false;
+        while (!race.over && !ready) {
+          playOn(race, 0.5);
+          advise(race);
+          const at = shareOf(race, id);
+          ready = at.lap === lap && at.share >= wanted;
+        }
+        if (!raceView(race).drivers.find((d) => d.driverId === id)!.boxLap) {
+          continue;
+        }
+        if (comingStop(race, id) || recentStop(race, id)) continue;
+        const { share } = shareOf(race, id);
+        const expected = share < 2 / 3 ? lap : lap + 1;
+        if (race.state.lap > lap) lapped++;
+        callIn(race, id, "hard");
+        expect(comingStop(race, id)).toEqual({
+          lap: expected,
+          tires: "hard",
+          called: true,
+        });
+        while (shareOf(race, id).lap < expected + 1 && !race.over) {
+          playOn(race, 2);
+          advise(race);
+        }
+        const stops = race.state.pitStops.filter((s) => s.driverId === id);
+        expect(stops.at(-1)).toMatchObject({ lap: expected, to: "hard" });
+        if (expected === lap) early++;
+        else late++;
+      }
+    }
+    expect(early).toBeGreaterThan(5);
+    expect(late).toBeGreaterThan(2);
+    // Cars well behind the leader, whose next lap has been worked out already.
+    expect(lapped).toBeGreaterThan(3);
+  });
+
+  it("never moves a car backwards or by a jump, whatever the orders", () => {
+    for (const seed of [2, 5, 9, 14]) {
+      const race = startRace(setup(seed, seed), {});
+      const last = new Map<string, number>();
+      let steps = 0;
+      let [shortest, longest] = [0, 0];
+      const look = () => {
+        for (const car of race.state.cars) {
+          const { distance } = placeOf(race, car);
+          const before = last.get(car.entry.driver.id) ?? distance;
+          shortest = Math.min(shortest, distance - before);
+          longest = Math.max(longest, distance - before);
+          last.set(car.entry.driver.id, distance);
+        }
+      };
+      play(race, 1.5, () => {
+        look();
+        steps++;
+        const id = ids[steps % 2];
+        if (race.wonAt !== null || carOf(race, id).retired) return;
+        if (steps % 611 === 0) callIn(race, id, "medium");
+        if (steps % 611 === 20) callIn(race, id, "soft");
+        if (steps % 1222 === 30) cancelCall(race, id);
+        if (steps % 401 === 0) {
+          const [first, ...rest] = currentPlan(race, id);
+          if (first?.canMove && rest.length > 0) {
+            const endLap = Math.min(rest[0].endLap - 1, first.endLap + 2);
+            setStints(race, id, [{ ...first, endLap }, ...rest]);
+          }
+        }
+        look();
+      });
+      expect(shortest).toBeGreaterThan(-1e-9);
+      expect(longest).toBeLessThan(0.06);
+      expect(raceView(race).results).toHaveLength(24);
+    }
+  });
+
+  it("can take a call back, which leaves the race as it was", () => {
+    const race = startRace(setup(3), {});
+    playOn(race, 20);
+    callIn(race, ids[0], "hard");
+    expect(comingStop(race, ids[0])).not.toBeNull();
+    cancelCall(race, ids[0]);
+    expect(comingStop(race, ids[0])).toBeNull();
+    play(race);
+    expect(createReport(race.state)).toEqual(simulateRace(setup(3)));
+  });
+
+  it("drives the lap before a stop at the normal pace", () => {
+    const race = startRace(setup(3), {});
+    playOn(race, 20);
+    const pace = (at: number) => {
+      const before = placeOf(race, carOf(race, ids[0])).distance;
+      const copy = { ...race, clock: at };
+      return placeOf(copy, carOf(race, ids[0])).distance - before;
+    };
+    const normal = pace(60);
+    callIn(race, ids[0], "hard");
+    expect(pace(60) / normal).toBeGreaterThan(0.995);
+  });
+});
+
+describe("changing the plan during a race", () => {
+  const [id] = SAMPLE_PLAYER_TEAM.driverIds;
+
+  it("shows the plan, and moves a stop", () => {
+    const race = startRace(setup(3), {});
+    playOn(race, 200);
+    const plan = currentPlan(race, id);
+    expect(plan.length).toBeGreaterThan(1);
+    expect(plan.at(-1)!.endLap).toBe(race.state.setup.track.laps);
+    const [first, ...rest] = plan;
+    const endLap = first.endLap + 3;
+    setStints(race, id, [{ ...first, endLap }, ...rest]);
+    expect(currentPlan(race, id)).toEqual([{ ...first, endLap }, ...rest]);
+    play(race);
+    const stop = race.state.pitStops.find((s) => s.driverId === id);
+    expect(stop).toMatchObject({ lap: endLap, to: rest[0].compound });
+  });
+
+  it("keeps a driver out who was about to stop on this lap", () => {
+    const race = startRace(setup(3), {});
+    while (!comingStop(race, id)) step(race, 1);
+    const [first, ...rest] = currentPlan(race, id);
+    expect(first).toMatchObject({ canMove: true });
+    const endLap = first.endLap + 4;
+    setStints(race, id, [{ ...first, endLap }, ...rest]);
+    expect(comingStop(race, id)).toBeNull();
+    expect(currentPlan(race, id)[0].endLap).toBe(endLap);
+    play(race);
+    const stop = race.state.pitStops.find((s) => s.driverId === id);
+    expect(stop?.lap).toBe(endLap);
+  });
+
+  it("shows the plan that follows a call before the car has stopped", () => {
+    const race = startRace(setup(3), {});
+    playOn(race, 81 * 5);
+    callIn(race, id, "hard");
+    const plan = currentPlan(race, id);
+    expect(plan[1].compound).toBe("hard");
+    expect(plan[0].endLap).toBe(comingStop(race, id)!.lap);
+    while (comingStop(race, id)) step(race, 1);
+    playOn(race, 30);
+    expect(currentPlan(race, id)).toEqual(plan.slice(1));
+  });
+});
+
+describe("the plan during a race", () => {
+  const [id] = SAMPLE_PLAYER_TEAM.driverIds;
+
+  it("switches style at once, whatever part of the lap the car is in", () => {
+    for (let lap = 6; lap < 14; lap++) {
+      const race = startRace(setup(3), {});
+      playOn(race, 81 * lap + lap * 9);
+      const before = currentPlan(race, id);
+      const stops = stopsByStyle(race, id)!;
+      switchPlan(race, id, "aggressive");
+      expect(currentStyle(race, id)).toBe("aggressive");
+      const plan = currentPlan(race, id);
+      expect(plan).not.toEqual(before);
+      expect(plan).toHaveLength(stops.aggressive + 1);
+      switchPlan(race, id, "balanced");
+      expect(currentPlan(race, id)).toEqual(before);
+    }
+  });
+
+  it("drives an aggressive plan with stops added, moved and removed", () => {
+    const race = startRace(setup(3), {});
+    playOn(race, 81 * 6);
+    switchPlan(race, id, "aggressive");
+    const done = planStart(race, id).lap - 1;
+    const switched = currentPlan(race, id);
+    setStints(race, id, addStop(switched, done));
+    expect(currentPlan(race, id)).toHaveLength(switched.length + 1);
+    setStints(race, id, removeStint(currentPlan(race, id), 1));
+    expect(currentPlan(race, id)).toHaveLength(switched.length);
+    const edited = setTires(
+      moveStop(currentPlan(race, id), 0, done + 5),
+      1,
+      "hard",
+    );
+    setStints(race, id, edited);
+    expect(currentStyle(race, id)).toBeNull();
+    expect(currentPlan(race, id)[0].endLap).toBe(done + 5);
+    // The strategist's own plan is one click away again.
+    switchPlan(race, id, "aggressive");
+    expect(currentPlan(race, id)).toEqual(switched);
+    setStints(race, id, edited);
+    play(race);
+    const stop = race.state.pitStops.find((s) => s.driverId === id);
+    expect(stop).toMatchObject({ lap: done + 5, to: "hard" });
+  });
+
+  it("takes back a call when its stop is removed", () => {
+    const race = startRace(setup(3), {});
+    playOn(race, 81 * 5);
+    callIn(race, id, "hard");
+    setStints(race, id, removeStint(currentPlan(race, id), 1));
+    expect(comingStop(race, id)).toBeNull();
+  });
+
+  it("warns when the only stop left out was needed for the rules", () => {
+    const race = startRace(setup(3), {});
+    playOn(race, 81 * 6);
+    const [{ compound }] = currentPlan(race, id);
+    const { laps } = race.state.setup.track;
+    const { problem, used } = checkPlan(race, id, [{ compound, endLap: laps }]);
+    expect(problem).not.toBeNull();
+    expect(used[0]).toBeGreaterThan(100);
+  });
+});
+
+describe("changing tires for the weather", () => {
+  it("takes the new tires once, not a set for the old track first", () => {
+    let changes = 0;
+    for (let seed = 1; seed <= 160; seed++) {
+      const { track } = setup(seed, seed % 23);
+      if (createWeather(seed, track).every((w) => w.rain === 0)) continue;
+      const race = startRace(setup(seed, seed % 23), {});
+      while (!race.over) {
+        playOn(race, 9);
+        for (const i of openDecisions(race)) {
+          if (i.kind !== "weather-change") {
+            answer(race, i.id, i.advice!);
+            continue;
+          }
+          const [id] = i.driverIds;
+          const { compound } = carOf(race, id);
+          answer(race, i.id, "pit");
+          const stop = comingStop(race, id);
+          if (!stop) continue;
+          expect(isDry(stop.tires) && isDry(compound)).toBe(false);
+          changes++;
+        }
+      }
+    }
+    expect(changes).toBeGreaterThan(5);
+  });
+});
+
+describe("under a safety car", () => {
+  const ids = SAMPLE_PLAYER_TEAM.driverIds;
+
+  /** Plays on until a safety car comes out, or gives up. */
+  function untilSafetyCar(seed: number): LiveRace | null {
+    const race = startRace(setup(seed, seed % 23), {});
+    while (!race.over) {
+      playOn(race, 3);
+      if (underSafetyCar(race)) return race;
       for (const i of openDecisions(race)) answer(race, i.id, i.advice!);
     }
-    expect(describeSecondStop(race, id, "soft")).toBeNull();
+    return null;
+  }
+
+  it("keeps everyone in order, other than cars that stop", () => {
+    let checked = 0;
+    for (let seed = 1; seed <= 24; seed++) {
+      const race = untilSafetyCar(seed);
+      if (!race) continue;
+      const stopped = new Set<string>();
+      const order = () =>
+        raceView(race)
+          .board.filter((row) => row.status !== "gone")
+          .map((row) => row.driverId);
+      const start = order();
+      while (raceView(race).flag === "safety-car") {
+        for (const i of openDecisions(race)) {
+          answer(race, i.id, i.options.includes("hold") ? "hold" : i.advice!);
+        }
+        playOn(race, 2);
+        for (const row of raceView(race).board) {
+          if (row.status !== "racing") stopped.add(row.driverId);
+        }
+        // Someone about to stop in the garage can also drop back.
+        const now = order().filter((id) => !stopped.has(id));
+        expect(now).toEqual(start.filter((id) => now.includes(id)));
+        checked++;
+      }
+    }
+    expect(checked).toBeGreaterThan(500);
+  });
+
+  it("asks about each driver, and boxes on the same lap if there is time", () => {
+    let [asked, sameLap] = [0, 0];
+    for (let seed = 1; seed <= 24; seed++) {
+      const race = untilSafetyCar(seed);
+      if (!race) continue;
+      const cards = openDecisions(race).filter((i) => i.kind === "safety-car");
+      for (const card of cards) {
+        asked++;
+        const [id] = card.driverIds;
+        const call = nextCall(race, id);
+        answer(race, card.id, "pit");
+        if (call <= race.state.lap) {
+          sameLap++;
+          expect(comingStop(race, id)).toMatchObject({ lap: call });
+          expect(
+            race.state.pitStops.find(
+              (s) => s.driverId === id && s.lap === call,
+            )!.timeLost,
+          ).toBeLessThan(race.state.setup.track.pitLoss);
+        }
+        // Shown as called, whichever lap it is for.
+        expect(comingStop(race, id)).toMatchObject({ lap: call, called: true });
+        // The other driver still gets a say of their own.
+        const left = openDecisions(race);
+        expect(left.some((i) => i.driverIds[0] === id)).toBe(false);
+      }
+      const running = ids.filter((id) => !carOf(race, id).retired);
+      if (cards.length === 2) expect(running).toHaveLength(2);
+    }
+    expect(asked).toBeGreaterThan(12);
+    expect(sameLap).toBeGreaterThan(2);
+  });
+});
+
+describe("the strategist on a call", () => {
+  const [id] = SAMPLE_PLAYER_TEAM.driverIds;
+
+  it("only speaks up about big mistakes", () => {
+    const race = startRace(setup(3), {});
+    playOn(race, 81 * 2);
+    expect(describeCall(race, id, "wet")).not.toBeNull();
+    const [{ endLap }, next] = currentPlan(race, id);
+    while (nextCall(race, id) < endLap - 2) step(race, 5);
+    expect(describeCall(race, id, next.compound)).toBeNull();
+    // The stop is fine, but not for these.
+    expect(describeCall(race, id, "wet")?.choices[0].option).toBe("change");
+  });
+
+  it("warns about a stop with hardly any laps left", () => {
+    const race = startRace(setup(3), {});
+    const { laps } = race.state.setup.track;
+    while (nextCall(race, id) < laps - 2) {
+      step(race, 5);
+    }
+    const card = describeCall(race, id, "soft")!;
+    expect(card.choices.map((c) => c.option)).toEqual(["cancel", "pit"]);
+    expect(card.text).toContain("big mistake");
+  });
+});
+
+describe("gaps between cars", () => {
+  it("adds up from car to car", () => {
+    let compared = 0;
+    for (let seed = 1; seed <= 6; seed++) {
+      const race = startRace(setup(seed), {});
+      play(race, 45, () => {
+        const { board, drivers } = raceView(race);
+        board.forEach((row, i) => {
+          if (i > 0 && row.interval) {
+            expect(row.interval).toMatch(/^\+(\d+\.\d|\d+ laps?)$/);
+          }
+        });
+        for (const d of drivers) {
+          const i = board.findIndex((r) => r.driverId === d.driverId);
+          if (d.out) {
+            expect([d.ahead, d.behind, d.leader]).toEqual([null, null, null]);
+            continue;
+          }
+          expect(d.ahead?.code).toBe(board[i - 1]?.code);
+          expect(d.leader?.code).toBe(i > 0 ? board[0].code : undefined);
+          if (d.behind) expect(d.behind.code).toBe(board[i + 1].code);
+          if (board[i].interval) {
+            expect(`+${d.ahead!.gap}`).toBe(board[i].interval);
+            expect(`+${d.leader!.gap}`).toBe(board[i].gap);
+            compared++;
+          }
+        }
+      });
+    }
+    expect(compared).toBeGreaterThan(500);
+  });
+
+  it("knows whether a gap grows, from laps already seen", () => {
+    const race = startRace(setup(3), {});
+    let checked = 0;
+    play(race, 30, () => {
+      const lap = lapsDone(race);
+      for (const d of raceView(race).drivers) {
+        if (!d.leader || d.leader.trend === null) continue;
+        const rowsOf = (l: number) =>
+          race.state.laps.find((r) => r.driverId === d.driverId && r.lap === l);
+        const quick = race.state.cars.find(
+          (c) => c.entry.driver.code === d.leader!.code,
+        )!.entry.driver.id;
+        const times = (id: string) =>
+          race.legs[id].filter((leg) => leg.end <= race.clock);
+        const n = Math.min(times(quick).length, times(d.driverId).length);
+        expect(n).toBeLessThanOrEqual(lap + 1);
+        expect(rowsOf(n)).toBeTruthy();
+        // It can never be steeper than the biggest change in one lap.
+        const changes = [n - 1, n - 2, n - 3]
+          .filter((i) => i > 0)
+          .map((i) => {
+            const gap = (k: number) =>
+              race.legs[d.driverId][k].end - race.legs[quick][k].end;
+            return gap(i) - gap(i - 1);
+          });
+        expect(d.leader.trend).toBeLessThanOrEqual(Math.max(...changes) + 1e-6);
+        expect(d.leader.trend).toBeGreaterThanOrEqual(
+          Math.min(...changes) - 1e-6,
+        );
+        checked++;
+      }
+    });
+    expect(checked).toBeGreaterThan(50);
   });
 });
 
@@ -275,18 +718,6 @@ describe("weather and track", () => {
       best: "slicks",
       change: null,
     });
-  });
-
-  it("knows which lap new tires would start on", () => {
-    const [id] = SAMPLE_PLAYER_TEAM.driverIds;
-    const race = startRace(setup(3), {});
-    const { newTiresLap } = raceView(race).conditions;
-    callIn(race, id, "hard");
-    play(race);
-    const first = race.state.laps.find(
-      (l) => l.driverId === id && l.compound === "hard" && l.tireAge === 1,
-    );
-    expect(first?.lap).toBe(newTiresLap);
   });
 });
 
