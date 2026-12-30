@@ -257,7 +257,7 @@ Every score runs from 0 to 100, and the player sees both the number and its colo
 
 When the player goes to a race, the campus map gives way to a 2D animated track with a moving dot for each car. The race runs faster than real time, and the player manages it from the pit wall.
 
-A race takes about five minutes to play at normal game speed.
+A race takes about ten minutes to play at normal game speed, with 2× and 3× for less.
 
 ### Before the race
 
@@ -273,7 +273,7 @@ On a wet track, the plans start on the tires the conditions call for and include
 
 ### During the race
 
-The screen shows the track, running order, tire wear, gaps and messages from the race engineers. The player can pause or change speed at any time, and can always:
+The screen shows the track, weather, how dry the track is, running order, tire wear, gaps and messages from the race engineers. The player can pause or change speed at any time, and can always:
 
 - Call a driver into the pits and choose the tires
 - Switch to a different plan
