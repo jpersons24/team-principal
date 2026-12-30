@@ -72,7 +72,7 @@ export function developRivals(
 }
 
 export function standings(
-  races: RaceReport[],
+  races: Pick<RaceReport, "results">[],
   key: "driverId" | "teamId",
 ): Standing[] {
   const table = new Map<string, Standing>();

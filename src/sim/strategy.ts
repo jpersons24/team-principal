@@ -208,12 +208,18 @@ export function estimatePlan(
   entry: RaceEntry,
   stints: Stint[],
   wetness: number[],
+  /** Laps already done, and the wear of the tires that are on. */
+  now: { lap: number; wear: number } = { lap: 0, wear: 0 },
 ): { seconds: number; wear: number[] } {
   const scale = track.baseLap / 90;
   let seconds = (stints.length - 1) * (track.pitLoss + 2.8);
   const wear = stints.map(({ compound, endLap }, i) => {
-    let worn = 0;
-    for (let lap = (stints[i - 1]?.endLap ?? 0) + 1; lap <= endLap; lap++) {
+    let worn = i === 0 ? now.wear : 0;
+    for (
+      let lap = (stints[i - 1]?.endLap ?? now.lap) + 1;
+      lap <= endLap;
+      lap++
+    ) {
       const wet = wetness[lap];
       seconds += scale * (compoundPenalty(compound, wet) + wearPenalty(worn));
       worn += wearPerLap(compound, track, entry, "hold", wet);

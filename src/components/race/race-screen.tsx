@@ -1,11 +1,15 @@
 "use client";
 
 import { useEffect, useSyncExternalStore } from "react";
+import { surname } from "@/game/race-messages";
+import type { RaceReport } from "@/sim/race-types";
+import type { SaveGame } from "@/sim/types";
 import { ConditionsBar } from "./conditions";
 import { Decision } from "./decision";
 import { PitWallCard } from "./pit-wall";
 import styles from "./race.module.css";
 import { RaceResults } from "./race-results";
+import { RaceTimeline } from "./race-timeline";
 import { SPEEDS, type RaceStore } from "./race-store";
 import { TeamMark } from "./team-mark";
 import { Tire } from "./tire";
@@ -20,10 +24,15 @@ const FLAGS = {
 /** The live race. The clock only runs while this screen is open. */
 export function RaceScreen({
   store,
-  onAgain,
+  save,
+  onFinish,
+  onLeave,
 }: {
   store: RaceStore;
-  onAgain: () => void;
+  save: SaveGame;
+  /** Called when the race is over, to make it count. */
+  onFinish: (round: number, report: RaceReport) => void;
+  onLeave: () => void;
 }) {
   const view = useSyncExternalStore(
     store.subscribe,
@@ -35,23 +44,30 @@ export function RaceScreen({
     return store.run();
   }, [store]);
 
+  const over = view.results !== null;
+  useEffect(() => {
+    if (over) onFinish(store.round, store.report());
+  }, [over, store, onFinish]);
+
   const { track } = store.setup;
   if (view.results) {
     return (
       <RaceResults
         setup={store.setup}
         results={view.results}
-        onAgain={onAgain}
+        save={save}
+        round={store.round}
+        onLeave={onLeave}
       />
     );
   }
 
   const [decision] = view.decisions;
-  const { secondStop } = view;
+  const { doubt } = view;
   return (
     <div
       className={styles.race}
-      data-deciding={decision || secondStop ? true : undefined}
+      data-deciding={decision || doubt ? true : undefined}
     >
       <header className={styles.raceBar}>
         <div>
@@ -88,9 +104,28 @@ export function RaceScreen({
         </div>
       </header>
 
-      <ConditionsBar conditions={view.conditions} />
+      <div className={styles.weather}>
+        <ConditionsBar conditions={view.conditions} />
+        <details className={styles.forecast} open>
+          <summary>Forecast and strategies</summary>
+          <RaceTimeline
+            forecast={view.forecast}
+            laps={view.laps}
+            now={view.lap - 1}
+            plans={view.drivers.map((driver) => ({
+              id: driver.driverId,
+              name: surname(driver.name),
+              stints: driver.tireHistory,
+            }))}
+          />
+        </details>
+      </div>
 
       <section className={styles.board} aria-label="Running order">
+        <p className={styles.boardHead} aria-hidden>
+          <span>Ahead</span>
+          <span>Leader</span>
+        </p>
         <ol>
           {view.board.map((row) => (
             <li
@@ -102,7 +137,18 @@ export function RaceScreen({
               <TeamMark teamId={row.teamId} />
               <span title={row.name}>{row.code}</span>
               <Tire compound={row.tires} />
-              <span className={styles.gap}>{row.gap}</span>
+              <span className={styles.gap}>
+                {row.interval && (
+                  <span className={styles.hidden}>To the car ahead </span>
+                )}
+                {row.interval}
+              </span>
+              <span className={styles.gap}>
+                {row.interval && (
+                  <span className={styles.hidden}>, to the leader </span>
+                )}
+                {row.gap}
+              </span>
             </li>
           ))}
         </ol>
@@ -110,15 +156,15 @@ export function RaceScreen({
 
       <main className={styles.trackStage}>
         <TrackMap store={store} caution={view.flag === "safety-car"} />
-        {secondStop && (
+        {doubt && (
           <Decision
-            key={secondStop.id}
-            card={secondStop}
+            key={doubt.title}
+            card={doubt}
             more={0}
-            onAnswer={store.answerSecondStop}
+            onAnswer={store.answerDoubt}
           />
         )}
-        {decision && !secondStop && (
+        {decision && !doubt && (
           <Decision
             key={decision.id}
             card={decision}

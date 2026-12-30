@@ -1,15 +1,14 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import type { RaceSetup, ResultRow } from "@/sim/race-types";
+import type { RaceSetup } from "@/sim/race-types";
+import type { ResultRow, SaveGame } from "@/sim/types";
+import { championship } from "@/game/settle";
+import { MoneyLines } from "../money-lines";
+import { ordinal } from "../ordinal";
+import { Standings } from "../standings";
 import styles from "./race.module.css";
 import { TeamMark } from "./team-mark";
-
-function ordinal(place: number): string {
-  const teen = place > 10 && place < 14;
-  const ending = teen ? "th" : (["th", "st", "nd", "rd"][place % 10] ?? "th");
-  return `${place}${ending}`;
-}
 
 function gap(row: ResultRow): string {
   if (row.retired) return `Out, ${row.retired.toLowerCase()}`;
@@ -22,11 +21,15 @@ function gap(row: ResultRow): string {
 export function RaceResults({
   setup,
   results,
-  onAgain,
+  save,
+  round,
+  onLeave,
 }: {
   setup: RaceSetup;
   results: ResultRow[];
-  onAgain: () => void;
+  save: SaveGame;
+  round: number;
+  onLeave: () => void;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const names = new Map(
@@ -36,6 +39,12 @@ export function RaceResults({
   const points = results
     .filter((row) => own(row.driverId))
     .reduce((sum, row) => sum + row.points, 0);
+
+  // Missing for a moment, until the race is saved.
+  const race = save.races[round - 1];
+  const latest = save.races.length === round;
+  const table = championship(save);
+  const { place, teams } = table;
 
   useEffect(() => {
     window.scrollTo({ top: 0 });
@@ -61,17 +70,30 @@ export function RaceResults({
           : `Your team scored ${points} ${points === 1 ? "point" : "points"}.`}
       </p>
       <div className={styles.resultActions}>
-        <a href="#campus" className={styles.primary}>
-          Back to campus
+        <a href="#campus" className={styles.primary} onClick={onLeave}>
+          Continue
         </a>
-        <button type="button" className={styles.quiet} onClick={onAgain}>
-          Run this race again
-        </button>
       </div>
-      <p className={styles.muted}>
-        Races are for practice until prize money and the rest of the season are
-        built, so this result is not kept.
-      </p>
+      {race && latest && (
+        <section className={styles.settled}>
+          <div>
+            <h2>Your money</h2>
+            <MoneyLines money={race.money} balance={save.balance} />
+          </div>
+          <div>
+            <h2>Championship</h2>
+            <p>
+              Your team is {ordinal(place)} of {teams.length}, with{" "}
+              {teams[place - 1].points}{" "}
+              {teams[place - 1].points === 1 ? "point" : "points"}.
+            </p>
+            {race.sponsorNews.map((news) => (
+              <p key={news}>{news}</p>
+            ))}
+          </div>
+        </section>
+      )}
+      <h2 className={styles.resultHead}>Race result</h2>
       <div className={styles.tableScroll}>
         <table>
           <thead>
@@ -101,6 +123,14 @@ export function RaceResults({
           </tbody>
         </table>
       </div>
+      {race && latest && (
+        <>
+          <h2 className={styles.resultHead}>
+            Championship after {round} {round === 1 ? "race" : "races"}
+          </h2>
+          <Standings save={save} table={table} />
+        </>
+      )}
     </main>
   );
 }

@@ -15,7 +15,7 @@ const BEST = {
 
 /** The sky, how dry the track is, and when the best tires will change. */
 export function ConditionsBar({ conditions }: { conditions: Conditions }) {
-  const { sky, dryness, trend, best, change, newTiresLap } = conditions;
+  const { sky, dryness, trend, best, change } = conditions;
   return (
     <section className={styles.conditions} aria-label="Weather and track">
       <div>
@@ -47,9 +47,6 @@ export function ConditionsBar({ conditions }: { conditions: Conditions }) {
             (sky === "No rain"
               ? "It will not dry enough to change that before the end."
               : "That stays so while this rain keeps up.")}
-        {change &&
-          newTiresLap !== null &&
-          ` Pit now: new tires from lap ${newTiresLap}.`}
       </p>
     </section>
   );

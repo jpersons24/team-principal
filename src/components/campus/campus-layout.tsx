@@ -16,12 +16,12 @@ export interface DockItem {
   done?: boolean;
 }
 
-/** One tick for each race of the season, lit while there is money for it. */
-function SeasonMeter({ funded }: { funded: number }) {
+/** One tick for each race still to come, lit while there is money for it. */
+function SeasonMeter({ funded, races }: { funded: number; races: number }) {
   return (
     <span className={styles.meter} aria-hidden>
-      {CALENDAR_2026.map((race, i) => (
-        <span key={race.id} data-on={i < funded || undefined} />
+      {Array.from({ length: races }, (_, i) => (
+        <span key={i} data-on={i < funded || undefined} />
       ))}
     </span>
   );
@@ -32,6 +32,7 @@ export function CampusLayout({
   teamName,
   balance,
   racesFunded,
+  racesToGo = CALENDAR_2026.length,
   dockLabel,
   items,
   mapTitle,
@@ -42,6 +43,7 @@ export function CampusLayout({
   teamName: string;
   balance: number;
   racesFunded: number;
+  racesToGo?: number;
   dockLabel: string;
   items: DockItem[];
   mapTitle: string;
@@ -81,13 +83,15 @@ export function CampusLayout({
             <dt>Balance</dt>
             <dd>{formatMoney(balance)}</dd>
           </div>
-          <div data-low={racesFunded < 10 || undefined}>
-            <dt>Money lasts</dt>
-            <dd>
-              {racesFunded} of {CALENDAR_2026.length} races
-              <SeasonMeter funded={racesFunded} />
-            </dd>
-          </div>
+          {racesToGo > 0 && (
+            <div data-low={racesFunded < Math.min(10, racesToGo) || undefined}>
+              <dt>Money lasts</dt>
+              <dd>
+                {racesFunded} of {racesToGo} races
+                <SeasonMeter funded={racesFunded} races={racesToGo} />
+              </dd>
+            </div>
+          )}
         </dl>
       </header>
 

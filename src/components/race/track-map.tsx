@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import { CIRCUITS } from "@/data/circuits";
 import { TEAM_COLORS } from "@/data/teams";
+import { LAST_SECTOR } from "@/game/race-day";
 import type { RaceEntry } from "@/sim/types";
 import styles from "./race.module.css";
 import type { RaceStore } from "./race-store";
@@ -124,6 +125,11 @@ export function TrackMap({
     });
   }, [store, outline]);
 
+  const sectors = useMemo(() => {
+    const road = measure(outline);
+    return [1 / 3, LAST_SECTOR].map((share) => locate(road, share));
+  }, [outline]);
+
   const isOwn = (entry: RaceEntry) =>
     playerDriverIds?.includes(entry.driver.id) ?? false;
   // Drawn last, so the player's cars are never hidden under a rival.
@@ -135,6 +141,19 @@ export function TrackMap({
       caution={caution}
       label={`Map of ${track.circuit} with a dot for each car`}
     >
+      {sectors.map(({ x, y, dx, dy }, i) => (
+        <g key={i} className={styles.sector}>
+          <line
+            x1={x - dy * 20}
+            y1={y + dx * 20}
+            x2={x + dy * 20}
+            y2={y - dx * 20}
+          />
+          <text x={x + dy * 44} y={y - dx * 44}>
+            S{i + 2}
+          </text>
+        </g>
+      ))}
       {cars.map((entry) => {
         const { id, code } = entry.driver;
         const own = isOwn(entry);

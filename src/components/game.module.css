@@ -486,6 +486,166 @@
   color: var(--muted);
 }
 
+.moneyLines {
+  border-top: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+
+.moneyLines > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-block: 0.5rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.moneyLines [data-total] {
+  font-weight: 700;
+}
+
+.moneyLines [data-part] {
+  padding-left: 1.25rem;
+  color: #c9d2dc;
+}
+
+.moneyLines [data-result] {
+  padding-left: 1.25rem;
+  font-weight: 650;
+}
+
+.moneyLines [data-result="profit"] dd {
+  color: #6fd58a;
+}
+
+.moneyLines [data-result="loss"] dd {
+  color: var(--warning);
+}
+
+/* HQ */
+
+.tabs {
+  display: flex;
+  gap: 1.75rem;
+  margin-top: 1.5rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.tabs button {
+  min-height: 2.75rem;
+  margin-bottom: -1px;
+  padding: 0;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  color: var(--muted);
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.tabs button:hover {
+  color: var(--text);
+}
+
+.tabs button[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.standings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  align-items: start;
+  gap: 2rem 2.5rem;
+  margin-top: 1.75rem;
+}
+
+.standings h3 {
+  margin-bottom: 0.5rem;
+  font-size: 1.15rem;
+  font-weight: 650;
+}
+
+.teamColor {
+  display: inline-block;
+  width: 4px;
+  height: 1em;
+  margin-right: 0.6rem;
+  vertical-align: -0.12em;
+}
+
+.schedule {
+  margin-top: 1.5rem;
+  padding: 0;
+  list-style: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.schedule li {
+  display: grid;
+  grid-template-columns: 1.75rem minmax(0, 1.3fr) 4.5rem minmax(0, 1.4fr);
+  gap: 0.75rem;
+  padding: 0.65rem 0.5rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.schedule li > :first-child {
+  color: var(--muted);
+}
+
+.schedule [data-next] {
+  background: #ff5a1f26;
+}
+
+.schedule [data-next] > :last-child {
+  color: var(--accent-text);
+  font-weight: 650;
+}
+
+.scheduleNote {
+  display: block;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.table :is(th, td) {
+  padding: 0.5rem 0.75rem 0.5rem 0;
+  border-bottom: 1px solid var(--line);
+  font-weight: 400;
+  text-align: left;
+}
+
+.table :is(th, td):first-child {
+  width: 3.5rem;
+  padding-left: 0.5rem;
+}
+
+.table :is(th, td):last-child {
+  padding-right: 0.5rem;
+  text-align: right;
+}
+
+.table thead th {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.table [data-own] > * {
+  background: #ff5a1f26;
+  font-weight: 650;
+}
+
+.debt {
+  margin-top: 0.75rem;
+  color: var(--warning);
+}
+
 /* Offers */
 
 .options {
@@ -777,6 +937,18 @@
 
   .summary > div {
     grid-template-columns: 1fr;
+  }
+
+  .schedule li {
+    grid-template-columns: 1.4rem minmax(0, 1fr) auto;
+  }
+
+  .schedule li > :last-child {
+    grid-column: 2 / -1;
+  }
+
+  .schedule li > :last-child:empty {
+    display: none;
   }
 }
 

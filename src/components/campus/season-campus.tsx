@@ -1,17 +1,22 @@
 "use client";
 
-import { useMemo, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { DRIVER_TYPES, DRIVER_POOL_TYPES } from "@/data/economy";
 import { CALENDAR_2026 } from "@/data/tracks";
 import { formatMoney } from "@/game/money";
 import { moodFor } from "@/game/mood";
 import { racesFunded } from "@/game/opening";
+import { championship, racesToGo } from "@/game/settle";
 import type { Rating, SaveGame } from "@/sim/types";
 import styles from "../game.module.css";
+import { MoneyLines } from "../money-lines";
 import { Ratings } from "../opening/option-card";
 import { describeTarget, ratingList } from "../opening/steps";
 import type { BuildingId } from "./buildings";
 import { CampusLayout, DEPARTMENTS } from "./campus-layout";
+import { placesIn, Schedule } from "./schedule";
+import { ordinal } from "../ordinal";
+import { Standings } from "../standings";
 
 /** A score with a bar, and what it says about how people feel. */
 function MoodMeter({ label, score }: { label: string; score: Rating }) {
@@ -56,6 +61,26 @@ function Rows({
   );
 }
 
+type HqPage = "money" | "standings" | "schedule";
+
+const HQ_PAGES: Record<HqPage, { tab: string; title: string; text: string }> = {
+  money: {
+    tab: "Money",
+    title: "Money and sponsors",
+    text: "Your financiers leave after the last race. By then, sponsors and results have to pay for everything.",
+  },
+  standings: {
+    tab: "Standings",
+    title: "Championship standings",
+    text: "The first ten in a race score points. Both drivers score for the team.",
+  },
+  schedule: {
+    tab: "Schedule",
+    title: "Race schedule",
+    text: "Every race of the 2026 season, and how you did so far.",
+  },
+};
+
 const seasons = (count: number) =>
   count === 1 ? "This season" : `${count} seasons`;
 
@@ -67,14 +92,75 @@ export function SeasonCampus({
   extra: ReactNode;
 }) {
   const team = save.teams.find((t) => t.id === save.playerTeamId)!;
-  const race = CALENDAR_2026[save.racesCompleted];
+  const [hqPage, setHqPage] = useState<HqPage>("money");
+  const toGo = racesToGo(save);
+  const race = CALENDAR_2026.at(save.racesCompleted);
+  const last = save.races.at(-1);
+  const table = useMemo(() => championship(save), [save]);
   const funded = useMemo(
-    () => racesFunded(save.balance, save.sponsors[0]),
-    [save],
+    () => racesFunded(save.balance, save.sponsors[0], toGo),
+    [save, toGo],
   );
-  const raceDate = new Date(`${race.date}T12:00:00Z`).toLocaleDateString(
-    "en-US",
-    { month: "long", day: "numeric", timeZone: "UTC" },
+  const raceDate =
+    race &&
+    new Date(`${race.date}T12:00:00Z`).toLocaleDateString("en-US", {
+      month: "long",
+      day: "numeric",
+      timeZone: "UTC",
+    });
+
+  const money = (
+    <>
+      <Rows
+        title="Budget"
+        rows={[
+          ["Balance", formatMoney(save.balance)],
+          ...(toGo > 0
+            ? [
+                ["Money lasts", `${funded} of the ${toGo} races left`] as [
+                  string,
+                  string,
+                ],
+              ]
+            : []),
+          ["Reputation", String(save.reputation)],
+        ]}
+      />
+      {save.balance < 0 && toGo > 0 && (
+        <p className={styles.debt}>
+          You are in debt. Your financiers will cover it, but only until the
+          last race.
+        </p>
+      )}
+      {last && (
+        <section className={styles.rows}>
+          <h3>Money from the last race</h3>
+          <MoneyLines money={last.money} balance={save.balance} />
+          {last.sponsorNews.map((news) => (
+            <p key={news} className={styles.help}>
+              {news}
+            </p>
+          ))}
+        </section>
+      )}
+      {save.sponsors.length === 0 && (
+        <Rows title="No sponsor" rows={[["Income", "Prize money only"]]} />
+      )}
+      {save.sponsors.map((sponsor) => (
+        <Rows
+          key={sponsor.sponsor}
+          title={sponsor.sponsor}
+          rows={[
+            ["Pays", `${formatMoney(sponsor.payPerRace)} a race`],
+            ["Races left", `${sponsor.racesLeft} of ${sponsor.lengthInRaces}`],
+            [
+              "To renew",
+              `${describeTarget(sponsor.renewalCondition)} (${Math.min(sponsor.targetHits, sponsor.renewalCondition.times)} of ${sponsor.renewalCondition.times} so far)`,
+            ],
+          ]}
+        />
+      ))}
+    </>
   );
 
   const places: Record<
@@ -82,32 +168,25 @@ export function SeasonCampus({
     { title: string; text: string; body: ReactNode }
   > = {
     hq: {
-      title: "Money and sponsors",
-      text: "Your financiers leave after the last race. By then, sponsors and results have to pay for everything.",
+      title: HQ_PAGES[hqPage].title,
+      text: HQ_PAGES[hqPage].text,
       body: (
         <>
-          <Rows
-            title="Budget"
-            rows={[
-              ["Balance", formatMoney(save.balance)],
-              ["Money lasts", `${funded} of ${CALENDAR_2026.length} races`],
-              ["Reputation", String(save.reputation)],
-            ]}
-          />
-          {save.sponsors.map((sponsor) => (
-            <Rows
-              key={sponsor.sponsor}
-              title={sponsor.sponsor}
-              rows={[
-                ["Pays", `${formatMoney(sponsor.payPerRace)} a race`],
-                [
-                  "Races left",
-                  `${sponsor.racesLeft} of ${sponsor.lengthInRaces}`,
-                ],
-                ["To renew", describeTarget(sponsor.renewalCondition)],
-              ]}
-            />
-          ))}
+          <div className={styles.tabs} role="group" aria-label="HQ pages">
+            {(Object.keys(HQ_PAGES) as HqPage[]).map((page) => (
+              <button
+                key={page}
+                type="button"
+                aria-pressed={page === hqPage}
+                onClick={() => setHqPage(page)}
+              >
+                {HQ_PAGES[page].tab}
+              </button>
+            ))}
+          </div>
+          {hqPage === "standings" && <Standings save={save} table={table} />}
+          {hqPage === "schedule" && <Schedule save={save} />}
+          {hqPage === "money" && money}
         </>
       ),
     },
@@ -190,11 +269,29 @@ export function SeasonCampus({
       teamName={team.name}
       balance={save.balance}
       racesFunded={funded}
+      racesToGo={toGo}
       dockLabel="Campus"
       items={DEPARTMENTS}
-      mapExtra={extra}
-      mapTitle={`Next: ${race.grandPrix}`}
-      mapText={`${race.circuit}, ${raceDate}, ${race.laps} laps.`}
+      mapExtra={
+        <>
+          {last && (
+            <p className={styles.help}>
+              Last race: {placesIn(last, team.id)}. You are{" "}
+              {ordinal(table.place)} in the championship.{" "}
+              <a href="#hq" onClick={() => setHqPage("standings")}>
+                See the standings
+              </a>
+            </p>
+          )}
+          {extra}
+        </>
+      }
+      mapTitle={race ? `Next: ${race.grandPrix}` : "The season is over"}
+      mapText={
+        race
+          ? `Race ${save.racesCompleted + 1} of ${CALENDAR_2026.length}, ${race.circuit}, ${raceDate}, ${race.laps} laps.`
+          : `Your team finished ${ordinal(table.place)} of ${table.teams.length} with ${table.teams[table.place - 1].points} points. Next season is still being built, so this is as far as the game goes for now.`
+      }
       renderBuilding={(id) => places[id]}
     />
   );

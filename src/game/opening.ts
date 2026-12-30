@@ -93,10 +93,11 @@ export interface Budget {
 export function racesFunded(
   balance: number,
   sponsor?: SponsorContract,
+  racesToGo = CALENDAR_2026.length,
 ): number {
   let left = balance;
   let races = 0;
-  while (races < CALENDAR_2026.length) {
+  while (races < racesToGo) {
     const paid = races < (sponsor?.racesLeft ?? 0);
     left += (paid ? sponsor!.payPerRace : 0) - RUNNING_COST_PER_RACE;
     if (left < 0) break;
@@ -222,5 +223,6 @@ export function createSaveGame(opening: Opening): SaveGame {
       office: STARTING_MORALE,
     },
     sponsors: [sponsor.contract],
+    races: [],
   };
 }

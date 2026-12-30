@@ -4,7 +4,7 @@ import { isDry } from "../sim/tires.ts";
 import type { Compound, RacePlan, Stint } from "../sim/types.ts";
 import type { TrackPhase, WeatherOutlook } from "./weather-outlook.ts";
 
-// Changes to a plan before the race. Each returns new stints that still cover
+// Changes to a plan, before or during the race. Each returns new stints that still cover
 // every lap, so any mix of edits is a plan a car can drive.
 
 export const MOST_STINTS = 6;
@@ -28,9 +28,9 @@ export function removeStint(stints: Stint[], i: number): Stint[] {
     .filter((_, n) => n !== i);
 }
 
-/** Splits the longest stint in two. */
-export function addStop(stints: Stint[]): Stint[] {
-  const start = (i: number) => stints[i - 1]?.endLap ?? 0;
+/** Splits the longest stint in two, counting only the laps after `done`. */
+export function addStop(stints: Stint[], done = 0): Stint[] {
+  const start = (i: number) => stints[i - 1]?.endLap ?? done;
   const length = (i: number) => stints[i].endLap - start(i);
   const longest = stints.reduce(
     (best, _, i) => (length(i) > length(best) ? i : best),
