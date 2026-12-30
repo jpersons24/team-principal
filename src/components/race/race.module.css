@@ -992,8 +992,11 @@
 /* Pit wall */
 
 .pitWall {
+  /* Keeps hidden labels inside the part that scrolls. */
+  position: relative;
   grid-area: wall;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   overflow-y: auto;
   border-left: 1px solid var(--line);
@@ -1223,6 +1226,10 @@
   background: var(--surface);
 }
 
+.strategy .control {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .strategy ol {
   padding: 0;
   list-style: none;
@@ -1240,7 +1247,6 @@
 }
 
 .stintTire {
-  position: relative;
   display: flex;
   align-items: center;
   gap: 0.5rem;
