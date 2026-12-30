@@ -6,6 +6,7 @@ import type { ResultRow, SaveGame } from "@/sim/types";
 import { championship } from "@/game/settle";
 import { MoneyLines } from "../money-lines";
 import { ordinal } from "../ordinal";
+import { ResearchLines } from "../research-lines";
 import { Standings } from "../standings";
 import styles from "./race.module.css";
 import { TeamMark } from "./team-mark";
@@ -78,7 +79,7 @@ export function RaceResults({
         <section className={styles.settled}>
           <div>
             <h2>Your money</h2>
-            <MoneyLines money={race.money} balance={save.balance} />
+            <MoneyLines money={race.money} balance={race.balance} />
           </div>
           <div>
             <h2>Championship</h2>
@@ -88,6 +89,11 @@ export function RaceResults({
               {teams[place - 1].points === 1 ? "point" : "points"}.
             </p>
             {race.sponsorNews.map((news) => (
+              <p key={news}>{news}</p>
+            ))}
+            <h2 className={styles.settledNext}>Research points</h2>
+            <ResearchLines research={race.research} now={save.research} />
+            {race.facilityNews.map((news) => (
               <p key={news}>{news}</p>
             ))}
           </div>

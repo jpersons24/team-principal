@@ -9,6 +9,7 @@ import {
 } from "../data/economy.ts";
 import { RIVAL_TEAMS, SAMPLE_PLAYER_TEAM } from "../data/teams.ts";
 import { CALENDAR_2026 } from "../data/tracks.ts";
+import { NO_FACILITIES } from "./facilities.ts";
 import type {
   CarRatings,
   DriverContract,
@@ -94,12 +95,13 @@ export function racesFunded(
   balance: number,
   sponsor?: SponsorContract,
   racesToGo = CALENDAR_2026.length,
+  costPerRace = RUNNING_COST_PER_RACE,
 ): number {
   let left = balance;
   let races = 0;
   while (races < racesToGo) {
     const paid = races < (sponsor?.racesLeft ?? 0);
-    left += (paid ? sponsor!.payPerRace : 0) - RUNNING_COST_PER_RACE;
+    left += (paid ? sponsor!.payPerRace : 0) - costPerRace;
     if (left < 0) break;
     races++;
   }
@@ -223,6 +225,9 @@ export function createSaveGame(opening: Opening): SaveGame {
       office: STARTING_MORALE,
     },
     sponsors: [sponsor.contract],
+    research: 0,
+    facilities: NO_FACILITIES,
+    builds: [],
     races: [],
   };
 }

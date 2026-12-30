@@ -165,13 +165,36 @@ export interface ResultRow {
   retired: string | null;
 }
 
+/** The buildings that can be upgraded. */
+export type FacilityId = "development" | "simulator" | "practice";
+
+export interface FacilityBuild {
+  facility: FacilityId;
+  /** Races until the next level opens. */
+  racesLeft: number;
+}
+
+/** Research points from a race, and where they came from. */
+export interface RaceResearch {
+  /** The place the car should have managed. */
+  expected: number;
+  distance: number;
+  places: number;
+  director: number;
+}
+
 /** What is kept of a race once it is over. */
 export interface CompletedRace {
   trackId: string;
   results: ResultRow[];
   money: MoneyLine[];
+  /** The balance once all of it was paid. */
+  balance: number;
+  research: RaceResearch;
   /** News from the sponsors, such as a contract that ended. */
   sponsorNews: string[];
+  /** Upgrades that were finished after the race. */
+  facilityNews: string[];
 }
 
 // Saves
@@ -201,6 +224,12 @@ export interface SaveGame {
     office: Rating;
   };
   sponsors: SponsorContract[];
+  /** Points to spend on upgrades. */
+  research: number;
+  /** Levels from 0 to 4. They stay with the team from season to season. */
+  facilities: Record<FacilityId, number>;
+  /** Upgrades under way. */
+  builds: FacilityBuild[];
   /** This season so far, first race first. */
   races: CompletedRace[];
 }

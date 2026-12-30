@@ -223,13 +223,31 @@ The player can upgrade three facilities as the team grows. Each starts at a basi
 
 The practice center is a fifth building on the campus map. The simulator sits in the driver building.
 
+Until car parts, driver improvement and staff skill are in the game, each facility gives a simpler bonus that grows with every level:
+
+- **Development building:** the car gains aero after every race, as the rivals' cars do
+- **Driver simulator:** more consistent drivers and better race engineers
+- **Pit crew practice center:** a more skilled pit crew
+
+### Research points
+
+Research points unlock an upgrade, and money builds it. The team earns points in every race:
+
+| Source | Points |
+| --- | --- |
+| Distance covered | Up to 10 for each car |
+| Beating the place expected of the car | 2 for each place, up to 10 for each car that finishes |
+| Technical director | Adds half their skill as a percentage, so a skill of 80 adds 40% |
+
+The expected place comes from the car's ratings, so a slow car can still earn well. Car parts will use the same points once they are in the game, so facilities and parts compete for them.
+
 ### How upgrades work
 
-- **Build time:** counted in races, from about 2 for the first upgrade to about 8 for the fourth
-- **Disruption:** the facility works at half strength while it is being built
+- **Cost:** 60, 120, 220 and 360 research points for the four levels, plus money that depends on the facility
+- **Build time:** 2, 4, 6 and 8 races for the four levels
 - **Running costs:** each level adds to the bill for every race, so growing too fast can sink the team
-- **Limit:** one facility can be under construction at a time
-- **Permanence:** upgrades carry over from season to season, unlike most car parts
+- **Limit:** two upgrades can be under way at once, in different facilities
+- **Permanence:** levels carry over from season to season, unlike most car parts
 
 The main choice is between a car upgrade that helps now and a facility that pays off over the rest of the season and beyond.
 
@@ -306,7 +324,7 @@ Most races should have two or three incidents, so each one matters.
 
 ### After the race
 
-A summary shows the results, the balance before and after the race, both championship tables, prize money, sponsor targets, repair bill, driver experience and morale changes. The player then returns to the campus map.
+A summary shows the results, the balance before and after the race, both championship tables, research points, prize money, sponsor targets, repair bill, driver experience and morale changes. The player then returns to the campus map.
 
 ## Race data
 
@@ -436,7 +454,7 @@ The work runs in nine phases, from an empty project to the live site. Each phase
 - [ ] Car development
 - [ ] Staff hiring, skill and chemistry
 - [ ] Morale and between-race events
-- [ ] Facility upgrades
+- [x] Facility upgrades
 - [ ] Sponsor renewals, secondary sponsors and the rescue deal
 - [ ] Driver improvement and the move to a new season
 
