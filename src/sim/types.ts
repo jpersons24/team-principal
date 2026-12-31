@@ -6,6 +6,8 @@ export interface DriverRatings {
   consistency: Rating;
   tireManagement: Rating;
   wetWeather: Rating;
+  /** Passing, defending and staying out of trouble with other cars. */
+  racecraft: Rating;
   feedback: Rating;
 }
 
@@ -186,6 +188,35 @@ export interface RaceResearch {
   director: number;
 }
 
+/** The driver ratings that go up and down with results. */
+export type LearnedRating = Exclude<keyof DriverRatings, "feedback">;
+
+/** The driver ratings that can be trained. */
+export type TrainedRating = Exclude<LearnedRating, "consistency">;
+
+export interface DriverTraining {
+  driverId: string;
+  rating: TrainedRating;
+  /** Races until it is done. */
+  racesLeft: number;
+}
+
+/** How one of the player's drivers is getting on this season. */
+export interface DriverForm {
+  /** From -1 to 1. A rating changes by a point when it gets to either end. */
+  progress: Record<LearnedRating, number>;
+  /** Points each rating has gained or lost this season. */
+  change: Record<LearnedRating, number>;
+}
+
+/** A driver rating that changed after a race, and why. */
+export interface RatingChange {
+  driverId: string;
+  rating: LearnedRating;
+  by: number;
+  reason: string;
+}
+
 /** What is kept of a race once it is over. */
 export interface CompletedRace {
   trackId: string;
@@ -198,6 +229,8 @@ export interface CompletedRace {
   sponsorNews: string[];
   /** Upgrades that were finished after the race. */
   facilityNews: string[];
+  /** Ratings of the player's drivers that changed after the race. */
+  ratingChanges: RatingChange[];
 }
 
 // Saves
@@ -227,6 +260,12 @@ export interface SaveGame {
     office: Rating;
   };
   sponsors: SponsorContract[];
+  /** The player's drivers, by driver id. */
+  driverForm: Record<string, DriverForm>;
+  /** Programs under way, at most one for each driver. */
+  training: DriverTraining[];
+  /** How often each driver has started a program, by driver id. */
+  trained: Record<string, Partial<Record<TrainedRating, number>>>;
   /** Points to spend on upgrades. */
   research: number;
   /** Levels from 0 to 4. They stay with the team from season to season. */

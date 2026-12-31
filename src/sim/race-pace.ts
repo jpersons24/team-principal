@@ -1,10 +1,12 @@
-import type { RaceEntry, Track } from "./types.ts";
+import type { Driver, RaceEntry, Track } from "./types.ts";
 
 export const isLow = (morale: number) => morale < 40;
 
 /** Seconds per lap this car and driver lose to a perfect pair. */
 export function paceDeficit(
-  entry: RaceEntry,
+  entry: Pick<RaceEntry, "car" | "raceEngineer" | "morale"> & {
+    driver: Pick<Driver, "ratings">;
+  },
   track: Track,
   wetness: number,
 ): number {
@@ -21,6 +23,19 @@ export function paceDeficit(
   );
 }
 
-/** The chance to pass in one lap for a car that is this many seconds quicker. */
-export const passChance = (track: Track, advantage: number): number =>
-  track.overtaking * Math.min(1.4, 0.2 + advantage * 0.6);
+/**
+ * The chance to pass in one lap for a car that is this many seconds quicker.
+ * Each point of racecraft one driver has over the other shifts it by 1%.
+ */
+export const passChance = (
+  track: Track,
+  advantage: number,
+  racecraft = 0,
+): number =>
+  track.overtaking *
+  Math.min(1.4, 0.2 + advantage * 0.6) *
+  Math.max(0.5, Math.min(1.5, 1 + racecraft * 0.01));
+
+/** The chance that a failed attempt to pass ends in contact. */
+export const contactChance = (racecraft: number): number =>
+  0.002 + (100 - racecraft) * 0.0001;

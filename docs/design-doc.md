@@ -142,24 +142,33 @@ Audi had no official reserve driver. Sources: [Motor Sport Magazine](https://www
 
 ### Ratings
 
-Each driver is rated from 0 to 100 on pace, consistency, tire management, wet weather and feedback. The average is their overall rating. Potential is the highest overall rating they can reach; the player sees only an estimate of it.
+Each driver is rated from 0 to 100 on pace, consistency, tire management, wet weather, racecraft and feedback. Racecraft decides who wins a fight for a place, and how often one ends in contact. The average is their overall rating. Potential is the highest overall rating they can reach; the player sees only an estimate of it.
 
 ### Improving over time
 
-Drivers earn experience after every race, and enough experience raises a rating.
+Every race moves the ratings of the player's two drivers towards the next point up or down. It usually takes a few races to change one, and only by a point at a time.
 
-| After a race | Experience |
-| --- | --- |
-| Finishing | +10 |
-| Each place gained on the expected finish | +5 |
-| Beating their teammate | +5 |
-| Scoring points | +10 |
-| Crashing through their own error | None for that race |
+| Rating | Goes up with | Goes down with |
+| --- | --- | --- |
+| Pace | Beating the expected finish or their teammate in the dry | Finishing below them |
+| Consistency | Clean races | Spins, damage and crashes they caused |
+| Tire management | Long stints that stop before the tires are worn out | Laps on worn-out tires, and the punctures they cause |
+| Wet weather | Beating the expected finish or their teammate in the rain | Finishing below them |
+| Racecraft | Passing and defending more than expected | Losing those fights, and contact |
 
-- **Expected finish** comes from the car’s performance, so a driver in a slow car can still improve quickly.
-- **Morale** changes the rate: 25% more in green, normal in yellow, 50% less in red.
-- **Age** matters: young drivers learn faster, and veterans slowly lose pace.
-- **What improves** follows what happened: a strong wet race raises wet weather, and a clean run raises consistency.
+- **Expected finish** comes from the ratings of every car and driver that finished, so breakdowns do not count and a driver in the slowest car can still do well or badly.
+- **Age** matters: young drivers gain more and lose less, and veterans the other way around.
+- **Potential** caps the overall rating.
+- **Limit:** bad results take a rating at most 3 points below where it began the season.
+- **Later:** morale that changes the rate, and ratings that change for rivals too.
+
+### Training
+
+Each driver can train one rating at a time: pace, tire management, wet weather or racecraft. Consistency comes from the simulator instead.
+
+- **Cost:** 15 research points and $0.4M. Each repeat of a program by the same driver adds 10 points and $0.2M.
+- **Time:** 3 races
+- **Result:** 1 point, with a chance of a second that grows from 10% to 70% with the simulator's level. Potential still caps the overall rating.
 
 ## Staff
 

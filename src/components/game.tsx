@@ -13,8 +13,9 @@ import {
 } from "@/game/opening";
 import { nextRace } from "@/game/race-day";
 import { settleRace } from "@/game/settle";
+import { startTraining } from "@/game/training";
 import type { RaceReport } from "@/sim/race-types";
-import type { FacilityId } from "@/sim/types";
+import type { FacilityId, SaveGame, TrainedRating } from "@/sim/types";
 import { SeasonCampus } from "./campus/season-campus";
 import { leaveBuilding, useAtRace } from "./campus/use-building";
 import styles from "./game.module.css";
@@ -56,12 +57,15 @@ function Season({ opening }: { opening: Opening }) {
     [opening, start],
   );
 
-  const upgrade = (id: FacilityId) => {
+  const spend = (change: (save: SaveGame) => SaveGame) => {
     // Read again, so two tabs cannot spend the same points.
     const latest = readSave();
     const now = latest?.seed === opening.seed ? latest : start;
-    if (now) writeSave(startUpgrade(now, id));
+    if (now) writeSave(change(now));
   };
+  const upgrade = (id: FacilityId) => spend((now) => startUpgrade(now, id));
+  const train = (driverId: string, rating: TrainedRating) =>
+    spend((now) => startTraining(now, driverId, rating));
 
   if (!save) {
     return (
@@ -91,6 +95,7 @@ function Season({ opening }: { opening: Opening }) {
     <SeasonCampus
       save={save}
       onUpgrade={upgrade}
+      onTrain={train}
       start={
         setup && (
           <div className={styles.actions}>

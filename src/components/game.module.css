@@ -260,6 +260,23 @@
   color: var(--muted);
 }
 
+.ratingChanges {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ratingChanges strong {
+  display: block;
+  font-weight: 600;
+}
+
+.ratingChanges span {
+  color: var(--muted);
+}
+
 .briefing + .actions {
   margin-top: 1.1rem;
 }
@@ -788,6 +805,48 @@
 
 .progress [data-on] {
   background: var(--accent);
+}
+
+.program {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin-top: 0.3rem;
+}
+
+.program p {
+  color: var(--muted);
+}
+
+.program p strong {
+  color: var(--warning);
+  font-weight: 500;
+}
+
+.program button {
+  flex: none;
+  min-width: 5rem;
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border: 1px solid var(--accent);
+  border-radius: 3px;
+  background: none;
+  color: var(--text);
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.program button:hover {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.program button:disabled {
+  border-color: var(--line);
+  background: none;
+  color: var(--muted);
+  cursor: not-allowed;
 }
 
 /* Offers */

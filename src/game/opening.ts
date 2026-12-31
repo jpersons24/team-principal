@@ -18,6 +18,7 @@ import type {
   SponsorContract,
   Team,
 } from "../sim/types.ts";
+import { newForm } from "./driver-form.ts";
 import { createOffers, type DriverOffer, type Offers } from "./offers.ts";
 
 export type Seat = 0 | 1;
@@ -225,6 +226,12 @@ export function createSaveGame(opening: Opening): SaveGame {
       office: STARTING_MORALE,
     },
     sponsors: [sponsor.contract],
+    driverForm: {
+      [first.driver.id]: newForm(),
+      [second.driver.id]: newForm(),
+    },
+    training: [],
+    trained: {},
     research: 0,
     facilities: NO_FACILITIES,
     builds: [],
