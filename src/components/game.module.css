@@ -148,8 +148,10 @@
   --dock: 5.25rem;
   --panel: min(48rem, 62vw);
 
+  display: flex;
+  flex-direction: column;
   min-height: 100dvh;
-  padding: var(--bar) 0 var(--dock);
+  padding-top: calc(var(--bar) + var(--dock));
   /* The panel slides in from the side; keep that from widening the page. */
   overflow-x: clip;
 }
@@ -226,20 +228,47 @@
 
 .stage {
   position: fixed;
-  inset: var(--bar) 0 var(--dock) min(24rem, 32vw);
+  inset: calc(var(--bar) + var(--dock)) min(26rem, 34vw) 0 0;
   z-index: 0;
 }
 
 .shell[data-inside] .stage {
-  inset: var(--bar) var(--panel) var(--dock) 0;
+  inset: calc(var(--bar) + var(--dock)) var(--panel) 0 0;
   overflow: clip;
 }
 
 .intro {
   position: relative;
   z-index: 1;
-  width: min(24rem, 34vw);
-  padding: clamp(1.5rem, 5vh, 3.5rem) 0 2rem clamp(1rem, 2.5vw, 2.25rem);
+  width: min(26rem, 36vw);
+  margin: auto 0 0 auto;
+  padding: 1.1rem clamp(1rem, 2.5vw, 2.25rem) 1.25rem 0;
+}
+
+.briefing {
+  display: grid;
+  gap: 0.9rem;
+  margin-top: 0.4rem;
+}
+
+.briefing h3 {
+  font-size: 1.05rem;
+  font-weight: 650;
+}
+
+.briefing p {
+  color: var(--muted);
+}
+
+.briefing + .actions {
+  margin-top: 1.1rem;
+}
+
+.corner {
+  position: fixed;
+  bottom: 1.25rem;
+  left: clamp(1rem, 2.5vw, 2.25rem);
+  z-index: 1;
 }
 
 .intro h2,
@@ -308,10 +337,10 @@
 
 .dock {
   position: fixed;
-  inset: auto 0 0;
+  inset: var(--bar) 0 auto;
   z-index: 3;
   height: var(--dock);
-  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
   background: #0d1015;
 }
 
@@ -346,11 +375,11 @@
   outline-offset: -4px;
 }
 
-/* The light along the top: orange waiting, white done or open. */
+/* The light along the bottom: orange waiting, white done or open. */
 .dock a::before {
   content: "";
   position: absolute;
-  inset: -1px 0 auto;
+  inset: auto 0 -1px;
   height: 3px;
 }
 
@@ -975,7 +1004,13 @@
   .intro {
     width: auto;
     max-width: 40rem;
+    margin: 0;
     padding: 0.5rem 1.25rem 2rem;
+  }
+
+  .corner {
+    position: static;
+    padding: 0 1.25rem 1.5rem;
   }
 
   .panel {

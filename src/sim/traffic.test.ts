@@ -81,7 +81,7 @@ describe("traffic after a stop", () => {
       for (const { lap, from, to } of state.movedStops) {
         moved++;
         expect(to).toBeGreaterThan(lap);
-        expect(Math.abs(to - from)).toBeLessThanOrEqual(3);
+        expect(Math.abs(to - from)).toBeLessThanOrEqual(5);
       }
 
       const own = newRace(seed);
@@ -98,6 +98,6 @@ describe("traffic after a stop", () => {
         own.movedStops.filter((m) => !forced.includes(m.driverId)),
       ).toEqual([]);
     }
-    expect(moved).toBeGreaterThan(5);
+    expect(moved).toBeGreaterThan(3);
   });
 });

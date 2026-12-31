@@ -161,9 +161,9 @@ export function Checklist({
               race. The estimate leaves out prize money and new sponsors.
             </p>
           </section>
-          <RestartButton onRestart={onRestart} />
         </>
       }
+      corner={<RestartButton onRestart={onRestart} />}
     />
   );
 }

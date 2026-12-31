@@ -7,6 +7,7 @@ import type { RaceSetup } from "@/sim/race-types";
 import { createReport, simulateRace } from "@/sim/race";
 import { createEntries } from "@/sim/season";
 import { isDry } from "@/sim/tires";
+import type { Compound } from "@/sim/types";
 import { createWeather } from "@/sim/weather";
 import {
   answer,
@@ -254,8 +255,9 @@ describe("a stop that has just been made", () => {
       const [{ to }] = stopsOf(race);
       const card = describeCall(race, id, to)!;
       expect(card.text).toContain("according to the planned strategy");
-      expect(card.text).toContain(`another set of ${to} tires?`);
-      expect(card.choices.map((c) => c.option)).toEqual(["cancel", "pit"]);
+      const options = card.choices.map((c) => c.option);
+      expect(options[0]).toBe("pit");
+      expect(options.at(-1)).toBe("cancel");
     }
   });
 });
@@ -601,15 +603,21 @@ describe("under a safety car", () => {
 describe("the strategist on a call", () => {
   const [id] = SAMPLE_PLAYER_TEAM.driverIds;
 
-  it("only speaks up about big mistakes", () => {
+  it("weighs every call, and names better tires if there are any", () => {
     const race = startRace(setup(3), {});
     playOn(race, 81 * 2);
-    expect(describeCall(race, id, "wet")).not.toBeNull();
     const [{ endLap }, next] = currentPlan(race, id);
     while (nextCall(race, id) < endLap - 2) step(race, 5);
-    expect(describeCall(race, id, next.compound)).toBeNull();
-    // The stop is fine, but not for these.
-    expect(describeCall(race, id, "wet")?.choices[0].option).toBe("change");
+    const options = (tires: Compound) =>
+      describeCall(race, id, tires)!.choices.map((c) => c.option);
+    expect(options(next.compound).at(-1)).toBe("cancel");
+    const card = describeCall(race, id, "wet")!;
+    expect(card.choices.map((c) => c.option)).toContain("change");
+    expect(card.choices.find((c) => c.option === "pit")).toMatchObject({
+      advised: false,
+      strategy: { tires: "wet", news: "bad" },
+    });
+    expect(card.text).toContain("big mistake");
   });
 
   it("warns about a stop with hardly any laps left", () => {
@@ -619,8 +627,21 @@ describe("the strategist on a call", () => {
       step(race, 5);
     }
     const card = describeCall(race, id, "soft")!;
-    expect(card.choices.map((c) => c.option)).toEqual(["cancel", "pit"]);
+    expect(card.choices.find((c) => c.advised)?.option).toBe("cancel");
     expect(card.text).toContain("big mistake");
+  });
+
+  it("asks nothing when the stop on its way is for those tires already", () => {
+    const race = startRace(setup(3), {});
+    playOn(race, 81 * 5);
+    callIn(race, id, "hard");
+    expect(describeCall(race, id, "hard")).toBeNull();
+    const card = describeCall(race, id, "medium")!;
+    expect(card.title).toContain("to mediums?");
+    expect(card.choices.at(-1)).toMatchObject({
+      label: "Keep hards",
+      strategy: { tires: "hard" },
+    });
   });
 });
 

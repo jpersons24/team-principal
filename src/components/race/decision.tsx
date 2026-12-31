@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import type { DecisionCard } from "@/game/race-messages";
 import styles from "./race.module.css";
+import { Tire } from "./tire";
 
 /** The race stands still until the player picks one of these. */
 export function Decision<Option extends string>({
@@ -33,7 +34,7 @@ export function Decision<Option extends string>({
         {more > 0 && ` ${more} more to decide.`}
       </p>
       <div className={styles.choices}>
-        {card.choices.map(({ option, label, effect, advised }) => (
+        {card.choices.map(({ option, label, effect, advised, strategy }) => (
           <button
             key={option}
             type="button"
@@ -41,7 +42,24 @@ export function Decision<Option extends string>({
             onClick={() => onAnswer(option)}
           >
             <strong>{label}</strong>
-            <span>{effect}</span>
+            {strategy && (
+              <>
+                <span className={styles.choiceTires}>
+                  <Tire compound={strategy.tires} />
+                  <span>
+                    <b>{strategy.now}</b>
+                    <span>{strategy.then}</span>
+                  </span>
+                </span>
+                <b
+                  className={styles.choiceTime}
+                  data-news={strategy.news ?? undefined}
+                >
+                  {strategy.time}
+                </b>
+              </>
+            )}
+            {effect && <span>{effect}</span>}
             {advised && (
               <span className={styles.advice}>{card.adviser}’s advice</span>
             )}

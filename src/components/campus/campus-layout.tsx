@@ -27,7 +27,7 @@ function SeasonMeter({ funded, races }: { funded: number; races: number }) {
   );
 }
 
-/** The frame around the whole game: money on top, the campus, and the dock. */
+/** The frame around the whole game: money, then the dock, then the campus. */
 export function CampusLayout({
   teamName,
   balance,
@@ -40,6 +40,7 @@ export function CampusLayout({
   mapTitle,
   mapText,
   mapExtra,
+  corner,
   renderBuilding,
 }: {
   teamName: string;
@@ -53,8 +54,10 @@ export function CampusLayout({
   dockLabel: string;
   items: DockItem[];
   mapTitle: string;
-  mapText: string;
+  mapText?: string;
   mapExtra?: ReactNode;
+  /** Something rarely needed, kept out of the way at the bottom left. */
+  corner?: ReactNode;
   renderBuilding: (id: BuildingId) => {
     title: string;
     text: string;
@@ -107,6 +110,27 @@ export function CampusLayout({
         </dl>
       </header>
 
+      <nav className={styles.dock} aria-label={dockLabel}>
+        <ul>
+          {items.map(({ building, title, detail, done }) => (
+            <li key={building}>
+              <a
+                href={`#${building}`}
+                aria-current={building === current ? "page" : undefined}
+                data-done={done}
+              >
+                <span className={styles.dockShort}>
+                  {buildingById(building).short}
+                </span>
+                <span className={styles.dockTitle}>{title}</span>
+                <span className={styles.dockDetail}>{detail}</span>
+                {done && <span className={styles.hidden}>Done</span>}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+
       {/* Zoomed in, the map is only a backdrop; the dock does the moving. */}
       <div className={styles.stage} inert={current !== null}>
         <CampusMap status={status} building={building} focus={current} />
@@ -129,31 +153,11 @@ export function CampusLayout({
           <h2 ref={heading} tabIndex={-1}>
             {mapTitle}
           </h2>
-          <p className={styles.help}>{mapText}</p>
+          {mapText && <p className={styles.help}>{mapText}</p>}
           {mapExtra}
         </main>
       )}
-
-      <nav className={styles.dock} aria-label={dockLabel}>
-        <ul>
-          {items.map(({ building, title, detail, done }) => (
-            <li key={building}>
-              <a
-                href={`#${building}`}
-                aria-current={building === current ? "page" : undefined}
-                data-done={done}
-              >
-                <span className={styles.dockShort}>
-                  {buildingById(building).short}
-                </span>
-                <span className={styles.dockTitle}>{title}</span>
-                <span className={styles.dockDetail}>{detail}</span>
-                {done && <span className={styles.hidden}>Done</span>}
-              </a>
-            </li>
-          ))}
-        </ul>
-      </nav>
+      {!current && corner && <div className={styles.corner}>{corner}</div>}
     </div>
   );
 }

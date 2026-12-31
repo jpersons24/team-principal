@@ -22,7 +22,7 @@ export const races = (count: number) =>
   `${count} ${count === 1 ? "race" : "races"}`;
 
 /** What a facility does at a level, all levels before it included. */
-function effect(id: FacilityId, level: number): string {
+export function effect(id: FacilityId, level: number): string {
   if (level === 0) return "No bonus yet";
   switch (id) {
     case "development":

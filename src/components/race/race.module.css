@@ -1095,11 +1095,13 @@
   white-space: nowrap;
 }
 
-.trend[data-news="good"] {
+.trend[data-news="good"],
+.choices .choiceTime[data-news="good"] {
   color: #6fd58a;
 }
 
-.trend[data-news="bad"] {
+.trend[data-news="bad"],
+.choices .choiceTime[data-news="bad"] {
   color: var(--warning);
 }
 
@@ -1488,7 +1490,7 @@ span.stintTire {
 
 .choices {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
   gap: 0.6rem;
   margin-top: 0.7rem;
 }
@@ -1517,6 +1519,27 @@ span.stintTire {
 
 .choices span {
   color: #b9c3ce;
+}
+
+.choices .choiceTires {
+  display: flex;
+  gap: 0.55rem;
+  align-items: center;
+  margin-block: 0.25rem;
+}
+
+.choiceTires > span:last-child {
+  display: grid;
+}
+
+.choiceTires b {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.choices .choiceTime {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .choices [data-advised] {

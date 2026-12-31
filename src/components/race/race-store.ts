@@ -22,7 +22,6 @@ import {
   type CallAnswer,
   type DecisionCard,
 } from "@/game/race-messages";
-import { pitWarning } from "@/game/pit-advice";
 import { raceView, type RaceView } from "@/game/race-view";
 import { createReport } from "@/sim/race";
 import type { DecisionOption, RaceReport, RaceSetup } from "@/sim/race-types";
@@ -39,7 +38,7 @@ const VIEW_INTERVAL = 200;
 export interface RaceSnapshot extends RaceView {
   paused: boolean;
   speed: Speed;
-  /** The strategist doubts a call. The race waits for the answer. */
+  /** What the strategist thinks of a call. The race waits for the answer. */
   doubt: DecisionCard<CallAnswer> | null;
 }
 
@@ -55,8 +54,6 @@ export class RaceStore {
   private speed: Speed = 1;
   private doubt: {
     id: string;
-    tires: Compound;
-    better: Compound;
     card: DecisionCard<CallAnswer>;
   } | null = null;
   private snapshot: RaceSnapshot;
@@ -126,23 +123,21 @@ export class RaceStore {
     });
   setPace = (id: string, pace: Pace) =>
     this.change(() => setPace(this.race, id, pace));
-  /** Calls a driver in, unless the strategist sees a big mistake. */
+  /** Asks the strategist about a call first. The race waits for the answer. */
   callIn = (id: string, tires: Compound) =>
     this.change(() => {
       const card = describeCall(this.race, id, tires);
-      if (card) {
-        const better = pitWarning(this.race, id, tires)?.better ?? tires;
-        this.doubt = { id, tires, better, card };
-      } else {
-        callIn(this.race, id, tires);
-      }
+      if (card) this.doubt = { id, card };
     });
   answerDoubt = (option: CallAnswer) =>
     this.change(() => {
-      const { id, tires, better } = this.doubt!;
+      // A second click can land before the prompt is gone.
+      if (!this.doubt) return;
+      const { id, card } = this.doubt;
       this.doubt = null;
-      if (option === "pit") callIn(this.race, id, tires);
-      if (option === "change") callIn(this.race, id, better);
+      if (option === "cancel") return;
+      const { strategy } = card.choices.find((c) => c.option === option)!;
+      callIn(this.race, id, strategy!.tires);
     });
   cancelCall = (id: string) => this.change(() => cancelCall(this.race, id));
   moveStop = (id: string, stint: number, lap: number) =>
@@ -180,7 +175,11 @@ export class RaceStore {
   letPast = (id: string, on: boolean) =>
     this.change(() => letPast(this.race, id, on));
   answer = (incidentId: number, option: DecisionOption) =>
-    this.change(() => answer(this.race, incidentId, option));
+    this.change(() => {
+      // A second click can land before the prompt is gone.
+      const open = openDecisions(this.race).some((i) => i.id === incidentId);
+      if (open) answer(this.race, incidentId, option);
+    });
 
   private place = (driverId: string): Place =>
     placeOf(
