@@ -25,6 +25,7 @@ export const ratingList = (r: DriverRatings): [string, number][] => [
   ["Consistency", r.consistency],
   ["Tires", r.tireManagement],
   ["Wet", r.wetWeather],
+  ["Racecraft", r.racecraft],
   ["Feedback", r.feedback],
 ];
 

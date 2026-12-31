@@ -154,8 +154,13 @@ describe("a whole season, race by race", () => {
       calendar: CALENDAR_2026,
       playerTeamId: start.playerTeamId,
     });
+    // There, drivers do not learn from their results.
+    let now = start;
+    while (!isSeasonOver(now)) {
+      now = raceOnce({ ...now, drivers: start.drivers });
+    }
     // Moods can differ from the default when a driver is number one.
-    expect(playSeason(start).races.map((r) => r.results)).toEqual(
+    expect(now.races.map((r) => r.results)).toEqual(
       races.map((r) => r.results),
     );
   });

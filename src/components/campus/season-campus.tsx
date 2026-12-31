@@ -12,9 +12,18 @@ import {
   trainedConsistency,
   trainedEngineer,
 } from "@/game/facilities";
+import { LEARNED_RATINGS, outlook, RATING_NAMES } from "@/game/driver-form";
 import { racesFunded } from "@/game/opening";
 import { championship, racesToGo } from "@/game/settle";
-import type { FacilityId, Rating, SaveGame } from "@/sim/types";
+import type {
+  Driver,
+  DriverForm,
+  FacilityId,
+  LearnedRating,
+  Rating,
+  SaveGame,
+  TrainedRating,
+} from "@/sim/types";
 import styles from "../game.module.css";
 import { MoneyLines } from "../money-lines";
 import { Ratings } from "../opening/option-card";
@@ -25,6 +34,8 @@ import { FacilityPanel, facilityStatus } from "./facility-panel";
 import { NextRace } from "./next-race";
 import { Schedule } from "./schedule";
 import { ordinal } from "../ordinal";
+import { signed } from "../rating-changes";
+import { TrainingPanel } from "./training-panel";
 import { Standings } from "../standings";
 
 /** A score with a bar, and what it says about how people feel. */
@@ -118,26 +129,72 @@ const HQ_PAGES: Record<HqPage, { tab: string; title: string; text: string }> = {
   },
 };
 
+/** How a driver's ratings have moved, and where they are heading. */
+function formRows(driver: Driver, form: DriverForm): [string, string][] {
+  const list = (ratings: LearnedRating[]) => {
+    const text = ratings.map((rating) => RATING_NAMES[rating]).join(", ");
+    return text[0].toUpperCase() + text.slice(1);
+  };
+  const changed = LEARNED_RATINGS.filter((rating) => form.change[rating] !== 0);
+  const { improving, slipping } = outlook(driver, form);
+  const rows: [string, string][] = [
+    [
+      "This season",
+      changed
+        .map(
+          (rating) => `${signed(form.change[rating])} ${RATING_NAMES[rating]}`,
+        )
+        .join(", ") || "No rating changes yet",
+    ],
+  ];
+  if (improving.length > 0) rows.push(["Close to improving", list(improving)]);
+  if (slipping.length > 0) rows.push(["Close to slipping", list(slipping)]);
+  return rows;
+}
+
+type DriverPage = "drivers" | "training" | "simulator";
+
+const DRIVER_PAGES: Record<
+  DriverPage,
+  { tab: string; title: string; text: string }
+> = {
+  drivers: {
+    tab: "Drivers",
+    title: "Your drivers",
+    text: "Good races raise a driver’s ratings a point at a time, and bad ones lower them.",
+  },
+  training: {
+    tab: "Training",
+    title: "Driver training",
+    text: "Each driver can work on one rating at a time, between races.",
+  },
+  simulator: {
+    tab: "Simulator",
+    title: "The simulator",
+    text: "Practice in the simulator means fewer mistakes, and a car that is set up right.",
+  },
+};
+
 const seasons = (count: number) =>
   count === 1 ? "This season" : `${count} seasons`;
 
 export function SeasonCampus({
   save,
   onUpgrade,
+  onTrain,
   start,
   corner,
 }: {
   save: SaveGame;
   onUpgrade: (id: FacilityId) => void;
+  onTrain: (driverId: string, rating: TrainedRating) => void;
   /** The way to the next race. */
   start: ReactNode;
   corner: ReactNode;
 }) {
   const team = save.teams.find((t) => t.id === save.playerTeamId)!;
   const [hqPage, setHqPage] = useState<HqPage>("money");
-  const [driverPage, setDriverPage] = useState<"drivers" | "simulator">(
-    "drivers",
-  );
+  const [driverPage, setDriverPage] = useState<DriverPage>("drivers");
   const toGo = racesToGo(save);
   const race = CALENDAR_2026.at(save.racesCompleted);
   const last = save.races.at(-1);
@@ -304,16 +361,16 @@ export function SeasonCampus({
       ),
     },
     drivers: {
-      title: driverPage === "drivers" ? "Your drivers" : "The simulator",
-      text: "Practice in the simulator means fewer mistakes, and a car that is set up right.",
+      title: DRIVER_PAGES[driverPage].title,
+      text: DRIVER_PAGES[driverPage].text,
       body: (
         <>
           <Tabs
             label="Driver building pages"
-            pages={[
-              ["drivers", "Drivers"],
-              ["simulator", "Simulator"],
-            ]}
+            pages={(Object.keys(DRIVER_PAGES) as DriverPage[]).map((page) => [
+              page,
+              DRIVER_PAGES[page].tab,
+            ])}
             value={driverPage}
             onChange={setDriverPage}
           />
@@ -339,11 +396,21 @@ export function SeasonCampus({
                       contract.status === "number-one" ? "Number one" : "Equal",
                     ],
                     ["Contract", seasons(contract.seasonsLeft)],
+                    ...formRows(driver, save.driverForm[id]),
                   ]}
                   mood={["Mood", save.morale.drivers[id]]}
                 />
               );
             })}
+          {driverPage === "training" && (
+            <TrainingPanel
+              drivers={team.driverIds.map((id) =>
+                save.drivers.find((d) => d.id === id)!,
+              )}
+              save={save}
+              onTrain={onTrain}
+            />
+          )}
           {driverPage === "simulator" && facility("simulator")}
         </>
       ),

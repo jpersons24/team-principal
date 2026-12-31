@@ -1,9 +1,11 @@
+import { RATING_NAMES } from "@/game/driver-form";
 import { FACILITIES, FACILITY_LIST } from "@/data/facilities";
 import { CALENDAR_2026 } from "@/data/tracks";
 import { researchTotal } from "@/game/facilities";
 import type { FacilityId, SaveGame } from "@/sim/types";
 import styles from "../game.module.css";
 import { ordinal } from "../ordinal";
+import { RatingChanges } from "../rating-changes";
 import { effect, races } from "./facility-panel";
 
 const BUILDING_OF: Record<FacilityId, string> = {
@@ -35,6 +37,8 @@ export function NextRace({ save, place }: { save: SaveGame; place: number }) {
         </section>
       )}
       <LastRace save={save} place={place} />
+      <DriverNews save={save} />
+      <Training save={save} />
       <Upgrades save={save} />
     </div>
   );
@@ -60,6 +64,34 @@ function LastRace({ save, place }: { save: SaveGame; place: number }) {
       </p>
       <p>{researchTotal(last.research)} research points earned</p>
       <p>{ordinal(place)} in the championship</p>
+    </section>
+  );
+}
+
+/** Driver ratings that the last race changed. */
+function DriverNews({ save }: { save: SaveGame }) {
+  const changes = save.races.at(-1)?.ratingChanges ?? [];
+  if (changes.length === 0) return null;
+  return (
+    <section>
+      <h3>Driver Ratings</h3>
+      <RatingChanges changes={changes} drivers={save.drivers} />
+    </section>
+  );
+}
+
+/** Driver training under way. */
+function Training({ save }: { save: SaveGame }) {
+  if (save.training.length === 0) return null;
+  const names = new Map(save.drivers.map((d) => [d.id, d.name]));
+  return (
+    <section>
+      <h3>Driver Training</h3>
+      {save.training.map(({ driverId, rating, racesLeft }) => (
+        <p key={driverId}>
+          {names.get(driverId)}: {RATING_NAMES[rating]}, {races(racesLeft)} left
+        </p>
+      ))}
     </section>
   );
 }

@@ -125,7 +125,18 @@ export interface RatingsRow {
   teamId: string;
   car: CarRatings;
   driver: DriverRatings;
+  raceEngineer: Rating;
   morale: Rating;
+}
+
+/** One attempt to pass on the track, without pit stops or a troubled car. */
+export interface DuelRow {
+  lap: number;
+  attackerId: string;
+  defenderId: string;
+  passed: boolean;
+  /** How likely the pass was, with the skill of both drivers counted. */
+  chance: number;
 }
 
 /** Everything the reports in HQ need, one array per table. */
@@ -140,6 +151,7 @@ export interface RaceReport {
   safetyCars: SafetyCarCall[];
   strategy: StrategyRow[];
   ratings: RatingsRow[];
+  duels: DuelRow[];
 }
 
 /** Instructions from the pit wall for one lap, by driver id. */
@@ -235,6 +247,7 @@ export interface RaceState {
   incidents: Incident[];
   conditions: ConditionsRow[];
   safetyCars: SafetyCarCall[];
+  duels: DuelRow[];
   /** Places given up to a teammate on the pit wall's orders. */
   swaps: { lap: number; driverId: string; teammateId: string }[];
   /** Stops of the player's cars that the strategist moved to avoid traffic. */

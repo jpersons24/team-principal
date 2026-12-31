@@ -201,7 +201,10 @@ export const withFacilities = (
 
 // Older saves
 
-type OldRace = Omit<CompletedRace, "research" | "balance" | "facilityNews"> &
+type OldRace = Omit<
+  CompletedRace,
+  "research" | "balance" | "facilityNews" | "ratingChanges"
+> &
   Partial<CompletedRace>;
 type OldSave = Omit<SaveGame, "research" | "facilities" | "builds" | "races"> &
   Partial<SaveGame> & { races: OldRace[] };
@@ -226,6 +229,7 @@ export function addFacilities(save: SaveGame | OldSave): SaveGame {
         balance: after,
         research: researchFrom(save, race.results, track),
         facilityNews: [],
+        ratingChanges: race.ratingChanges ?? [],
       };
     })
     .toReversed();

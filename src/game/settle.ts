@@ -14,6 +14,7 @@ import type {
   SaveGame,
   SponsorContract,
 } from "../sim/types.ts";
+import { learnFromRace } from "./driver-form.ts";
 import {
   buildOn,
   developCar,
@@ -21,6 +22,7 @@ import {
   researchFrom,
   researchTotal,
 } from "./facilities.ts";
+import { trainOn } from "./training.ts";
 
 /** The last place that scores points. */
 const POINTS_PLACE = 10;
@@ -114,6 +116,16 @@ export function settleRace(save: SaveGame, report: RaceReport): SaveGame {
       ? developCar(team, save.facilities.development)
       : team,
   );
+  const { ratingChanges, ...learned } = learnFromRace(
+    save,
+    report,
+    own.map((row) => row.driverId),
+    track,
+  );
+  const { ratingChanges: fromTraining, ...trained } = trainOn({
+    ...save,
+    ...learned,
+  });
   const race: CompletedRace = {
     trackId: report.trackId,
     results: report.results,
@@ -125,9 +137,11 @@ export function settleRace(save: SaveGame, report: RaceReport): SaveGame {
       const { name, levels } = FACILITIES[id];
       return `${name}: ${levels[facilities[id]].name.toLowerCase()} is ready.`;
     }),
+    ratingChanges: [...ratingChanges, ...fromTraining],
   };
   return {
     ...save,
+    ...trained,
     version: save.version + 1,
     racesCompleted: round,
     balance,

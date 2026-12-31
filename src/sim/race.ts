@@ -10,7 +10,7 @@ import type {
   RaceState,
   SafetyCarCall,
 } from "./race-types.ts";
-import { isLow, paceDeficit, passChance } from "./race-pace.ts";
+import { contactChance, isLow, paceDeficit, passChance } from "./race-pace.ts";
 import {
   addWound,
   isWorthwhile,
@@ -90,6 +90,12 @@ const CHEAP_STOP = 0.5;
 const CRASH_SHARE = 0.35;
 /** How much of a rival's chance to pass is left against a defending driver. */
 const DEFENDED = 0.25;
+
+/** The causes of trouble that a driver brought on themself. */
+export const MISTAKES = ["First-lap contact", "Driver error"];
+/** The start of the cause when a failed pass damages the car. */
+export const CONTACT = "Contact with";
+export const WORN_TIRES = "Worn tires";
 
 /** A driver gives up a place to a teammate who is within this many seconds. */
 export const SWAP_GAP = 2;
@@ -345,6 +351,7 @@ export function createRace(setup: RaceSetup): RaceState {
     incidents: [],
     conditions: [],
     safetyCars: [],
+    duels: [],
     swaps: [],
     movedStops: [],
     answers: {},
@@ -372,6 +379,7 @@ export function copyRace(state: RaceState): RaceState {
     pitStops: [...state.pitStops],
     conditions: [...state.conditions],
     safetyCars: [...state.safetyCars],
+    duels: [...state.duels],
     swaps: [...state.swaps],
     movedStops: [...state.movedStops],
     replans: [...state.replans],
@@ -847,7 +855,7 @@ function rollEvents(state: RaceState, car: RaceCar): number {
     (state.lap === 1 ? 5 : 1) *
     (isLow(entry.morale) ? 1.3 : 1);
   if (mistake < mistakeChance) {
-    const cause = state.lap === 1 ? "First-lap contact" : "Driver error";
+    const cause = MISTAKES[state.lap === 1 ? 0 : 1];
     if (outcome < track.safetyCarChance * CRASH_SHARE) {
       addIncident(state, "crash", [car], cause);
       retire(car, "Crash");
@@ -865,7 +873,7 @@ function rollEvents(state: RaceState, car: RaceCar): number {
   if (!car.puncture && puncture < punctureChance) {
     car.puncture = true;
     const lost = 6 + size * 12;
-    const cause = car.tireWear > 0.85 ? "Worn tires" : "Debris";
+    const cause = car.tireWear > 0.85 ? WORN_TIRES : "Debris";
     const incident = addIncident(state, "puncture", [car], cause, lost);
     const lapsLeft = track.laps - state.lap;
     askForDecision(
@@ -1004,22 +1012,37 @@ function resolvePasses(state: RaceState, outcomes: LapOutcome[]): LapOutcome[] {
       if (total(attacker) >= total(defender)) break;
       const holdsBack = teammates && attacker.car.staysBehindUntil >= state.lap;
       const advantage = defender.time - attacker.time;
+      const { driver } = attacker.car.entry;
+      const rival = defender.car.entry.driver;
       const chance =
         state.lap === 1
           ? 0.4
-          : passChance(track, advantage) *
-            (defender.car.pace === "defend" ? DEFENDED : 1);
-      if (troubled || (rng() < chance && !holdsBack)) {
+          : passChance(
+              track,
+              advantage,
+              driver.ratings.racecraft - rival.ratings.racecraft,
+            ) * (defender.car.pace === "defend" ? DEFENDED : 1);
+      const passed = troubled || (rng() < chance && !holdsBack);
+      if (!troubled && !teammates && !attacker.slow && state.lap > 1) {
+        state.duels.push({
+          lap: state.lap,
+          attackerId: driver.id,
+          defenderId: rival.id,
+          passed,
+          chance: Math.min(1, chance),
+        });
+      }
+      if (passed) {
         slot--;
         continue;
       }
       attacker.time =
         total(defender) + 0.3 + rng() * 0.5 - attacker.car.totalTime;
-      if (rng() < 0.004) {
+      if (rng() < contactChance(driver.ratings.racecraft)) {
         attacker.time += damageCar(
           state,
           attacker.car,
-          `Contact with ${defender.car.entry.driver.name}`,
+          `${CONTACT} ${rival.name}`,
           rng(),
         );
       }
@@ -1445,8 +1468,13 @@ export function createReport(state: RaceState): RaceReport {
       teamId: entry.teamId,
       car: { ...entry.car },
       driver: { ...entry.driver.ratings },
+      raceEngineer: entry.raceEngineer,
       morale: entry.morale,
     })),
+    duels: state.duels.filter(
+      ({ lap, attackerId, defenderId }) =>
+        lap <= lapsOf(attackerId) && lap <= lapsOf(defenderId),
+    ),
   };
 }
 

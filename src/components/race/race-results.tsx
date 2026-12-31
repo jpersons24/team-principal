@@ -7,6 +7,7 @@ import type { ResultRow, SaveGame } from "@/sim/types";
 import { championship } from "@/game/settle";
 import { MoneyLines } from "../money-lines";
 import { ordinal } from "../ordinal";
+import { RatingChanges } from "../rating-changes";
 import { ResearchLines } from "../research-lines";
 import { Standings } from "../standings";
 import styles from "./race.module.css";
@@ -98,6 +99,17 @@ export function RaceResults({
             {race.facilityNews.map((news) => (
               <p key={news}>{news}</p>
             ))}
+          </div>
+          <div>
+            <h2>Your drivers</h2>
+            {race.ratingChanges.length > 0 ? (
+              <RatingChanges
+                changes={race.ratingChanges}
+                drivers={save.drivers}
+              />
+            ) : (
+              <p>No rating changed after this race.</p>
+            )}
           </div>
         </section>
       )}
