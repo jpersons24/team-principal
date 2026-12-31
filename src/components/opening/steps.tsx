@@ -8,7 +8,11 @@ import {
   type Opening,
   type Seat,
 } from "@/game/opening";
-import type { DriverRatings, SponsorTarget } from "@/sim/types";
+import type {
+  DriverRatings,
+  SponsorContract,
+  SponsorTarget,
+} from "@/sim/types";
 import styles from "../game.module.css";
 import { Facts, OptionCard, Ratings } from "./option-card";
 
@@ -31,11 +35,34 @@ export const ratingList = (r: DriverRatings): [string, number][] => [
 
 export function describeTarget({ position, times }: SponsorTarget): string {
   const count = times === 1 ? "One" : String(times);
-  if (position >= 24) return `Finish ${times} races`;
+  if (position >= 24) return `${times} finishes, any place`;
   if (position === 10) {
     return times === 1 ? "One points finish" : `${times} points finishes`;
   }
   return `${count} top-${position} finish${times === 1 ? "" : "es"}`;
+}
+
+export const describeBonus = ({ amount, target }: SponsorContract["bonus"]) =>
+  `${formatMoney(amount)} for a ${
+    target.position === 10 ? "points" : `top-${target.position}`
+  } finish`;
+
+/** What a sponsor asks for, and pays on top. */
+export function SponsorTerms({ contract }: { contract: SponsorContract }) {
+  const { renewalCondition, lengthInRaces, signingFee, bonus } = contract;
+  return (
+    <Facts
+      items={[
+        ["Target", describeTarget(renewalCondition)],
+        [
+          "Length",
+          `${lengthInRaces} ${lengthInRaces === 1 ? "race" : "races"}`,
+        ],
+        ["Signing fee", formatMoney(signingFee)],
+        ["Bonus", describeBonus(bonus)],
+      ]}
+    />
+  );
 }
 
 export function SponsorStep({ opening, offers, onChoose }: StepProps) {
@@ -54,21 +81,7 @@ export function SponsorStep({ opening, offers, onChoose }: StepProps) {
           shortBy={shortfall(opening, { sponsor: id }, offers)}
           onSelect={() => onChoose({ sponsor: id })}
         >
-          <Facts
-            items={[
-              ["To renew", describeTarget(contract.renewalCondition)],
-              ["Length", `${contract.lengthInRaces} races`],
-              ["Signing fee", formatMoney(contract.signingFee)],
-              [
-                "Bonus",
-                `${formatMoney(contract.bonus.amount)} for a ${
-                  contract.bonus.target.position === 10
-                    ? "points"
-                    : `top-${contract.bonus.target.position}`
-                } finish`,
-              ],
-            ]}
-          />
+          <SponsorTerms contract={contract} />
         </OptionCard>
       ))}
     </fieldset>

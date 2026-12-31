@@ -22,7 +22,7 @@ const STEPS = [
   {
     building: "hq",
     task: "Sign a primary sponsor",
-    help: "They pay you after every race. Miss the renewal target and they walk away when the deal ends.",
+    help: "They pay you after every race. Miss the target and they leave when the deal ends, which hurts your reputation.",
     Step: SponsorStep,
   },
   {

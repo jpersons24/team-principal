@@ -15,6 +15,7 @@ import {
 import { LEARNED_RATINGS, outlook, RATING_NAMES } from "@/game/driver-form";
 import { racesFunded } from "@/game/opening";
 import { championship, racesToGo } from "@/game/settle";
+import { sponsorTalks } from "@/game/sponsors";
 import type {
   Driver,
   DriverForm,
@@ -27,7 +28,7 @@ import type {
 import styles from "../game.module.css";
 import { MoneyLines } from "../money-lines";
 import { Ratings } from "../opening/option-card";
-import { describeTarget, ratingList } from "../opening/steps";
+import { ratingList } from "../opening/steps";
 import type { BuildingId } from "./buildings";
 import { CampusLayout, DEPARTMENTS } from "./campus-layout";
 import { FacilityPanel, facilityStatus } from "./facility-panel";
@@ -35,6 +36,7 @@ import { NextRace } from "./next-race";
 import { Schedule } from "./schedule";
 import { ordinal } from "../ordinal";
 import { signed } from "../rating-changes";
+import { SponsorNews, SponsorPanel } from "./sponsor-panel";
 import { TrainingPanel } from "./training-panel";
 import { Standings } from "../standings";
 
@@ -109,13 +111,18 @@ function Tabs<T extends string>({
   );
 }
 
-type HqPage = "money" | "standings" | "schedule";
+type HqPage = "money" | "sponsors" | "standings" | "schedule";
 
 const HQ_PAGES: Record<HqPage, { tab: string; title: string; text: string }> = {
   money: {
     tab: "Money",
-    title: "Money and sponsors",
+    title: "Money",
     text: "Your financiers leave after the last race. By then, sponsors and results have to pay for everything.",
+  },
+  sponsors: {
+    tab: "Sponsors",
+    title: "Your sponsors",
+    text: "Good results bring better offers. Missing a sponsor’s target hurts your reputation, which lowers the pay in later offers.",
   },
   standings: {
     tab: "Standings",
@@ -182,12 +189,14 @@ export function SeasonCampus({
   save,
   onUpgrade,
   onTrain,
+  onSign,
   start,
   corner,
 }: {
   save: SaveGame;
   onUpgrade: (id: FacilityId) => void;
   onTrain: (driverId: string, rating: TrainedRating) => void;
+  onSign: (talksId: string, offerId: string) => void;
   /** The way to the next race. */
   start: ReactNode;
   corner: ReactNode;
@@ -203,12 +212,13 @@ export function SeasonCampus({
     () =>
       racesFunded(
         save.balance,
-        save.sponsors[0],
+        save.sponsors,
         toGo,
         costPerRace(save.facilities),
       ),
     [save, toGo],
   );
+  const talks = useMemo(() => sponsorTalks(save), [save]);
   const { simulator, practice } = save.facilities;
   const boost = directorBoost(save.technicalDirector.skill);
   const facility = (id: FacilityId) => (
@@ -256,30 +266,8 @@ export function SeasonCampus({
             balance={last.balance}
             now={save.balance}
           />
-          {last.sponsorNews.map((news) => (
-            <p key={news} className={styles.help}>
-              {news}
-            </p>
-          ))}
         </section>
       )}
-      {save.sponsors.length === 0 && (
-        <Rows title="No sponsor" rows={[["Income", "Prize money only"]]} />
-      )}
-      {save.sponsors.map((sponsor) => (
-        <Rows
-          key={sponsor.sponsor}
-          title={sponsor.sponsor}
-          rows={[
-            ["Pays", `${formatMoney(sponsor.payPerRace)} a race`],
-            ["Races left", `${sponsor.racesLeft} of ${sponsor.lengthInRaces}`],
-            [
-              "To renew",
-              `${describeTarget(sponsor.renewalCondition)} (${Math.min(sponsor.targetHits, sponsor.renewalCondition.times)} of ${sponsor.renewalCondition.times} so far)`,
-            ],
-          ]}
-        />
-      ))}
     </>
   );
 
@@ -304,6 +292,9 @@ export function SeasonCampus({
           {hqPage === "standings" && <Standings save={save} table={table} />}
           {hqPage === "schedule" && <Schedule save={save} />}
           {hqPage === "money" && money}
+          {hqPage === "sponsors" && (
+            <SponsorPanel save={save} talks={talks} onSign={onSign} />
+          )}
         </>
       ),
     },
@@ -439,7 +430,10 @@ export function SeasonCampus({
       dockLabel="Campus"
       items={DEPARTMENTS.map((item) => {
         const id = sites[item.building];
-        return id ? { ...item, detail: facilityStatus(save, id) } : item;
+        if (id) return { ...item, detail: facilityStatus(save, id) };
+        return item.building === "hq" && talks.length > 0
+          ? { ...item, detail: "Sponsor offers waiting" }
+          : item;
       })}
       research={save.research}
       building={(Object.keys(sites) as BuildingId[]).filter((place) =>
@@ -453,7 +447,13 @@ export function SeasonCampus({
       }
       mapExtra={
         <>
-          <NextRace save={save} place={table.place} />
+          <NextRace
+            save={save}
+            place={table.place}
+            sponsors={
+              <SponsorNews talks={talks} onOpen={() => setHqPage("sponsors")} />
+            }
+          />
           {start}
         </>
       }
