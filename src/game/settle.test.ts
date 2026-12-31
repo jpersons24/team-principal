@@ -121,7 +121,9 @@ describe("settling a race", () => {
       return now;
     };
     const kept = run([15, 24]);
-    expect(kept.sponsors).toEqual(save.sponsors);
+    // It would run past the last race, so it gets shorter.
+    expect(kept.sponsors[0].sponsor).toBe(sponsor);
+    expect(kept.sponsors[0].racesLeft).toBe(racesToGo(kept));
     expect(kept.races.at(-1)!.sponsorNews[0]).toContain("renewed");
     const lost = run([16, 24]);
     expect(lost.sponsors).toEqual([]);

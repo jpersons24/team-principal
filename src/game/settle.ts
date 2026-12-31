@@ -12,7 +12,6 @@ import type {
   MoneyLine,
   ResultRow,
   SaveGame,
-  SponsorContract,
 } from "../sim/types.ts";
 import { learnFromRace } from "./driver-form.ts";
 import {
@@ -22,6 +21,7 @@ import {
   researchFrom,
   researchTotal,
 } from "./facilities.ts";
+import { finishesWithin, sponsorsAfterRace } from "./sponsors.ts";
 import { trainOn } from "./training.ts";
 
 /** The last place that scores points. */
@@ -32,10 +32,6 @@ export const racesToGo = (save: SaveGame) =>
 
 export const isSeasonOver = (save: SaveGame) => racesToGo(save) <= 0;
 
-/** How many finishes were good enough. Both cars can count. */
-const finishesWithin = (own: ResultRow[], position: number) =>
-  own.filter((row) => !row.retired && row.position <= position).length;
-
 function repairs(own: ResultRow[], report: RaceReport): number {
   const isOwn = (id: string) => own.some((row) => row.driverId === id);
   return report.incidents.reduce((sum, { kind, driverIds: [id] }) => {
@@ -44,30 +40,6 @@ function repairs(own: ResultRow[], report: RaceReport): number {
     }
     return isOwn(id) ? sum + REPAIR_COST[kind] : sum;
   }, 0);
-}
-
-/** One race less on a contract. It renews by itself if the target was met. */
-function afterRace(
-  contract: SponsorContract,
-  own: ResultRow[],
-): { contract: SponsorContract | null; news: string | null } {
-  const { sponsor, renewalCondition, lengthInRaces } = contract;
-  const racesLeft = contract.racesLeft - 1;
-  const targetHits =
-    contract.targetHits + finishesWithin(own, renewalCondition.position);
-  if (racesLeft > 0) {
-    return { contract: { ...contract, racesLeft, targetHits }, news: null };
-  }
-  if (targetHits >= renewalCondition.times) {
-    return {
-      contract: { ...contract, racesLeft: lengthInRaces, targetHits: 0 },
-      news: `${sponsor} renewed for ${lengthInRaces} more races, as you met their target.`,
-    };
-  }
-  return {
-    contract: null,
-    news: `${sponsor} left at the end of their contract, as you missed their target.`,
-  };
 }
 
 /** Makes a race count: money in and out, sponsors, and the rivals’ progress. */
@@ -105,7 +77,7 @@ export function settleRace(save: SaveGame, report: RaceReport): SaveGame {
     });
   }
 
-  const sponsors = save.sponsors.map((contract) => afterRace(contract, own));
+  const { news: sponsorNews, ...sponsored } = sponsorsAfterRace(save, own);
   const track = CALENDAR_2026[round - 1];
   const research = researchFrom(save, report.results, track);
   const { facilities, builds, finished } = buildOn(save);
@@ -132,7 +104,7 @@ export function settleRace(save: SaveGame, report: RaceReport): SaveGame {
     money,
     balance,
     research,
-    sponsorNews: sponsors.flatMap(({ news }) => news ?? []),
+    sponsorNews,
     facilityNews: finished.map((id) => {
       const { name, levels } = FACILITIES[id];
       return `${name}: ${levels[facilities[id]].name.toLowerCase()} is ready.`;
@@ -142,13 +114,13 @@ export function settleRace(save: SaveGame, report: RaceReport): SaveGame {
   return {
     ...save,
     ...trained,
+    ...sponsored,
     version: save.version + 1,
     racesCompleted: round,
     balance,
     research: save.research + researchTotal(research),
     facilities,
     builds,
-    sponsors: sponsors.flatMap(({ contract }) => contract ?? []),
     teams:
       round < CALENDAR_2026.length
         ? developRivals(teams, save.seed, round, save.playerTeamId)

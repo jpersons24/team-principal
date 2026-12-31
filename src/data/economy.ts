@@ -78,28 +78,6 @@ export const ENGINE_OFFERS: EngineOffer[] = [
   },
 ];
 
-/** Pay for a balanced primary sponsor at a new team. Other offers scale from it. */
-export const PRIMARY_SPONSOR_PAY = 1 * MILLION;
-
-/** Sponsors are small companies, all invented. */
-export const SPONSOR_NAMES = [
-  "Harrow Hand Tools",
-  "Pellworth Biscuits",
-  "Quillon Broadband",
-  "Tarn & Vale Boots",
-  "Osterby Kayaks",
-  "Lumenfold Lamps",
-  "Brackwell Pumps",
-  "Cardew Van Hire",
-  "Nettlecombe Tea",
-  "Fennimore Paints",
-  "Ridgeline Tents",
-  "Saltmarsh Crisps",
-  "Vantry Payroll",
-  "Copperlane Coffee",
-  "Dunmore Mattresses",
-];
-
 /** Technical directors are invented people. */
 export const DIRECTOR_NAMES = [
   "Marta Lindqvist",

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { RATING_NAMES } from "@/game/driver-form";
 import { FACILITIES, FACILITY_LIST } from "@/data/facilities";
 import { CALENDAR_2026 } from "@/data/tracks";
@@ -23,7 +24,16 @@ const longDate = (date: string) =>
   });
 
 /** Where the season stands, next to the button that starts the next race. */
-export function NextRace({ save, place }: { save: SaveGame; place: number }) {
+export function NextRace({
+  save,
+  place,
+  sponsors,
+}: {
+  save: SaveGame;
+  place: number;
+  /** Sponsor offers that are waiting, if any. */
+  sponsors: ReactNode;
+}) {
   const race = CALENDAR_2026.at(save.racesCompleted);
   return (
     <div className={styles.briefing}>
@@ -37,6 +47,7 @@ export function NextRace({ save, place }: { save: SaveGame; place: number }) {
         </section>
       )}
       <LastRace save={save} place={place} />
+      {sponsors}
       <DriverNews save={save} />
       <Training save={save} />
       <Upgrades save={save} />

@@ -19,6 +19,7 @@ import type {
   Team,
 } from "../sim/types.ts";
 import { newForm } from "./driver-form.ts";
+import { sponsorPay } from "./sponsors.ts";
 import { createOffers, type DriverOffer, type Offers } from "./offers.ts";
 
 export type Seat = 0 | 1;
@@ -94,15 +95,14 @@ export interface Budget {
 /** Races a balance covers with no prize money and no new sponsor. */
 export function racesFunded(
   balance: number,
-  sponsor?: SponsorContract,
+  sponsors: SponsorContract[],
   racesToGo = CALENDAR_2026.length,
   costPerRace = RUNNING_COST_PER_RACE,
 ): number {
   let left = balance;
   let races = 0;
   while (races < racesToGo) {
-    const paid = races < (sponsor?.racesLeft ?? 0);
-    left += (paid ? sponsor!.payPerRace : 0) - costPerRace;
+    left += sponsorPay(sponsors, races) - costPerRace;
     if (left < 0) break;
     races++;
   }
@@ -132,7 +132,7 @@ export function budget(opening: Opening, offers: Offers): Budget {
   return {
     lines,
     balance,
-    racesFunded: racesFunded(balance, sponsor?.contract),
+    racesFunded: racesFunded(balance, sponsor ? [sponsor.contract] : []),
   };
 }
 

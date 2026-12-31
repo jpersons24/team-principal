@@ -124,6 +124,8 @@ export interface SponsorContract {
   racesLeft: number;
   /** Finishes that count towards the renewal condition so far. */
   targetHits: number;
+  /** A signed deal that starts when this one ends. */
+  next?: SponsorContract;
 }
 
 // People under contract

@@ -43,7 +43,7 @@ export function MoneyLines({
       {now !== balance && (
         <>
           <div data-part>
-            <dt>Spent on upgrades since</dt>
+            <dt>{now < balance ? "Spent since" : "Added since"}</dt>
             <dd>{signed(now - balance)}</dd>
           </div>
           <div data-total>

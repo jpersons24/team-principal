@@ -63,36 +63,37 @@ Money comes in from the financiers’ starting budget, sponsors and prize money.
 
 ### Sponsor slots
 
-The team has one primary sponsor, signed before the first race, and can add up to three secondary sponsors during the season. The primary pays the most and has the highest expectations.
+The team has one primary sponsor, signed before the first race. Room for a secondary sponsor opens after race 6, and for another after race 12. Secondary sponsors pay less, for shorter contracts.
 
 ### Sponsor offers
 
-Whenever the player fills a slot, at the start or mid-season, they choose from five offers. Each offer mixes value, expectations and length differently. An example set for a new team’s primary sponsor, with pay relative to the middle offer:
+Before the first race, the player chooses a primary sponsor from five offers. Each offer mixes value, expectations and length differently. Pay is relative to the middle offer:
 
-| Offer | Pay per race | Length | Expectation |
-| --- | --- | --- | --- |
-| Safe | 60% | 12 races | Finish most races |
-| Steady | 80% | 18 races | One top-15 finish every 6 races |
-| Balanced | 100% | 12 races | Two top-15 finishes |
-| Ambitious | 130% | 10 races | One top-12 finish |
-| High stakes | 175% | 6 races | One points finish |
+| Offer | Pay per race | Length | Target | Bonus for a good race |
+| --- | --- | --- | --- | --- |
+| Safe | 88% | 12 races | Finish most races | Small |
+| Steady | 94% | 18 races | Three top-15 finishes | Small |
+| Balanced | 100% | 12 races | Two top-15 finishes | Medium |
+| Ambitious | 108% | 10 races | One top-12 finish | Large |
+| High stakes | 118% | 6 races | One points finish | More than a race’s pay |
 
-The sponsors, numbers and mix change each time. The whole range rises as the team’s reputation grows.
+The sponsors and numbers change each time. Later contracts never run past the end of the season, and targets and signing fees shrink with them. A secondary place gets three offers of $150,000 to $250,000 a race for 3 to 6 races. The riskier ones pay less for certain and more as a bonus.
 
-### Sponsor contracts
+### What changes the offers
 
-Contract length is counted in races. Most first offers run 12 races or fewer, about half a season, so the player has to renew or replace the sponsor mid-season.
-
-| Contract term | How it works |
+| What sponsors look at | Effect on pay |
 | --- | --- |
-| Length | A set number of races; longer deals unlock with reputation |
-| Payment | A signing fee, then a fixed amount per race |
-| Bonus | Extra for hitting a target, such as a points finish |
-| Renewal condition | A target to meet by the end, such as finishing in the top 15 twice |
+| Last five races against what the car should manage | From 20% less to 25% more |
+| Reputation | 1.25% for each point above or below a new team’s 20 |
+| A faster car | Higher targets, and 5% more for each step |
+
+Reputation moves when a contract ends. A primary sponsor’s target is worth 5 points if met and costs 15 if missed; for a secondary sponsor it is 2 and 5. This is the price of taking a risky deal and missing.
 
 ### Renewing or switching
 
-Three races before a contract ends, the sponsor reviews the renewal condition. If it is met, they offer a new deal; if not, they leave or offer less. Rival sponsors can also make offers at set points in the season, and better results bring better ones. Leaving a contract early costs a fee and some reputation.
+Offers for the next contract arrive three races before a primary sponsor’s contract ends, and one race before a secondary sponsor’s does. The current sponsor makes one of them: 8% more pay if the target is met, 15% less if it is not. The other four come from new sponsors, and change after every race. The player gets the signing fee right away, and the new contract starts when the old one ends.
+
+If the player signs nobody, a sponsor whose target was met renews on the same terms without a signing fee. Otherwise they leave, and the empty place can be filled at any time. Contracts cannot be left early.
 
 ### Running out of money
 

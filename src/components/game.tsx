@@ -13,6 +13,7 @@ import {
 } from "@/game/opening";
 import { nextRace } from "@/game/race-day";
 import { settleRace } from "@/game/settle";
+import { signSponsor } from "@/game/sponsors";
 import { startTraining } from "@/game/training";
 import type { RaceReport } from "@/sim/race-types";
 import type { FacilityId, SaveGame, TrainedRating } from "@/sim/types";
@@ -67,6 +68,9 @@ function Season({ opening }: { opening: Opening }) {
   const train = (driverId: string, rating: TrainedRating) =>
     spend((now) => startTraining(now, driverId, rating));
 
+  const sign = (talks: string, offer: string) =>
+    spend((now) => signSponsor(now, talks, offer));
+
   if (!save) {
     return (
       <main className={styles.title}>
@@ -96,6 +100,7 @@ function Season({ opening }: { opening: Opening }) {
       save={save}
       onUpgrade={upgrade}
       onTrain={train}
+      onSign={sign}
       start={
         setup && (
           <div className={styles.actions}>
