@@ -422,6 +422,28 @@ export function hasShown(
 export const lapsDone = ({ state, clock, lapEnd, wonAt }: LiveRace) =>
   wonAt !== null || clock >= lapEnd ? state.lap : state.lap - 1;
 
+/** A copy to try an order on, to see what would come of it. */
+export function tryOut(
+  race: LiveRace,
+  change: (copy: LiveRace) => void,
+): LiveRace {
+  const past = [...race.past].map(([lap, was]): [number, PastLap] => [
+    lap,
+    { ...was, orders: structuredClone(was.orders) },
+  ]);
+  const copy: LiveRace = {
+    ...race,
+    state: copyRace(race.state),
+    legs: Object.fromEntries(
+      Object.entries(race.legs).map(([id, legs]) => [id, [...legs]]),
+    ),
+    queued: structuredClone(race.queued),
+    past: new Map(past),
+  };
+  change(copy);
+  return copy;
+}
+
 // Orders from the pit wall
 
 /** Orders to stop on this lap must come before the last of its three sectors. */
@@ -489,6 +511,12 @@ const pitAnswers = ({ state }: LiveRace, orders: Orders, driverId: string) =>
     (i) => orders.decisions[i.id] === "pit" && i.driverIds[0] === driverId,
   );
 
+/** Incidents of a driver that the player has answered with a new plan. */
+const planAnswers = ({ state }: LiveRace, orders: Orders, driverId: string) =>
+  state.incidents.filter(
+    (i) => orders.decisions[i.id] === "new-plan" && i.driverIds[0] === driverId,
+  );
+
 /** The race a lap on, if orders are waiting that change a driver's plan. */
 function lookAhead(race: LiveRace, driverId: string): RaceState | null {
   const { state, queued } = race;
@@ -496,7 +524,8 @@ function lookAhead(race: LiveRace, driverId: string): RaceState | null {
   const { pit, plan, stints } = queued;
   const changed =
     [pit, plan, stints].some((orders) => driverId in orders) ||
-    pitAnswers(race, queued, driverId).length > 0;
+    pitAnswers(race, queued, driverId).length > 0 ||
+    planAnswers(race, queued, driverId).length > 0;
   if (!changed) return null;
   return advanceLap(copyRace(state), queued);
 }
@@ -508,9 +537,11 @@ export function comingStop(
   ahead = lookAhead(race, driverId),
 ): ComingStop | null {
   const { lap, status } = onLap(race, driverId);
-  if (status !== "racing") return null;
+  if (status !== "racing" && status !== "pits") return null;
+  // A car in the pits can only be on its way to the stop after this one.
+  const first = status === "pits" ? lap + 1 : lap;
   const stops = [...race.state.pitStops, ...(ahead?.pitStops.slice(-24) ?? [])];
-  const stop = stops.find((s) => s.driverId === driverId && s.lap >= lap);
+  const stop = stops.find((s) => s.driverId === driverId && s.lap >= first);
   if (!stop) return null;
   const orders = ordersFor(race, stop.lap);
   const called =
@@ -544,8 +575,16 @@ export function currentPlan(race: LiveRace, driverId: string): PlannedStint[] {
     stints.map((stint) => ({ ...stint, canMove: stint.endLap < laps }));
 
   const stop = comingStop(race, driverId, ahead);
-  if (!stop) return movable(from(Math.min(call, state.lap + 1)));
-  const { lap } = onLap(race, driverId);
+  const { lap: now, status } = onLap(race, driverId);
+  const lap = status === "pits" ? now + 1 : now;
+  if (!stop) {
+    // The latest plan that starts from these tires, even if it is for a lap
+    // that the driver has yet to begin.
+    const next = state.pitStops.find(
+      (s) => s.driverId === driverId && s.lap >= lap,
+    );
+    return movable(from(next?.lap ?? state.lap + 1));
+  }
   const { compound } = from(lap)[0] ?? { compound: stop.tires };
   return [
     { compound, endLap: stop.lap, canMove: stop.lap >= call },
@@ -572,6 +611,10 @@ function clearPlans(
     style = orders.plan[driverId] ?? style;
     delete orders.plan[driverId];
     delete orders.stints[driverId];
+    // The latest word counts, so this also replaces a plan agreed to before.
+    for (const { id } of planAnswers(race, orders, driverId)) {
+      orders.decisions[id] = "keep-plan";
+    }
   }
   return style;
 }
@@ -716,6 +759,7 @@ export function letPast(race: LiveRace, driverId: string, on: boolean): void {
 export function answerLap(race: LiveRace, incident: Incident): number {
   const { state } = race;
   const next = state.lap + 1;
+  if (incident.kind === "strategy") return next;
   let lap = Math.min(next, nextCall(race, incident.driverIds[0]));
   if (incident.kind !== "weather-change") return lap;
   const bestOn = (n: number) =>
@@ -739,6 +783,11 @@ export function answer(
   const { state, queued } = race;
   queued.decisions[incidentId] = option;
   const incident = state.incidents.find((i) => i.id === incidentId);
+  if (option === "new-plan" && incident) {
+    const [id] = incident.driverIds;
+    delete queued.plan[id];
+    delete queued.stints[id];
+  }
   if (option !== "pit" || !incident) return;
   const [id] = incident.driverIds;
   const lap = answerLap(race, incident);

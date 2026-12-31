@@ -2,6 +2,7 @@ import type {
   DecisionOption,
   Incident,
   IncidentKind,
+  Proposal,
   RaceCar,
   RaceCommands,
   RaceReport,
@@ -23,6 +24,7 @@ import {
   fastestPlans,
   forecastWetStints,
   recommendPlans,
+  timePlan,
   type Situation,
   type TimedPlan,
 } from "./strategy.ts";
@@ -109,6 +111,7 @@ const INCIDENT_KINDS: IncidentKind[] = [
   "weather-change",
   "slow-stop",
   "teammates-fighting",
+  "strategy",
 ];
 
 function noise(entry: RaceEntry): number {
@@ -300,6 +303,8 @@ export function createRace(setup: RaceSetup): RaceState {
       pitRequest: null,
       repairAsked: false,
       weatherCheck: -10,
+      asked: {},
+      refusedSecondTires: false,
       stops: [],
       lettingPast: false,
       staysBehindUntil: 0,
@@ -459,9 +464,35 @@ function decide(
     case "team-order":
       car.lettingPast = true;
       break;
+    case "new-plan":
+      followProposal(state, car, incident.proposal!);
+      break;
+    case "keep-plan":
+      if (incident.proposal!.reason === "second-tires") {
+        car.refusedSecondTires = true;
+      }
+      break;
     case "hold":
     case "let-race":
       break;
+  }
+}
+
+/** The player agrees to a change of strategy, which starts on the next lap. */
+function followProposal(
+  state: RaceState,
+  car: RaceCar,
+  { reason, plan }: Proposal,
+): void {
+  const from = car.plan.stints[car.stint].endLap;
+  const driverId = car.entry.driver.id;
+  car.plan = plan;
+  car.stint = 0;
+  if (reason === "traffic") {
+    const to = plan.stints[0].endLap;
+    state.movedStops.push({ driverId, lap: state.lap + 1, from, to });
+  } else {
+    state.replans.push({ driverId, lap: state.lap, plan });
   }
 }
 
@@ -477,14 +508,19 @@ const stintIsOver = (state: RaceState, car: RaceCar) =>
   car.stint < car.plan.stints.length - 1 &&
   state.lap >= car.plan.stints[car.stint].endLap;
 
+/** Wear at which a set of tires has to go, whatever the plan says. */
+const WORN_OUT = 1.02;
+/** The same on a plan of the player's own, who knows what they are doing. */
+const WORN_OUT_ON_OWN_PLAN = 1.3;
+
 function wantsStop(state: RaceState, car: RaceCar): boolean {
   const remaining = state.setup.track.laps - state.lap;
   if (remaining < 1) return false;
   if (car.pitRequest) return true;
+  // The player has the last word on anything that is not in the plan.
+  if (car.isPlayer) return stintIsOver(state, car);
   if (remaining === 1) return needsSecondCompound(car);
-  // On the player's own plan, a driver stays out on worn tires for longer.
-  const limit = car.isPlayer && car.plan.custom ? 1.3 : 1.02;
-  if (car.tireWear > limit && remaining >= 5) return true;
+  if (car.tireWear > WORN_OUT && remaining >= 5) return true;
   return stintIsOver(state, car);
 }
 
@@ -500,20 +536,28 @@ function moveNextStop(car: RaceCar, lap: number): void {
   car.plan = { ...car.plan, stints };
 }
 
-/** A track that dries later than forecast keeps cars on their wet tires. */
-function waitForDryTrack(state: RaceState, car: RaceCar): void {
-  if (car.pitRequest || isDry(car.compound) || !stintIsOver(state, car)) return;
+/** The track is too wet for the slicks of the stop due on this lap. */
+function shouldWait(state: RaceState, car: RaceCar): boolean {
+  if (car.pitRequest || isDry(car.compound) || !stintIsOver(state, car)) {
+    return false;
+  }
   const { wetness } =
     state.weather[Math.min(state.lap + 1, state.setup.track.laps)];
   const next = car.plan.stints[car.stint + 1].compound;
-  if (suits(next, wetness)) return;
-  if (!isDry(next) && !suits(car.compound, wetness)) return;
-  if (car.plan.custom) moveNextStop(car, state.lap + 1);
-  else takeNewPlan(state, car, replan(state, car, car.plan.style));
+  if (suits(next, wetness)) return false;
+  return isDry(next) || suits(car.compound, wetness);
+}
+
+/** A track that dries later than forecast keeps cars on their wet tires. */
+function waitForDryTrack(state: RaceState, car: RaceCar): void {
+  if (!shouldWait(state, car)) return;
+  takeNewPlan(state, car, replan(state, car, car.plan.style));
 }
 
 /** Laps a stop can be put off or brought forward to stay out of traffic. */
 const TRAFFIC_WINDOW = 3;
+/** The same for the player's cars, as the player has the last word. */
+const TRAFFIC_WINDOW_ASKED = 5;
 /** Seconds it has to save. */
 const WORTH_MOVING = 1;
 
@@ -521,16 +565,22 @@ const WORTH_MOVING = 1;
  * Shortly before a stop, the strategist looks at who the car would come out
  * behind, and picks a better lap if there is one. Tires that wear out in the
  * meantime count as well. Plans the player has edited stay as they are.
+ * Returns the better lap, for a lap that is about to be run.
  */
-function avoidTraffic(state: RaceState, car: RaceCar): void {
+function lapOutOfTraffic(
+  state: RaceState,
+  car: RaceCar,
+  furthest: number,
+  worth: number,
+): number | null {
   const { setup, lap, weather } = state;
   const { track } = setup;
   const next = car.plan.stints[car.stint + 1];
-  if (!next || car.plan.custom || car.pitRequest || car.puncture) return;
-  if (state.safetyCarLaps > 0 || weather[lap - 1].wetness > 0) return;
+  if (!next || car.plan.custom || car.pitRequest || car.puncture) return null;
+  if (state.safetyCarLaps > 0 || weather[lap - 1].wetness > 0) return null;
   const stop = car.plan.stints[car.stint].endLap;
-  if (stop < lap || stop - lap > TRAFFIC_WINDOW) return;
-  if (!isDry(car.compound) || !isDry(next.compound)) return;
+  if (stop < lap || stop - lap > furthest) return null;
+  if (!isDry(car.compound) || !isDry(next.compound)) return null;
 
   const now = { lap: lap - 1, wear: car.tireWear };
   const dry = weather.map(() => 0);
@@ -544,18 +594,20 @@ function avoidTraffic(state: RaceState, car: RaceCar): void {
       ? Infinity
       : seconds + traffic(endLap, next.compound);
   };
-  let best = { lap: stop, cost: costAt(stop) - WORTH_MOVING };
-  if (best.cost === Infinity) return;
-  const latest = Math.min(stop + TRAFFIC_WINDOW, next.endLap - 4);
+  let best = { lap: stop, cost: costAt(stop) - worth };
+  if (best.cost === Infinity) return null;
+  const latest = Math.min(stop + furthest, next.endLap - 4);
   for (let n = lap + 1; n <= latest; n++) {
     const cost = n === stop ? Infinity : costAt(n);
     if (cost < best.cost) best = { lap: n, cost };
   }
-  if (best.lap === stop) return;
-  moveNextStop(car, best.lap);
-  if (!car.isPlayer) return;
-  const driverId = car.entry.driver.id;
-  state.movedStops.push({ driverId, lap, from: stop, to: best.lap });
+  return best.lap === stop ? null : best.lap;
+}
+
+/** Rivals move their stops without asking anyone. */
+function avoidTraffic(state: RaceState, car: RaceCar): void {
+  const lap = lapOutOfTraffic(state, car, TRAFFIC_WINDOW, WORTH_MOVING);
+  if (lap !== null) moveNextStop(car, lap);
 }
 
 /** The next tires in an edited plan still do for a stop on this lap. */
@@ -582,7 +634,8 @@ function chooseTires(state: RaceState, car: RaceCar): Compound {
     state.weather[Math.min(state.lap + 1, state.setup.track.laps)];
   if (!pitRequest && stintIsOver(state, car)) {
     const { compound } = plan.stints[car.stint + 1];
-    if (suits(compound, wetness)) {
+    // The player has been asked about tires that do not suit the track.
+    if (car.isPlayer || suits(compound, wetness)) {
       car.stint++;
       return compound;
     }
@@ -598,6 +651,104 @@ function chooseTires(state: RaceState, car: RaceCar): Compound {
   const next = replan(state, car, plan.style, fitting);
   takeNewPlan(state, car, next);
   return next.stints[0].compound;
+}
+
+/** The rest of a race with a stop on the lap about to be run. */
+function planWithStop(state: RaceState, car: RaceCar): RacePlan {
+  const copy: RaceCar = { ...car, pitRequest: "auto", isPlayer: false };
+  chooseTires(state, copy);
+  const first = { compound: car.compound, endLap: state.lap };
+  return { ...copy.plan, stints: [first, ...planLeft(copy)] };
+}
+
+/** What a plan costs from the lap about to be run, on a dry track. */
+function dryCost(state: RaceState, car: RaceCar, stints: Stint[]): number {
+  const { setup, weather } = state;
+  const done = { ...state, lap: state.lap - 1 };
+  return timePlan(
+    setup.track,
+    car.entry,
+    stints,
+    weather.map(() => 0),
+    { lap: done.lap, wear: car.tireWear, traffic: trafficFor(done, car) },
+  );
+}
+
+/**
+ * Something the strategist would do on the next lap that is not in the plan.
+ * The player is asked about it first.
+ */
+function findProposal(state: RaceState, car: RaceCar): Proposal | null {
+  if (car.pitRequest) return null;
+  const { laps } = state.setup.track;
+  const next = { ...state, lap: state.lap + 1 };
+  const { lap } = next;
+  const remaining = laps - lap;
+  if (remaining < 1) return null;
+  const { wetness } = state.weather[Math.min(lap + 1, laps)];
+
+  if (stintIsOver(next, car)) {
+    if (shouldWait(next, car)) {
+      const { plan } = car;
+      if (!plan.custom) {
+        const later = replan(next, car, plan.style);
+        return { reason: "still-wet", plan: later };
+      }
+      const until = situationOf(next, car).wetStints.at(-1)?.endLap ?? 0;
+      const copy = { ...car };
+      moveNextStop(copy, Math.min(laps, Math.max(lap + 1, until)));
+      const stints = planLeft(copy);
+      return { reason: "still-wet", plan: { ...plan, stints } };
+    }
+    if (!suits(car.plan.stints[car.stint + 1].compound, wetness)) {
+      return { reason: "wrong-tires", plan: planWithStop(next, car) };
+    }
+  } else if (remaining === 1 && needsSecondCompound(car)) {
+    return { reason: "second-tires", plan: planWithStop(next, car) };
+  }
+  // The rest can wait if there is something else to decide.
+  const { id } = car.entry.driver;
+  if (state.pending.some((i) => i.driverIds[0] === id)) return null;
+
+  const stops = car.stops.length;
+  const limit = car.plan.custom ? WORN_OUT_ON_OWN_PLAN : WORN_OUT;
+  if (
+    car.tireWear > limit &&
+    remaining >= 5 &&
+    !stintIsOver(next, car) &&
+    car.asked["worn-tires"] !== stops
+  ) {
+    const plan = planWithStop(next, car);
+    const helps =
+      state.weather[state.lap].wetness > 0 ||
+      dryCost(next, car, plan.stints) < dryCost(next, car, planLeft(car));
+    if (helps) return { reason: "worn-tires", plan };
+  }
+
+  if (car.asked.traffic === stops) return null;
+  const better = lapOutOfTraffic(next, car, TRAFFIC_WINDOW_ASKED, WORTH_MOVING);
+  // Who is in the way gets clearer with time, so it asks at the last moment.
+  if (better === null || (better !== lap && !stintIsOver(next, car))) {
+    return null;
+  }
+  const copy = { ...car };
+  moveNextStop(copy, better);
+  return { reason: "traffic", plan: { ...copy.plan, stints: planLeft(copy) } };
+}
+
+/** Puts a change of strategy to the player. Returns whether there is one. */
+function proposePlan(state: RaceState, car: RaceCar): boolean {
+  const proposal = findProposal(state, car);
+  if (!proposal) return false;
+  car.asked = { ...car.asked, [proposal.reason]: car.stops.length };
+  const incident = addIncident(state, "strategy", [car], "Strategy");
+  incident.proposal = proposal;
+  incident.options = ["new-plan", "keep-plan"];
+  incident.advice = "new-plan";
+  const answer = state.answers[incident.id];
+  if (answer) decide(state, incident, answer);
+  else state.pending.push(incident);
+  return true;
 }
 
 /** Changes the tires and returns the seconds lost. */
@@ -999,6 +1150,7 @@ function reviewStrategy(
 ): void {
   const { seed, track } = state.setup;
   const remaining = track.laps - state.lap;
+  if (car.isPlayer && proposePlan(state, car)) return;
   if (remaining < 3 || car.pitRequest || car.stops.at(-1) === state.lap) return;
   if (state.pending.some((i) => i.driverIds[0] === car.entry.driver.id)) return;
 
@@ -1120,6 +1272,7 @@ export function advanceLap(
 
   state.lap++;
   for (const car of state.order) {
+    if (car.isPlayer) continue;
     waitForDryTrack(state, car);
     avoidTraffic(state, car);
   }
@@ -1203,6 +1356,13 @@ export function advanceLap(
   return state;
 }
 
+/** What the results say about a car that broke the rules. */
+export const DISQUALIFIED = "Disqualified";
+
+/** Finished a dry race on one kind of tires, after the player chose to. */
+export const isDisqualified = (car: RaceCar): boolean =>
+  car.refusedSecondTires && !car.retired && needsSecondCompound(car);
+
 /** Turns a finished race into the tables used by the reports. */
 export function createReport(state: RaceState): RaceReport {
   if (!state.finished) throw new Error("The race is still running.");
@@ -1227,9 +1387,11 @@ export function createReport(state: RaceState): RaceReport {
 
   const retired = (car: RaceCar) =>
     car.retired !== null && finish.get(car.entry.driver.id)!.time < winnerTime;
+  const isOut = (car: RaceCar) => retired(car) || isDisqualified(car);
   const ranked = state.cars.toSorted((a, b) => {
     const [x, y] = [a, b].map((c) => finish.get(c.entry.driver.id)!);
     return (
+      Number(isDisqualified(a)) - Number(isDisqualified(b)) ||
       Number(retired(a)) - Number(retired(b)) ||
       y.laps - x.laps ||
       x.time - y.time
@@ -1237,12 +1399,12 @@ export function createReport(state: RaceState): RaceReport {
   });
   const lapsOf = (driverId: string) => finish.get(driverId)!.laps;
   const pitStops = state.pitStops.filter((s) => s.lap <= lapsOf(s.driverId));
-  const out = new Set(ranked.filter(retired).map((c) => c.entry.driver.id));
+  const out = new Set(ranked.filter(isOut).map((c) => c.entry.driver.id));
 
   const results = ranked.map((car, i): ResultRow => {
     const { id } = car.entry.driver;
     const total = finish.get(id)!;
-    const isOut = out.has(id);
+    const noResult = out.has(id);
     return {
       position: i + 1,
       driverId: id,
@@ -1250,12 +1412,12 @@ export function createReport(state: RaceState): RaceReport {
       grid: car.grid,
       lapsCompleted: total.laps,
       totalTime: total.time,
-      gap: isOut ? 0 : total.time - winnerTime,
+      gap: noResult ? 0 : total.time - winnerTime,
       lapsDown: track.laps - total.laps,
       fastestLap: total.best,
       stops: pitStops.filter((s) => s.driverId === id).length,
-      points: isOut ? 0 : (POINTS[i] ?? 0),
-      retired: isOut ? car.retired : null,
+      points: noResult ? 0 : (POINTS[i] ?? 0),
+      retired: noResult ? (car.retired ?? DISQUALIFIED) : null,
     };
   });
 

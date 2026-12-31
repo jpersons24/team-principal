@@ -23,6 +23,8 @@ The main screen is a navigable map of the team’s campus, with a building for e
 
 The map is a sleek, high-tech campus at night, seen from above at an angle: dark sculpted buildings with lit edges, on a floating platform circled by a test track. It is illustrated in 2D, not 3D, with small looping animations such as cars leaving light trails, a spinning wind tunnel fan and a pit box with start lights. Entering a building moves the view in close.
 
+A menu of the buildings runs along the top. At the bottom right, the player sees the next race, how the last one went, and any upgrade that is under way or just finished, with the button that starts the race weekend.
+
 During the opening, each checklist task takes the player to the building that handles it, so the tutorial also teaches the map:
 
 | Building | What happens there | Checklist task |
@@ -293,9 +295,16 @@ The player can also edit a plan: change the tires of a stint, move a stop, or ad
 
 The strategy page lines up the expected weather, the state of the track and each driver's tires on one timeline. The forecast shows when rain may come, how heavy it could be and how likely it is. It can be a few laps off, rain with a low chance may not come at all, and it gets more certain as the rain gets closer. The same timeline stays on screen during the race.
 
-On a wet track, the plans start on the tires the conditions call for and include the change to slicks when the strategist expects the track to dry. In the last laps before a planned stop, the strategist looks at the cars the driver would come out behind, and moves the stop by up to three laps if that avoids traffic. Rivals do the same. Plans the player has edited are left alone.
+On a wet track, the plans start on the tires the conditions call for and include the change to slicks when the strategist expects the track to dry. In the last laps before a planned stop, the strategist looks at the cars the driver would come out behind, and may want to move the stop to avoid traffic. The player is asked first, and the stop moves by up to five laps. Rivals do it on their own, by up to three. Plans the player has edited are left alone.
 
-After any stop that was not planned, or if the track stays wet for longer than expected, the strategist makes a new plan for the rest of the race.
+After any stop that was not planned, the strategist makes a new plan for the rest of the race.
+
+Planned stops go ahead without a question. The team asks before anything else, and the player agrees or keeps the plan:
+
+- Tires that are worn out before their stop
+- Another lap for a stop, to avoid traffic
+- A track that is still too wet for a planned change to slicks, or rain that makes the planned tires wrong
+- The last chance to stop for the second kind of tires that a dry race needs; a driver who refuses is disqualified
 
 ### During the race
 
@@ -324,7 +333,9 @@ The race pauses when something needs a decision. The strategist or race engineer
 | Slow or botched pit stop | Low pit crew skill or morale | Push to recover or settle |
 | Teammates fighting | Close pace, poor morale | Let them race or give a team order |
 
-If a call to the pits looks like a big mistake, the race also pauses so the strategist can say so. The player can follow the advice or ignore it.
+Every choice about a stop shows the tires that go on or stay on, the plan that follows, and the time it should gain or lose against the best other choice. The advice goes by those times. They are estimates: they assume the driver sticks to that plan, and cannot know about safety cars or rain to come. The strategy on the race screen changes as soon as the player decides.
+
+A call to the pits gets the same treatment. The race pauses, the strategist says what they think, and nothing happens until the player picks: the stop, the same stop for better tires if there are any, or staying out.
 
 Every safety car has a cause that the radio and the prompt name. A crash always brings one out, unless the race is almost over. A car that broke down or debris on the track may do so. Rivals react to it as well. Tracks with walls close by, such as street circuits, turn more mistakes into crashes. A race has about one safety car on average.
 

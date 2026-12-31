@@ -9,7 +9,6 @@ import {
   costPerRace,
   directorBoost,
   practicedCrew,
-  researchTotal,
   trainedConsistency,
   trainedEngineer,
 } from "@/game/facilities";
@@ -23,7 +22,8 @@ import { describeTarget, ratingList } from "../opening/steps";
 import type { BuildingId } from "./buildings";
 import { CampusLayout, DEPARTMENTS } from "./campus-layout";
 import { FacilityPanel, facilityStatus } from "./facility-panel";
-import { placesIn, Schedule } from "./schedule";
+import { NextRace } from "./next-race";
+import { Schedule } from "./schedule";
 import { ordinal } from "../ordinal";
 import { Standings } from "../standings";
 
@@ -124,11 +124,14 @@ const seasons = (count: number) =>
 export function SeasonCampus({
   save,
   onUpgrade,
-  extra,
+  start,
+  corner,
 }: {
   save: SaveGame;
   onUpgrade: (id: FacilityId) => void;
-  extra: ReactNode;
+  /** The way to the next race. */
+  start: ReactNode;
+  corner: ReactNode;
 }) {
   const team = save.teams.find((t) => t.id === save.playerTeamId)!;
   const [hqPage, setHqPage] = useState<HqPage>("money");
@@ -149,14 +152,6 @@ export function SeasonCampus({
       ),
     [save, toGo],
   );
-  const raceDate =
-    race &&
-    new Date(`${race.date}T12:00:00Z`).toLocaleDateString("en-US", {
-      month: "long",
-      day: "numeric",
-      timeZone: "UTC",
-    });
-
   const { simulator, practice } = save.facilities;
   const boost = directorBoost(save.technicalDirector.skill);
   const facility = (id: FacilityId) => (
@@ -383,32 +378,19 @@ export function SeasonCampus({
       building={(Object.keys(sites) as BuildingId[]).filter((place) =>
         save.builds.some((b) => b.facility === sites[place]),
       )}
-      mapExtra={
-        <>
-          {last && (
-            <p className={styles.help}>
-              Last race: {placesIn(last, team.id)}. You are{" "}
-              {ordinal(table.place)} in the championship.{" "}
-              <a href="#hq" onClick={() => setHqPage("standings")}>
-                See the standings
-              </a>
-            </p>
-          )}
-          {last && (
-            <p className={styles.help}>
-              You earned {researchTotal(last.research)} research points.{" "}
-              {last.facilityNews.join(" ")}
-            </p>
-          )}
-          {extra}
-        </>
-      }
-      mapTitle={race ? `Next: ${race.grandPrix}` : "The season is over"}
+      mapTitle={race ? `Next Race: ${race.grandPrix}` : "The season is over"}
       mapText={
         race
-          ? `Race ${save.racesCompleted + 1} of ${CALENDAR_2026.length}, ${race.circuit}, ${raceDate}, ${race.laps} laps.`
+          ? undefined
           : `Your team finished ${ordinal(table.place)} of ${table.teams.length} with ${table.teams[table.place - 1].points} points. Next season is still being built, so this is as far as the game goes for now.`
       }
+      mapExtra={
+        <>
+          <NextRace save={save} place={table.place} />
+          {start}
+        </>
+      }
+      corner={corner}
       renderBuilding={(id) => places[id]}
     />
   );

@@ -93,13 +93,13 @@ describe("460 simulated races", () => {
     within(finish(10), 0.005, 0.15);
   });
 
-  it("asks the player for two or three decisions in a typical race", () => {
+  it("asks the player for three or four decisions in a typical race", () => {
     const decisions = average((r) => {
       const ids = players(r).map((p) => p.driverId);
       return r.incidents.filter(
         (i) => i.options.length > 0 && ids.includes(i.driverIds[0]),
       ).length;
     });
-    within(decisions, 1.8, 3.6);
+    within(decisions, 2.5, 4.8);
   });
 });

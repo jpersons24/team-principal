@@ -6,7 +6,7 @@ import { signed } from "../money-lines";
 import { ordinal } from "../ordinal";
 
 /** "14th and out", in the order they finished. */
-export function placesIn(race: CompletedRace, teamId: string): string {
+function placesIn(race: CompletedRace, teamId: string): string {
   return race.results
     .filter((row) => row.teamId === teamId)
     .map((row) => (row.retired ? "out" : ordinal(row.position)))

@@ -91,22 +91,21 @@ function Season({ opening }: { opening: Opening }) {
     <SeasonCampus
       save={save}
       onUpgrade={upgrade}
-      extra={
-        <>
-          {setup && (
-            <div className={styles.actions}>
-              <a
-                href="#race"
-                className={styles.primary}
-                onClick={() => !underWay && setStore(null)}
-              >
-                {underWay ? "Return to the race" : "Go to the race"}
-              </a>
-            </div>
-          )}
-          <RestartButton onRestart={restart} />
-        </>
+      start={
+        setup && (
+          <div className={styles.actions}>
+            <a
+              href="#race"
+              className={styles.primary}
+              onClick={() => !underWay && setStore(null)}
+            >
+              {underWay ? "Return to the Race" : "Start Race Weekend"}{" "}
+              <span aria-hidden>&gt;&gt;</span>
+            </a>
+          </div>
+        )
       }
+      corner={<RestartButton onRestart={restart} />}
     />
   );
 }

@@ -1,7 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  // It sits on top of "Start over". Errors still show without it.
+  devIndicators: false,
   cacheComponents: true,
   partialPrefetching: true,
 };

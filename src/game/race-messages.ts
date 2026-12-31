@@ -5,11 +5,11 @@ import type {
   RaceCar,
 } from "../sim/race-types.ts";
 import { lossAfter, repairSeconds, type DamagedPart } from "../sim/repairs.ts";
+import { isDisqualified } from "../sim/race.ts";
 import { isDry } from "../sim/tires.ts";
 import type { Compound, RacePlan } from "../sim/types.ts";
-import { pitWarning } from "./pit-advice.ts";
 import {
-  answerLap,
+  canCallIn,
   comingStop,
   currentLap,
   hasShown,
@@ -17,6 +17,13 @@ import {
   recentStop,
   type LiveRace,
 } from "./race-day.ts";
+import {
+  CLEARLY,
+  quickest,
+  weighAnswers,
+  weighCall,
+  type Outlook,
+} from "./what-if.ts";
 
 export const TIRE_NAMES: Record<Compound, string> = {
   soft: "softs",
@@ -82,6 +89,7 @@ function incidentText(incident: Incident, name: string): string | null {
     case "safety-car":
     case "weather-change":
     case "teammates-fighting":
+    case "strategy":
       return null;
   }
 }
@@ -158,6 +166,13 @@ export function raceMessages(race: LiveRace): RaceMessage[] {
     const text = `${name(driverId)} will stop on lap ${to} instead of ${from}, to come out in less traffic.`;
     messages.push({ id: `m${i}`, lap, text, own: true });
   });
+  if (race.over) {
+    for (const car of state.cars.filter(isDisqualified)) {
+      const text = `${name(car.entry.driver.id)} is disqualified for racing on only one kind of tires.`;
+      const lap = state.setup.track.laps;
+      messages.push({ id: `q${car.index}`, lap, text, own: true });
+    }
+  }
   // The flags and the sky are plain to see, so these need no waiting.
   state.conditions.forEach((now, i) => {
     const before = state.conditions[i - 1];
@@ -183,6 +198,20 @@ export interface Choice<Option extends string = DecisionOption> {
   label: string;
   effect: string;
   advised: boolean;
+  /** For choices about a stop: what it does to the strategy. */
+  strategy?: StrategyNote;
+}
+
+export interface StrategyNote {
+  /** The tires that are on the car once this is settled. */
+  tires: Compound;
+  /** What happens to them, such as "New hards on lap 24". */
+  now: string;
+  /** How long they stay on, and what comes after them. */
+  then: string;
+  /** The time gained or lost by it, in words. */
+  time: string;
+  news: "good" | "bad" | null;
 }
 
 export interface DecisionCard<Option extends string = DecisionOption> {
@@ -196,96 +225,125 @@ export interface DecisionCard<Option extends string = DecisionOption> {
 /** What to do about a call the strategist has doubts about. */
 export type CallAnswer = "cancel" | "change" | "pit";
 
-/** Checks that the player really wants another stop right after the last one. */
-function describeSecondStop(
+const capital = (text: string) => text[0].toUpperCase() + text.slice(1);
+const seconds = (count: number) => {
+  const n = Math.max(1, Math.round(Math.abs(count)));
+  return `${n} ${n === 1 ? "second" : "seconds"}`;
+};
+
+function strategyNote(
   race: LiveRace,
   driverId: string,
-  tires: Compound,
-): DecisionCard<CallAnswer> | null {
-  if (comingStop(race, driverId)) return null;
-  const recent = recentStop(race, driverId);
-  if (!recent) return null;
-  const driver = namesIn(race).name(driverId);
-  const { stop, status, planned } = recent;
-  const verb = status === "done" ? "has just stopped" : "is in the pits";
-  const plan = planned ? " according to the planned strategy" : "";
-  const set = stop.to === tires ? "another set" : "a set";
+  { plan, fits, gain }: Outlook,
+): StrategyNote {
+  const [first, ...rest] = fits ? plan.slice(1) : plan;
+  const name = capital(TIRE_NAMES[first.compound]);
+  const stop = plan[0].endLap;
+  const when =
+    stop === currentLap(race, driverId) ? "this lap" : `on lap ${stop}`;
+  const close = Math.abs(gain) < CLEARLY;
   return {
-    // Not an incident, which count up from 0.
-    id: -1,
-    title: `Pit ${driver} again?`,
-    text: `${driver} ${verb} for ${stop.to} tires${plan}. Are you sure you want to call ${driver} in to pit again for ${set} of ${tires} tires?`,
-    adviser: "Strategist",
-    choices: [
-      {
-        option: "cancel",
-        label: "No, stay out",
-        effect: `Carry on with the ${TIRE_NAMES[stop.to]}`,
-        advised: false,
-      },
-      {
-        option: "pit",
-        label: "Yes, pit again",
-        effect: `Costs about ${Math.round(race.state.setup.track.pitLoss + 3)} seconds more`,
-        advised: false,
-      },
-    ],
+    tires: first.compound,
+    now: fits ? `New ${TIRE_NAMES[first.compound]} ${when}` : `${name} stay on`,
+    then:
+      rest.length === 0
+        ? "To the finish"
+        : `Until lap ${first.endLap}, then ${TIRE_NAMES[rest[0].compound]}`,
+    time: close
+      ? "About the same time"
+      : `About ${seconds(gain)} ${gain > 0 ? "faster" : "slower"}`,
+    news: close ? null : gain > 0 ? "good" : "bad",
   };
 }
 
-/** What the strategist says to a call, or null if there is nothing against it. */
+/** A stop right after the last one may be a mistake, so the prompt says so. */
+function justStopped(race: LiveRace, driverId: string, driver: string) {
+  const recent = comingStop(race, driverId) ? null : recentStop(race, driverId);
+  if (!recent) return "";
+  const { stop, status, planned } = recent;
+  const verb = status === "done" ? "has just stopped" : "is in the pits";
+  const plan = planned ? " according to the planned strategy" : "";
+  return `${driver} ${verb} for ${TIRE_NAMES[stop.to]}${plan}. `;
+}
+
+/** Seconds a call must cost before the strategist calls it a big mistake. */
+const BIG_MISTAKE = 12;
+
+/**
+ * The strategist's view of a call to the pits, or of other tires for a stop that
+ * is on its way. Null if there is nothing to decide.
+ */
 export function describeCall(
   race: LiveRace,
   driverId: string,
   tires: Compound,
 ): DecisionCard<CallAnswer> | null {
-  const again = describeSecondStop(race, driverId, tires);
-  if (again) return again;
-  const warning = pitWarning(race, driverId, tires);
-  if (!warning) return null;
+  const coming = comingStop(race, driverId);
+  if (coming ? coming.tires === tires : !canCallIn(race, driverId)) return null;
   const driver = namesIn(race).name(driverId);
-  const cost = `about ${Math.round(warning.cost)} seconds`;
-  const [wanted, better] = [TIRE_NAMES[tires], TIRE_NAMES[warning.better]];
-  if (warning.about === "stop") {
-    return {
-      id: -1,
-      title: `Box ${driver} now?`,
-      text: `Your strategist thinks this is a big mistake. Stopping now should cost ${cost} over the rest of the race, compared with the current plan.`,
-      adviser: "Strategist",
-      choices: [
-        {
-          option: "cancel",
-          label: "Stay out",
-          effect: "Keep to the current plan",
-          advised: true,
-        },
-        {
-          option: "pit",
-          label: "Box anyway",
-          effect: `Take ${wanted} as you said`,
-          advised: false,
-        },
-      ],
-    };
-  }
+  const { stay, wanted, better } = weighCall(race, driverId, tires);
+  const best = quickest([stay, wanted, ...(better ? [better.outlook] : [])]);
+  const [mine, other] = [tires, better?.tires ?? tires].map(
+    (compound) => TIRE_NAMES[compound],
+  );
+
+  const view = () => {
+    if (best === wanted) {
+      return best.gain < CLEARLY && !stay.illegal
+        ? "Your strategist sees little between these."
+        : "Your strategist agrees with you.";
+    }
+    const instead =
+      best !== stay
+        ? `take ${other}`
+        : coming
+          ? `keep to ${TIRE_NAMES[coming.tires]}`
+          : "stay out";
+    if (-wanted.gain >= BIG_MISTAKE) {
+      return `Your strategist thinks this is a big mistake, and would ${instead}.`;
+    }
+    return -wanted.gain < CLEARLY
+      ? "Your strategist sees little between these."
+      : `Your strategist would ${instead}.`;
+  };
+  const choice = (
+    option: CallAnswer,
+    label: string,
+    outlook: Outlook,
+    effect = "",
+  ): Choice<CallAnswer> => ({
+    option,
+    label,
+    effect: outlook.illegal
+      ? "Still needs a stop for a second kind of tires"
+      : effect,
+    advised: outlook === best,
+    strategy: strategyNote(race, driverId, outlook),
+  });
   return {
+    // Not an incident, which count up from 0.
     id: -1,
-    title: `${wanted[0].toUpperCase()}${wanted.slice(1)} for ${driver}?`,
-    text: `Your strategist thinks these are the wrong tires. They should cost ${cost} more than ${better} over the rest of the race.`,
+    title: coming
+      ? `Change ${driver}’s stop to ${mine}?`
+      : `Box ${driver} for ${mine}?`,
+    text: justStopped(race, driverId, driver) + view(),
     adviser: "Strategist",
     choices: [
-      {
-        option: "change",
-        label: `Take ${better}`,
-        effect: "Stop, but for these tires",
-        advised: true,
-      },
-      {
-        option: "pit",
-        label: `Take ${wanted} anyway`,
-        effect: "Do it your way",
-        advised: false,
-      },
+      choice("pit", coming ? `Change to ${mine}` : `Box for ${mine}`, wanted),
+      ...(better
+        ? [
+            choice(
+              "change",
+              coming ? `Change to ${other}` : `Box for ${other}`,
+              better.outlook,
+            ),
+          ]
+        : []),
+      choice(
+        "cancel",
+        coming ? `Keep ${TIRE_NAMES[coming.tires]}` : "Stay out",
+        stay,
+      ),
     ],
   };
 }
@@ -311,6 +369,61 @@ function repairEffect(part: DamagedPart, car: RaceCar): string {
     : `A patch cuts the loss to ${left.toFixed(1)} seconds a lap, ${takes}`;
 }
 
+/** What agreeing with the strategist comes down to, in a few words. */
+function proposalLabel({ lap, proposal }: Incident): string {
+  const { reason, plan } = proposal!;
+  const [{ endLap }, next] = plan.stints;
+  if (reason === "still-wet") return "wait for a drier track";
+  if (reason === "wrong-tires") return `take ${TIRE_NAMES[next.compound]}`;
+  return endLap > lap + 1 ? "stay out longer" : "come in now";
+}
+
+/** Why the strategist wants to leave the plan. */
+function describeProposal(
+  { lap, proposal }: Incident,
+  { plan, stint, compound }: RaceCar,
+  driver: string,
+  toGo: string,
+): [title: string, text: string] {
+  const { reason, plan: wanted } = proposal!;
+  const stop = plan.stints[stint].endLap;
+  const planned = plan.stints[stint + 1];
+  const to = wanted.stints[0].endLap;
+  const on = TIRE_NAMES[compound];
+  switch (reason) {
+    case "traffic":
+      return to > stop
+        ? [
+            `Keep ${driver} out longer?`,
+            `The planned stop on lap ${stop} would put ${driver} in traffic. Your strategist wants to wait until lap ${to}.`,
+          ]
+        : [
+            `Bring ${driver} in early?`,
+            `Stopping on lap ${to} instead of lap ${stop} should bring ${driver} out in less traffic.`,
+          ];
+    case "worn-tires":
+      return [
+        `${driver}’s ${on} are worn out`,
+        `The plan keeps them on ${planned ? `until lap ${stop}` : "to the finish"}, ${toGo}. Worn tires are slow, and go flat more easily.`,
+      ];
+    case "second-tires":
+      return [
+        `${driver} still needs a second kind of tires`,
+        `A dry race needs two, and lap ${lap + 1} is the last chance to stop.`,
+      ];
+    case "still-wet":
+      return [
+        `Too wet for ${driver}’s stop?`,
+        `The plan is ${TIRE_NAMES[planned.compound]} on lap ${stop}, but the track is drying later than expected.`,
+      ];
+    case "wrong-tires":
+      return [
+        `Other tires for ${driver}’s stop?`,
+        `The plan is ${TIRE_NAMES[planned.compound]} on lap ${stop}, but they do not suit the track now.`,
+      ];
+  }
+}
+
 /** Puts an incident to the player in plain words. */
 export function describeDecision(
   race: LiveRace,
@@ -324,28 +437,19 @@ export function describeDecision(
   const lapsLeft = state.setup.track.laps - state.lap;
   const toGo = `${lapsLeft} ${lapsLeft === 1 ? "lap" : "laps"} to go`;
   const repairs = incident.kind === "damage";
-  const wait = answerLap(race, incident) - currentLap(race, id);
-  const when =
-    wait <= 0
-      ? "Stops at the end of this lap"
-      : `Stops in ${wait === 1 ? "one more lap" : `${wait} more laps`}`;
-
   const say = (option: DecisionOption): [string, string] => {
     switch (option) {
       case "pit":
         if (repairs) {
-          return [
-            "Repair it in the pits",
-            `${when}. ${repairEffect(incident.part!, car)}`,
-          ];
+          return ["Repair it in the pits", repairEffect(incident.part!, car)];
         }
         if (incident.kind === "safety-car") {
-          return [`Box ${driver}`, `${when}. Costs about half the usual time`];
+          return [`Box ${driver}`, "A stop costs about half the usual time"];
         }
         if (incident.kind === "weather-change") {
-          return ["Change tires", `${when}. Costs a stop, but suits the track`];
+          return ["Change tires", "Costs a stop, but suits the track"];
         }
-        return ["Pit now", `${when}. Then back to full speed`];
+        return ["Pit now", "Then back to full speed"];
       case "carry-on":
         if (repairs) {
           return [
@@ -375,7 +479,16 @@ export function describeDecision(
         }
         return incident.kind === "safety-car"
           ? ["Stay out", "Keep the place on the track"]
-          : ["Wait", "Stay on these tires for now"];
+          : ["Wait", "Keep to the current plan"];
+      case "new-plan":
+        return [`Agree: ${proposalLabel(incident)}`, ""];
+      case "keep-plan":
+        return [
+          "Disagree: keep the plan",
+          incident.proposal!.reason === "second-tires"
+            ? `${driver} is disqualified and scores nothing`
+            : "",
+        ];
       case "let-race":
         return ["Let them race", "The quicker one finds a way past"];
       case "team-order":
@@ -414,6 +527,8 @@ export function describeDecision(
           `Slow stop for ${driver}`,
           `The crew lost ${incident.timeLost.toFixed(0)} seconds, ${toGo}.`,
         ];
+      case "strategy":
+        return describeProposal(incident, car, driver, toGo);
       default:
         return [
           `${name(other)} is right behind ${driver}`,
@@ -424,6 +539,8 @@ export function describeDecision(
 
   const [title, text] = words();
   const engineer = ["damage", "puncture", "car-trouble"];
+  const outlooks = weighAnswers(race, incident);
+  const best = outlooks.size > 0 ? quickest([...outlooks.values()]) : null;
   return {
     id: incident.id,
     title,
@@ -431,7 +548,15 @@ export function describeDecision(
     adviser: engineer.includes(incident.kind) ? "Race engineer" : "Strategist",
     choices: incident.options.map((option) => {
       const [label, effect] = say(option);
-      return { option, label, effect, advised: option === incident.advice };
+      const outlook = outlooks.get(option);
+      return {
+        option,
+        label,
+        effect,
+        // The advice goes by the times on show, where there are any.
+        advised: best ? outlook === best : option === incident.advice,
+        strategy: outlook && strategyNote(race, id, outlook),
+      };
     }),
   };
 }

@@ -24,7 +24,8 @@ export type IncidentKind =
   | "safety-car"
   | "weather-change"
   | "slow-stop"
-  | "teammates-fighting";
+  | "teammates-fighting"
+  | "strategy";
 
 export type DecisionOption =
   | "pit"
@@ -34,7 +35,26 @@ export type DecisionOption =
   | "push"
   | "hold"
   | "let-race"
-  | "team-order";
+  | "team-order"
+  | "new-plan"
+  | "keep-plan";
+
+/** A change to a planned strategy that the strategist asks the player about. */
+export interface Proposal {
+  reason:
+    /** Another lap avoids the cars the driver would come out behind. */
+    | "traffic"
+    /** The tires are worn out before the planned stop. */
+    | "worn-tires"
+    /** Every dry race needs two kinds of tires, and this is the last chance. */
+    | "second-tires"
+    /** The track is too wet for the slicks of a stop that is due. */
+    | "still-wet"
+    /** Rain makes the tires of a stop that is due the wrong ones. */
+    | "wrong-tires";
+  /** The rest of the race if the player agrees, from the tires in use. */
+  plan: RacePlan;
+}
 
 export interface Incident {
   id: number;
@@ -47,6 +67,8 @@ export interface Incident {
   decision?: DecisionOption;
   /** What was hit, for damage and car trouble. */
   part?: DamagedPart;
+  /** What the strategist wants to do, for a change of strategy. */
+  proposal?: Proposal;
   /** Seconds lost at once. Knock-on effects show up in the lap times. */
   timeLost: number;
 }
@@ -184,6 +206,10 @@ export interface RaceCar {
   repairAsked: boolean;
   /** Last lap on which the crew looked at changing tires for the weather. */
   weatherCheck: number;
+  /** Stops made when the player was last asked, so nobody asks every lap. */
+  asked: Partial<Record<Proposal["reason"], number>>;
+  /** The player said no to the stop for a second kind of tires. */
+  refusedSecondTires: boolean;
   stops: number[];
   /** Told to give up the place to their teammate, once close enough. */
   lettingPast: boolean;

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { DISQUALIFIED } from "@/sim/race";
 import type { RaceSetup } from "@/sim/race-types";
 import type { ResultRow, SaveGame } from "@/sim/types";
 import { championship } from "@/game/settle";
@@ -12,6 +13,7 @@ import styles from "./race.module.css";
 import { TeamMark } from "./team-mark";
 
 function gap(row: ResultRow): string {
+  if (row.retired === DISQUALIFIED) return DISQUALIFIED;
   if (row.retired) return `Out, ${row.retired.toLowerCase()}`;
   if (row.lapsDown > 0) {
     return `+${row.lapsDown} ${row.lapsDown === 1 ? "lap" : "laps"}`;
@@ -62,7 +64,7 @@ export function RaceResults({
           .filter((row) => own(row.driverId))
           .map((row) =>
             row.retired
-              ? `${names.get(row.driverId)} did not finish.`
+              ? `${names.get(row.driverId)} ${row.retired === DISQUALIFIED ? "was disqualified" : "did not finish"}.`
               : `${names.get(row.driverId)} finished ${ordinal(row.position)}.`,
           )
           .join(" ")}{" "}
