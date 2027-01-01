@@ -4,6 +4,7 @@ import { possibleRepair } from "../sim/repairs.ts";
 import { isLegal, timePlan } from "../sim/strategy.ts";
 import { ALL_COMPOUNDS } from "../sim/tires.ts";
 import type { Compound, Stint } from "../sim/types.ts";
+import { asSeen, isUnsettled } from "./conditions.ts";
 import {
   answer,
   callIn,
@@ -19,8 +20,12 @@ import { raceForecast } from "./weather-outlook.ts";
 // What each way to settle a question of strategy leads to. An order is tried on
 // a copy of the race, so what is shown is what the driver goes on to do.
 
-/** Fewer seconds than this are too close to call. */
-export const CLEARLY = 1;
+/**
+ * Fewer seconds than this are too close to call. With rain about or a damp
+ * track, every estimate is rough.
+ */
+export const closeCall = (race: LiveRace): number =>
+  isUnsettled(race) ? 5 : 1;
 
 /** Seconds a lap that a flat tire costs. */
 const FLAT_TIRE = 7;
@@ -52,7 +57,7 @@ function compare(
   const { wounds, puncture } =
     race.clock >= race.lapEnd ? carOf(race, driverId) : car;
   const saves = underSafetyCar(race) ? track.pitLoss / 2 : 0;
-  const { wetness } = raceForecast(state);
+  const { wetness } = raceForecast(asSeen(race));
   const now = {
     lap: lap - 1,
     wear: car.tireWear,
@@ -162,7 +167,7 @@ export function weighCall(
   const among = weigh(stops.map((s) => s.plan));
   const best = stops[among.indexOf(quickest(among))];
   const [, gain] = weigh([wanted.plan, best.plan]);
-  if (best === wanted || gain.gain < CLEARLY) {
+  if (best === wanted || gain.gain < closeCall(race)) {
     const [a, b] = weigh([stay, wanted.plan]);
     return { stay: a, wanted: b, better: null };
   }

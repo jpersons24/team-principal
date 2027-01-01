@@ -1,6 +1,12 @@
 import { expectedWetStints } from "../sim/race.ts";
 import type { RaceSetup, RaceState } from "../sim/race-types.ts";
-import { gaussian, rngFor } from "../sim/rng.ts";
+import {
+  chanceUnseen,
+  rainAhead,
+  rainStops,
+  readTrack,
+  type RainAhead,
+} from "../sim/forecast.ts";
 import {
   bestCompoundClass,
   INTERMEDIATE_LIMIT,
@@ -10,7 +16,7 @@ import {
   chanceOfRainLater,
   createWeather,
   nextWetness,
-  type LapWeather,
+  rainNow,
 } from "../sim/weather.ts";
 
 export type Sky = "No rain" | "Light rain" | "Rain" | "Heavy rain";
@@ -21,9 +27,13 @@ export function skyFor(rain: number): Sky {
   return rain < 0.75 ? "Rain" : "Heavy rain";
 }
 
+export type TrackTires = "wet" | "intermediate" | "slicks";
+
 export interface TrackPhase {
   /** The tires it calls for. */
-  tires: "wet" | "intermediate" | "slicks";
+  tires: TrackTires;
+  /** Laps on which it may already call for these instead. */
+  orTires?: TrackTires;
   endLap: number;
 }
 
@@ -32,6 +42,8 @@ export interface SkyPhase {
   sky: Sky;
   /** Percent, for rain that may not come. Null if there is no such doubt. */
   chance: number | null;
+  /** Laps on which the rain could start or stop. Nobody knows which one. */
+  edge?: "starts" | "stops";
   endLap: number;
 }
 
@@ -41,63 +53,8 @@ export interface Forecast {
   track: TrackPhase[];
 }
 
-interface Spell {
-  from: number;
-  to: number;
-  rain: number;
-  /** Percent. */
-  chance: number;
-}
-
-/** Real rain that the forecast sees from the start of the race. */
-const SEEN_EARLY = 0.85;
-/** Dry races with rain in the forecast. */
-const FALSE_ALARMS = 0.25;
-/** By this many laps ahead, the rain radar knows if it will really come. */
-const RADAR_LAPS = 8;
-
-/** The chance of rain, given that the forecast does or does not show any. */
-function chanceGiven(before: number, shown: boolean): number {
-  const real = before * (shown ? SEEN_EARLY : 1 - SEEN_EARLY);
-  const not = (1 - before) * (shown ? FALSE_ALARMS : 1 - FALSE_ALARMS);
-  return Math.round((real / (real + not)) * 100);
-}
-
-/**
- * Rain that has yet to start, as the forecast has it. It can be laps off or
- * not come at all, and gets better as the time comes closer.
- */
-function rainToCome(
-  { seed, track }: RaceSetup,
-  weather: LapWeather[],
-  lap: number,
-): Spell | null {
-  const { laps } = track;
-  const rng = rngFor(seed, 300);
-  const [seen, start, length, hard] = [rng(), rng(), rng(), rng()];
-  const [early, long, wet] = [gaussian(rng), gaussian(rng), gaussian(rng)];
-  const chance = chanceGiven(chanceOfRainLater(track), true);
-
-  const first = weather.findIndex((w) => w.rain > 0);
-  if (first < 0) {
-    const from = 1 + Math.floor(start * (laps - 2));
-    if (seen > FALSE_ALARMS || from - lap <= RADAR_LAPS) return null;
-    const to = Math.min(laps, from + Math.floor(6 + length * laps * 0.6));
-    return { from, to, rain: 0.25 + hard * 0.75, chance };
-  }
-  if (first <= lap) return null;
-  const near = first - lap <= RADAR_LAPS;
-  if (!near && seen > SEEN_EARLY) return null;
-  const last = weather.findLastIndex((w) => w.rain > 0);
-  const from = Math.min(
-    laps,
-    Math.max(lap + 1, Math.round(first + early * 0.12 * (first - lap))),
-  );
-  const guess = last === laps ? laps : last + long * 0.12 * (last - lap);
-  const to = Math.min(laps, Math.max(from + 2, Math.round(guess)));
-  const rain = Math.min(1, Math.max(0.2, weather[first].rain + wet * 0.12));
-  return { from, to, rain, chance: near ? 90 : chance };
-}
+/** Percent. Rain this likely counts when plans are compared. */
+const LIKELY = 65;
 
 const tiresFor = (wetness: number): TrackPhase["tires"] => {
   const best = bestCompoundClass(wetness);
@@ -129,11 +86,47 @@ const phasesOf = (wetness: number[]): TrackPhase[] => {
   return phases;
 };
 
+/** How many laps out a change of the track can be, this far ahead. */
+const doubtAt = (away: number) => 1 + Math.round(Math.max(0, away) * 0.15);
+
+/** The same phases, with laps of doubt around every change. */
+export function soften(phases: TrackPhase[], now: number): TrackPhase[] {
+  const laps = phases.at(-1)!.endLap;
+  const byLap = Array<Omit<TrackPhase, "endLap">>(laps + 1);
+  let from = 1;
+  for (const { tires, endLap } of phases) {
+    byLap.fill({ tires }, from, endLap + 1);
+    from = endLap + 1;
+  }
+  phases.slice(0, -1).forEach(({ tires, endLap }, i) => {
+    const doubt = doubtAt(endLap - now);
+    const orTires = phases[i + 1].tires;
+    const first = Math.max(1, endLap - doubt + 1);
+    byLap.fill({ tires, orTires }, first, Math.min(laps, endLap + doubt) + 1);
+  });
+  const soft: TrackPhase[] = [];
+  for (let lap = 1; lap <= laps; lap++) {
+    const { tires, orTires } = byLap[lap];
+    const last = soft.at(-1);
+    if (last && last.tires === tires && last.orTires === orTires) {
+      last.endLap = lap;
+    } else {
+      soft.push({ ...byLap[lap], endLap: lap });
+    }
+  }
+  return soft;
+}
+
 /** Adds a part of the race, or makes the last one longer if it is the same. */
 function addSky(skies: SkyPhase[], next: SkyPhase): void {
   const last = skies.at(-1);
   if (next.endLap <= (last?.endLap ?? 0)) return;
-  if (last && last.sky === next.sky && last.chance === next.chance) {
+  if (
+    last &&
+    last.sky === next.sky &&
+    last.chance === next.chance &&
+    last.edge === next.edge
+  ) {
     last.endLap = next.endLap;
   } else {
     skies.push(next);
@@ -141,56 +134,86 @@ function addSky(skies: SkyPhase[], next: SkyPhase): void {
 }
 
 /** Dry until the rain that may come, and dry again after it. */
-function addRest(skies: SkyPhase[], spell: Spell | null, laps: number): void {
+function addRest(skies: SkyPhase[], ahead: RainAhead | null, laps: number) {
   const dryUntil = (endLap: number) =>
     addSky(skies, { sky: "No rain", chance: null, endLap });
-  if (spell) {
-    const { from, to, rain, chance } = spell;
+  if (ahead) {
+    const { from, latest, to, rain, chance } = ahead;
+    const sky = skyFor(rain);
     dryUntil(from - 1);
-    addSky(skies, { sky: skyFor(rain), chance, endLap: to });
+    addSky(skies, { sky, chance, edge: "starts", endLap: latest });
+    addSky(skies, { sky, chance, endLap: to });
   }
   dryUntil(laps);
 }
 
+/** Rain that is falling, until some lap in a window. */
+function addRainStop(
+  skies: SkyPhase[],
+  sky: Sky,
+  { from, latest }: { from: number; latest: number },
+): void {
+  addSky(skies, { sky, chance: null, endLap: from - 1 });
+  addSky(skies, { sky, chance: null, edge: "stops", endLap: latest });
+}
+
 interface Expected extends Forecast {
-  /** On each lap, counting only rain that is all but sure to come. */
+  /**
+   * How wet the player's crew takes the track to be on each lap, counting only
+   * rain that is likely to come.
+   */
   wetness: number[];
 }
 
-/** The forecast during a race, from the lap the leader is on. */
-export function raceForecast({ setup, weather, lap }: RaceState): Expected {
+const playersEntry = ({ entries, playerDriverIds }: RaceSetup) =>
+  entries.find((e) => playerDriverIds?.includes(e.driver.id)) ?? entries[0];
+
+/** The forecast during a race, after the given lap. */
+export function raceForecast(state: RaceState): Expected {
+  const { setup, weather, lap } = state;
   const { laps } = setup.track;
-  const now = weather[lap];
-  const spell = rainToCome(setup, weather, lap);
+  const falling = rainNow(weather[lap]);
+  const ahead = rainAhead(setup, weather, lap);
   const skies: SkyPhase[] = [];
+  // Rain that comes and goes in strength is one shower on the timeline.
+  const past = weather.slice(1, lap + 1).filter((w) => w.rain > 0);
+  const average = past.reduce((sum, w) => sum + w.rain, 0) / past.length;
   for (let n = 1; n <= lap; n++) {
-    addSky(skies, { sky: skyFor(weather[n].rain), chance: null, endLap: n });
+    const sky = weather[n].rain > 0 ? skyFor(average) : "No rain";
+    addSky(skies, { sky, chance: null, endLap: n });
   }
   let until = 0;
-  if (now.rain > 0) {
-    // The guess from the grid slowly gives way to the truth.
-    const last = weather.findLastIndex((w) => w.rain > 0);
-    const guess = weather[0].rain > 0 ? weatherOutlook(setup).rainUntil : last;
-    const known = lap / Math.max(1, last);
-    until = Math.max(lap + 1, Math.round(guess + (last - guess) * known));
-    until = Math.min(laps, until);
-    addSky(skies, { sky: skyFor(now.rain), chance: null, endLap: until });
+  if (falling > 0) {
+    const guess = weather[0].rain > 0 ? weatherOutlook(setup).rainUntil : null;
+    const stop = rainStops(setup, weather, lap, guess);
+    until = Math.round((stop.from + stop.latest) / 2);
+    addRainStop(skies, skyFor(falling), stop);
   }
-  addRest(skies, spell, laps);
+  addRest(skies, ahead, laps);
 
-  const wetness = (counted: Spell | null) =>
-    trackAhead(now.wetness, lap, laps, (n) => {
-      if (n <= until) return now.rain;
-      return counted && n >= counted.from && n <= counted.to ? counted.rain : 0;
-    });
-  const seen = (list: number[]) =>
-    list.map((value, n) => (n < lap ? weather[n].wetness : value));
+  const entry = playersEntry(setup);
+  const seen = weather
+    .slice(0, lap + 1)
+    .map((_, n) => readTrack(state, entry, n));
+  const wetness = (counted: RainAhead | null) => [
+    ...seen,
+    ...trackAhead(seen[lap], lap, laps, (n) => {
+      if (n <= until) return falling;
+      return counted && n >= startOf(counted) && n <= counted.to
+        ? counted.rain
+        : 0;
+    }).slice(lap + 1),
+  ];
   return {
     skies,
-    track: phasesOf(seen(wetness(spell))),
-    wetness: seen(wetness(spell && spell.chance >= 80 ? spell : null)),
+    track: soften(phasesOf(wetness(ahead)), lap),
+    wetness: wetness(ahead && ahead.chance >= LIKELY ? ahead : null),
   };
 }
+
+/** The middle of the laps on which rain may start. */
+const startOf = ({ from, latest }: RainAhead) =>
+  Math.round((from + latest) / 2);
 
 export interface WeatherOutlook extends Forecast {
   /** The sky at the start. */
@@ -234,24 +257,30 @@ export function weatherOutlook(setup: RaceSetup): WeatherOutlook {
   if (wetUntil < track.laps) {
     phases.push({ tires: "slicks", endLap: track.laps });
   }
-  const spell = wetUntil > 0 ? null : rainToCome(setup, weather, 0);
+  const ahead = wetUntil > 0 ? null : rainAhead(setup, weather, 0);
   const skies: SkyPhase[] = [];
-  if (rainUntil > 0) {
+  if (rainUntil === track.laps) {
     addSky(skies, { sky: skyFor(rain), chance: null, endLap: rainUntil });
+  } else if (rainUntil > 0) {
+    const doubt = doubtAt(rainUntil);
+    addRainStop(skies, skyFor(rain), {
+      from: Math.max(1, rainUntil - doubt),
+      latest: Math.min(track.laps, rainUntil + doubt),
+    });
   }
-  addRest(skies, spell, track.laps);
+  addRest(skies, ahead, track.laps);
   const wetLaps = trackAhead(0, 0, track.laps, (n) =>
-    spell && n >= spell.from && n <= spell.to ? spell.rain : 0,
+    ahead && n >= startOf(ahead) && n <= ahead.to ? ahead.rain : 0,
   );
   return {
     sky: skyFor(rain),
     rainUntil,
     skies,
-    track: spell ? phasesOf(wetLaps) : phases,
+    track: soften(ahead ? phasesOf(wetLaps) : phases, 0),
     chanceOfRain:
       wetUntil > 0
         ? null
-        : (spell?.chance ?? chanceGiven(chanceOfRainLater(track), false)),
+        : (ahead?.chance ?? chanceUnseen(chanceOfRainLater(track))),
     phases,
     wetness: expectedWetness(wetness, rainUntil, phases, track.laps),
   };

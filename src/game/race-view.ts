@@ -1,11 +1,8 @@
 import type { RaceCar } from "../sim/race-types.ts";
 import { isWorthwhile, lossAfter, type DamagedPart } from "../sim/repairs.ts";
 import { createReport, replan, SWAP_GAP } from "../sim/race.ts";
-import {
-  bestCompoundClass,
-  INTERMEDIATE_LIMIT,
-  SLICKS_LIMIT,
-} from "../sim/tires.ts";
+import { readTrack } from "../sim/forecast.ts";
+import { bestCompoundClass } from "../sim/tires.ts";
 import type {
   Compound,
   Pace,
@@ -13,13 +10,13 @@ import type {
   ResultRow,
   Stint,
 } from "../sim/types.ts";
-import { nextWetness } from "../sim/weather.ts";
 import {
   fastestRest,
   nextRejoin,
   type FastestFromHere,
   type Rejoin,
 } from "./fastest.ts";
+import { asSeen, describeConditions, type Conditions } from "./conditions.ts";
 import { checkPlan, stopsByStyle } from "./pit-advice.ts";
 import { MOST_STINTS } from "./plan-editor.ts";
 import {
@@ -47,12 +44,7 @@ import {
   type DecisionCard,
   type RaceMessage,
 } from "./race-messages.ts";
-import {
-  raceForecast,
-  skyFor,
-  type Forecast,
-  type Sky,
-} from "./weather-outlook.ts";
+import { raceForecast, type Forecast } from "./weather-outlook.ts";
 
 export interface BoardRow {
   driverId: string;
@@ -155,21 +147,6 @@ export interface BoxCard extends ComingStop {
   thisLap: boolean;
   /** The call can still be taken back. */
   canCancel: boolean;
-}
-
-type TireKind = "slicks" | "intermediate" | "wet";
-
-export interface Conditions {
-  sky: Sky;
-  /** Percent. 0 is standing water. */
-  dryness: number;
-  trend: "drying" | "wetter" | "steady";
-  /** The quickest tires on the track as it is now. */
-  best: TireKind;
-  /** When other tires become quicker, if the weather stays as it is. */
-  change: { to: TireKind; lap: number } | null;
-  /** The part of the dryness scale that suits each kind, wettest first. */
-  zones: { tires: TireKind; share: number }[];
 }
 
 export interface RaceView {
@@ -389,54 +366,12 @@ export function raceView(race: LiveRace): RaceView {
           ? "safety-car"
           : "green",
     conditions: describeConditions(race),
-    forecast: raceForecast(state),
+    forecast: raceForecast(asSeen(race)),
     board,
     drivers,
     messages: raceMessages(race),
     decisions: openDecisions(race).map((i) => describeDecision(race, i)),
     results: race.over ? createReport(state).results : null,
-  };
-}
-
-const kindFor = (wetness: number): TireKind => {
-  const best = bestCompoundClass(wetness);
-  return best === "dry" ? "slicks" : best;
-};
-
-const ZONES: Conditions["zones"] = [
-  { tires: "wet", share: 1 - INTERMEDIATE_LIMIT },
-  { tires: "intermediate", share: INTERMEDIATE_LIMIT - SLICKS_LIMIT },
-  { tires: "slicks", share: SLICKS_LIMIT },
-];
-
-/** What can be seen from the pit wall. Rain yet to start or stop is unknown. */
-function describeConditions(race: LiveRace): Conditions {
-  const { state } = race;
-  const { rain, wetness } = state.conditions.at(-1)!;
-  const next = nextWetness(wetness, rain);
-  const best = kindFor(wetness);
-
-  let change: Conditions["change"] = null;
-  let ahead = next;
-  for (let lap = state.lap + 1; lap <= state.setup.track.laps; lap++) {
-    if (kindFor(ahead) !== best) {
-      change = { to: kindFor(ahead), lap };
-      break;
-    }
-    ahead = nextWetness(ahead, rain);
-  }
-  return {
-    sky: skyFor(rain),
-    dryness: Math.round((1 - wetness) * 100),
-    trend:
-      Math.abs(next - wetness) < 0.005
-        ? "steady"
-        : next < wetness
-          ? "drying"
-          : "wetter",
-    best,
-    change,
-    zones: ZONES,
   };
 }
 
@@ -488,9 +423,9 @@ function pitWall(race: LiveRace, car: RaceCar, place: Place) {
 }
 
 /** The strategist's pick for a stop that is not in the plan. */
-function freshTires({ state }: LiveRace, car: RaceCar): Compound {
-  const { wetness } = state.weather[state.lap];
-  const best = bestCompoundClass(wetness);
+function freshTires(race: LiveRace, car: RaceCar): Compound {
+  const state = asSeen(race);
+  const best = bestCompoundClass(readTrack(state, car.entry, state.lap));
   if (best !== "dry") return best;
   const lap = Math.min(state.lap, state.setup.track.laps - 1);
   return replan({ ...state, lap }, car, car.plan.style, null).stints[0]

@@ -714,42 +714,83 @@ describe("gaps between cars", () => {
 });
 
 describe("weather and track", () => {
-  it("says when slicks will be quicker, once the rain has stopped", () => {
+  const wetRaces = Array.from({ length: 160 }, (_, i) => i + 1).filter((n) =>
+    createWeather(n, setup(n, n % 23).track).some((w) => w.rain > 0),
+  );
+
+  it("shows rain only once it falls, partway around a lap", () => {
     let checked = 0;
-    for (let seed = 1; seed <= 120; seed++) {
+    for (const seed of wetRaces.slice(0, 30)) {
       const race = startRace(setup(seed, seed % 23), {});
-      const { weather, setup: s } = race.state;
-      if (weather[0].wetness < 0.3) continue;
-      play(race, 40, () => {
-        const { conditions } = raceView(race);
-        const { lap } = race.state;
-        const now = weather[lap];
-        expect(conditions.dryness).toBe(Math.round((1 - now.wetness) * 100));
-        if (now.rain > 0 || conditions.change?.to !== "slicks") return;
-        const dryLap = weather.findIndex(
-          (w, i) => i > lap && w.wetness < 0.185,
-        );
-        expect(conditions.change.lap).toBe(dryLap);
-        expect(conditions.trend).toBe("drying");
-        expect(dryLap).toBeLessThanOrEqual(s.track.laps);
-        checked++;
+      const { weather } = race.state;
+      const first = weather.findIndex((w) => w.rain > 0);
+      if (first < 1) continue;
+      const { at } = weather[first].change!;
+      play(race, 9, () => {
+        if (race.state.lap > first) return;
+        const [leader] = race.state.order;
+        const around = placeOf(race, leader).distance;
+        const { conditions, messages, forecast } = raceView(race);
+        const told = messages.some((m) => m.text.includes("drops of rain"));
+        if (around < first - 1 + at - 0.01) {
+          expect(conditions).toMatchObject({
+            sky: "No rain",
+            look: "Dry",
+            trend: "steady",
+            range: [100, 100],
+            suits: ["slicks"],
+            soon: null,
+          });
+          expect(told).toBe(false);
+          // Nothing but the forecast, which never names the lap.
+          expect(
+            forecast.skies.every((s) => s.sky === "No rain" || s.chance),
+          ).toBe(true);
+        } else if (around > first - 1 + at + 0.01) {
+          expect(conditions.sky).not.toBe("No rain");
+          expect(told).toBe(true);
+          checked++;
+        }
       });
     }
-    expect(checked).toBeGreaterThan(10);
+    expect(checked).toBeGreaterThan(5);
   });
 
-  it("does not give away rain that has yet to come", () => {
-    const seed = Array.from({ length: 400 }, (_, i) => i + 1).find((n) => {
-      const { weather } = startRace(setup(n), {}).state;
-      return weather[0].wetness === 0 && weather.some((w) => w.rain > 0);
-    })!;
-    expect(raceView(startRace(setup(seed), {})).conditions).toMatchObject({
-      sky: "No rain",
-      dryness: 100,
-      trend: "steady",
-      best: "slicks",
-      change: null,
-    });
+  it("gives a judgment of a wet track, not a measurement", () => {
+    let [views, covered, unsure] = [0, 0, 0];
+    for (const seed of wetRaces.slice(0, 30)) {
+      const race = startRace(setup(seed, seed % 23), {});
+      play(race, 60, () => {
+        const { conditions } = raceView(race);
+        const { wetness } = race.state.weather[race.state.lap];
+        const [from, to] = conditions.range;
+        if (wetness < 0.05 || from === to) return;
+        views++;
+        expect(to - from).toBeGreaterThanOrEqual(2);
+        const dry = (1 - wetness) * 100;
+        if (dry >= from - 5 && dry <= to + 5) covered++;
+        if (conditions.suits.length > 1) unsure++;
+      });
+    }
+    expect(views).toBeGreaterThan(100);
+    // Usually about right, sometimes wrong, and often too close to call.
+    expect(covered / views).toBeGreaterThan(0.7);
+    expect(covered / views).toBeLessThan(0.99);
+    expect(unsure / views).toBeGreaterThan(0.1);
+  });
+
+  it("lets the player compare lap times on different tires", () => {
+    let both = 0;
+    for (const seed of wetRaces.slice(0, 30)) {
+      const race = startRace(setup(seed, seed % 23), {});
+      play(race, 60, () => {
+        const { pace } = raceView(race).conditions;
+        const times = pace.map((p) => p.time);
+        expect(times).toEqual(times.toSorted((a, b) => a - b));
+        if (pace.length > 1) both++;
+      });
+    }
+    expect(both).toBeGreaterThan(10);
   });
 });
 

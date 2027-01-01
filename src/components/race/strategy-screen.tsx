@@ -126,7 +126,7 @@ export function StrategyScreen({
             ? `The track is wet, so everyone starts on ${TIRE_NAMES[startTires]}. ${
                 wetUntil === track.laps
                   ? "Your strategist expects it to stay wet to the end."
-                  : `Your strategist expects it to be dry around lap ${wetUntil}.`
+                  : `Your strategist thinks it could suit slicks around lap ${wetUntil}, give or take a few laps.`
               }`
             : `Dry start, with a ${outlook.chanceOfRain}% chance of rain during the race.`}
         </p>
@@ -154,8 +154,8 @@ export function StrategyScreen({
           />
           <p className={styles.muted}>
             {outlook.chanceOfRain === null
-              ? "This is your strategist’s forecast, so the track may dry sooner or later than shown. If it does, the stops can move with it."
-              : "A forecast can be a few laps off, and rain with a percentage may not come at all. The plans are for a dry race; if rain comes, your strategist makes a new one."}
+              ? "This is your strategist’s best guess. Where the colors fade into each other, the change could come on any of those laps. If the track dries sooner or later, the stops can move with it."
+              : "Where the colors fade into each other, rain could start or stop on any of those laps. It can also miss the forecast, and rain with a percentage may not come at all. The plans are for a dry race; if rain comes, your strategist makes a new one."}
           </p>
         </div>
         <section className={styles.fastest}>

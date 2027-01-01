@@ -9,6 +9,7 @@ import { timePlan, type TimedPlan } from "../sim/strategy.ts";
 import { isWorthwhile, possibleRepair } from "../sim/repairs.ts";
 import { rejoinAfter } from "../sim/traffic.ts";
 import type { PlanStyle, RacePlan, Stint } from "../sim/types.ts";
+import { asSeen, isUnsettled } from "./conditions.ts";
 import {
   carOf,
   comingStop,
@@ -84,6 +85,8 @@ export interface FastestFromHere {
   text: string;
   /** Seconds the driver's own plan should lose to it. */
   slower: number;
+  /** Nobody can put a number on it while the track is changing. */
+  unsure: boolean;
 }
 
 /** Where a stop should put a driver. */
@@ -121,7 +124,7 @@ export function fastestRest(
   const coming = comingStop(race, driverId);
   if (lap >= track.laps || (coming?.called && coming.lap >= lap)) return null;
 
-  const { wetness } = raceForecast(race.state);
+  const { wetness } = raceForecast(asSeen(race));
   const saves = underSafetyCar(race) ? track.pitLoss / 2 : 0;
   const key = [lap, car.compound, car.tireWear, saves, wetness].join();
   let found = known.get(car);
@@ -142,6 +145,7 @@ export function fastestRest(
   return {
     text: inWords(best.stints, lap),
     slower: Math.max(0, Math.round(own - best.seconds)),
+    unsure: isUnsettled(race),
   };
 }
 
