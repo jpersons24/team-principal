@@ -5,7 +5,7 @@ A Formula One team management game. The full design and build plan are in
 
 ## Run it
 
-You need Node 22.12 or newer.
+You need Node 22, version 22.12 or newer.
 
 ```sh
 npm install
@@ -29,6 +29,26 @@ Then open http://localhost:3000.
 - `--seed 7` picks the season; the same seed always gives the same results
 - `--race 10` shows one race in detail
 - `--stats 20` runs 20 seasons and prints averages, for checking the balance
+
+## Put it online
+
+The site runs on [Vercel](https://vercel.com), which builds it straight from
+GitHub. `vercel.json` has the build settings, and `engines` in `package.json`
+picks the Node version. Saves stay in each player's browser for now, so there are
+no keys or other settings to add.
+
+To connect it, once:
+
+1. Sign in to Vercel with GitHub, choose **Add New > Project** and import this
+   repository. Give Vercel access to it if it is not in the list.
+2. Leave the settings as they are and choose **Deploy**.
+
+After that, every merge to `main` updates the live site, and every pull request
+gets a preview address of its own. Each address has separate saves, as they
+belong to the browser and the address.
+
+If a release goes wrong, open the last good deployment in Vercel and choose
+**Instant Rollback**.
 
 ## Folders
 
