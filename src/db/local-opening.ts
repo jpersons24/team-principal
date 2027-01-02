@@ -13,17 +13,24 @@ export interface StoredOpening {
 const isTextOrNull = (value: unknown) =>
   value === null || typeof value === "string";
 
-const store = createLocalStore<StoredOpening>(
-  "team-principal:opening:v1",
-  ({ opening, started }) =>
+function isOpening(value: unknown): value is StoredOpening {
+  const { opening, started } = (value ?? {}) as Partial<StoredOpening>;
+  return (
     typeof started === "boolean" &&
-    Number.isInteger(opening.seed) &&
+    opening !== undefined &&
+    Number.isInteger(opening?.seed) &&
     typeof opening.teamName === "string" &&
     [opening.sponsor, opening.engine, opening.director].every(isTextOrNull) &&
     Array.isArray(opening.drivers) &&
     opening.drivers.length === 2 &&
     opening.drivers.every(isTextOrNull) &&
-    [null, 0, 1].includes(opening.numberOne),
+    [null, 0, 1].includes(opening.numberOne)
+  );
+}
+
+const store = createLocalStore<StoredOpening>(
+  "team-principal:opening:v1",
+  (value) => (isOpening(value) ? value : null),
 );
 
 export const saveOpening = store.write;

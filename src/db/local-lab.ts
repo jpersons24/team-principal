@@ -24,17 +24,16 @@ export interface LabRun {
 /** Older runs make way for new ones. */
 export const MOST_RUNS = 30;
 
-const store = createLocalStore<LabRun[]>(
-  "team-principal:lab:v1",
-  Array.isArray,
-  (runs) =>
-    runs
-      .filter((run) => run?.id && run.summary?.metrics && run.summary.teams)
-      .map((run) => ({
-        ...run,
-        settings: cleanSettings(run.settings),
-        batch: cleanBatch(run.batch),
-      })),
+const store = createLocalStore<LabRun[]>("team-principal:lab:v1", (value) =>
+  Array.isArray(value)
+    ? (value as LabRun[])
+        .filter((run) => run?.id && run.summary?.metrics && run.summary.teams)
+        .map((run) => ({
+          ...run,
+          settings: cleanSettings(run.settings),
+          batch: cleanBatch(run.batch),
+        }))
+    : null,
 );
 
 export const useRuns = store.useValue;
@@ -58,11 +57,11 @@ export interface LabDraft {
 
 const draft = createLocalStore<LabDraft>(
   "team-principal:lab-draft:v1",
-  (value) => typeof value === "object",
-  ({ settings, batch }) => ({
-    settings: cleanSettings(settings),
-    batch: cleanBatch(batch),
-  }),
+  (value) => {
+    if (typeof value !== "object" || value === null) return null;
+    const { settings, batch } = value as LabDraft;
+    return { settings: cleanSettings(settings), batch: cleanBatch(batch) };
+  },
 );
 
 export const useDraft = draft.useValue;

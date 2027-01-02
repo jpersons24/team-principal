@@ -144,6 +144,8 @@ export interface LiveRace {
   legs: Record<string, Leg[]>;
   /** Orders for the lap after the latest one worked out. */
   queued: Orders;
+  /** The orders each lap was run with, first lap first. */
+  orders: Orders[];
   /** The last few laps, by lap. */
   past: Map<number, PastLap>;
   /** When the winner took the flag. */
@@ -180,6 +182,7 @@ export function startRace(
     lapEnd: 0,
     legs: Object.fromEntries(state.cars.map((c) => [c.entry.driver.id, []])),
     queued: noOrders(),
+    orders: [],
     past: new Map(),
     wonAt: null,
     over: false,
@@ -212,6 +215,7 @@ function runLap(race: LiveRace, orders: Orders): void {
   advanceLap(state, orders);
   race.past.set(state.lap, { before, orders, planned: state.planned });
   race.past.delete(state.lap - LAPS_KEPT);
+  race.orders[state.lap - 1] = orders;
 
   race.lapEnd =
     state.order[0]?.totalTime ??
@@ -440,6 +444,7 @@ export function tryOut(
       Object.entries(race.legs).map(([id, legs]) => [id, [...legs]]),
     ),
     queued: structuredClone(race.queued),
+    orders: [...race.orders],
     past: new Map(past),
   };
   change(copy);

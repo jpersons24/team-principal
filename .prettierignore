@@ -2,7 +2,10 @@
 node_modules
 out
 build
+playwright-report
+test-results
 package-lock.json
 next-env.d.ts
 AGENTS.md
 docs/design-doc.md
+src/game/fixtures
