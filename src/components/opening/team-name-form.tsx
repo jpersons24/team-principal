@@ -5,7 +5,7 @@ import { STARTING_BUDGET } from "@/data/economy";
 import { formatMoney } from "@/game/money";
 import { teamNameProblem } from "@/game/opening";
 import { Backdrop } from "../campus/backdrop";
-import { CampusMap } from "../campus/campus-map";
+import { CampusView } from "../campus-3d/campus-view";
 import styles from "../game.module.css";
 
 export function TeamNameForm({
@@ -21,7 +21,11 @@ export function TeamNameForm({
       <Backdrop sky="dusk" />
       <main className={`${styles.title} ${styles.withCampus}`}>
         <div className={styles.titleCampus} inert aria-hidden>
-          <CampusMap labels={false} teamName={name || "Your team"} />
+          <CampusView
+            sky="dusk"
+            labels={false}
+            teamName={name || "Your team"}
+          />
         </div>
         <h1>Team Principal</h1>
         <p className={styles.lead}>
