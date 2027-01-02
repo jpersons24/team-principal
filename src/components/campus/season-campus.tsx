@@ -45,7 +45,7 @@ import { FACILITY_IN, levelsOf, type BuildingId } from "./buildings";
 import { CampusLayout, DEPARTMENTS } from "./campus-layout";
 import { CarBlueprint } from "./car-blueprint";
 import { FacilityPanel, facilityStatus } from "./facility-panel";
-import { longDate, NextRace, RaceArt } from "./next-race";
+import { longDate, NextRace } from "./next-race";
 import { partName, PartsPanel } from "./parts-panel";
 import { SeasonArt, SeasonReview } from "./season-review";
 import { Schedule } from "./schedule";
@@ -644,11 +644,7 @@ export function SeasonCampus({
         `Race ${save.racesCompleted + 1} of ${CALENDAR_2026.length} | ${longDate(race.date, save.season)}`
       }
       mapArt={
-        race ? (
-          <RaceArt save={save} />
-        ) : (
-          <SeasonArt place={table.place} teams={table.teams.length} />
-        )
+        !race && <SeasonArt place={table.place} teams={table.teams.length} />
       }
       mapExtra={
         race ? (

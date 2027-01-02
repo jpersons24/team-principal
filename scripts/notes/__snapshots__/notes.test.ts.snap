@@ -1,0 +1,912 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the notes on how the game works > has the numbers it was written for: After Each Race 1`] = `""`;
+
+exports[`the notes on how the game works > has the numbers it was written for: Car Development 1`] = `
+"| Part | Raises | Gain | Cost | Research | Races | Risk |
+| --- | --- | --- | --- | --- | --- | --- |
+| Front wing | aero | 1.5 | $700K | 10 | 1 | 15% |
+| Rear wing | aero | 1.8 | $850K | 12 | 2 | 15% |
+| Sidepods | aero | 2.8 | $1.4M | 20 | 3 | 25% |
+| Floor | aero | 4.5 | $2.1M | 30 | 4 | 35% |
+| Engine update | engine | 2.5 | $1.75M | 25 | 3 | 10% |
+| Cooling | reliability | 3 | $1.05M | 15 | 2 | 15% |
+| Gearbox | reliability | 5 | $1.4M | 20 | 3 | 20% |
+parts.AGAIN.gain = 0.85
+parts.DIRECTOR_PARTS.gain = 0.006
+parts.WORKSHOP.better.gain = 1.2
+parts.WORKSHOP.better.level = 3
+parts.BASIC_CAR.aero = 62
+parts.BASIC_CAR.engine = 85
+parts.BASIC_CAR.reliability = 73
+P(gparts.roomLeft("aero",62)) = 100%
+P(gparts.roomLeft("aero",70)) = 86%
+P(gparts.roomLeft("aero",80)) = 67%
+P(gparts.roomLeft("aero",90)) = 43%
+P(gparts.roomLeft("aero",95)) = 26%
+P(parts.AGAIN.cost) = 30%
+P(parts.DEARER.aero,1) = 2.5%
+P(parts.DEARER.reliability,1) = 2.5%
+P(parts.DEARER.engine) = 4%
+P(-parts.AFTER_FAILURE.cost) = 20%
+S(parts.AFTER_FAILURE.risk*100) = −8
+S(-parts.DIRECTOR_PARTS.risk*100) = −0.4
+S(parts.MOOD_RISK.happy*100) = −3
+S(parts.MOOD_RISK.unhappy*100) = +5
+S(parts.RUSH.risk*100) = +15
+parts.WORKSHOP.safer.level = 4
+parts.WORKSHOP.safer.risk = 0.5
+fac.SIMULATOR.parts.risk = 0.7
+P(parts.RISK_LIMITS[0]) = 3%
+P(parts.RISK_LIMITS[1]) = 60%
+P(parts.RUSH.races) = 50%
+parts.RUSH.cost = 1.5
+F(parts.RUSH.risk*100) = 15
+-mor.DEVELOPMENT_MORALE.rushing = 6
+parts.WORKSHOP.projects.most = 2
+parts.WORKSHOP.projects.level = 2
+parts.WORKSHOP.faster.from = 3
+parts.WORKSHOP.faster.level = 1
+parts.EXPERIENCE.race = 0.04
+parts.EXPERIENCE.success = 0.4
+parts.EXPERIENCE.failure = 0.25
+P(winter.CAR_KEEPS) = 50%
+-mor.DEVELOPMENT_MORALE.idle = 1"
+`;
+
+exports[`the notes on how the game works > has the numbers it was written for: Code Map 1`] = `""`;
+
+exports[`the notes on how the game works > has the numbers it was written for: Driver Contracts and Swaps 1`] = `
+"| Type | Good | Bad | Salary for a season | Seasons |
+| --- | --- | --- | --- | --- |
+| Raw rookie | Cheap, with room to grow | Makes mistakes | $600K to $1.2M | 2 |
+| Backed driver | Brings sponsor money | Off the pace | pays you $3M to $4.5M | 1 |
+| Steady veteran | Reliable, with good feedback | Little left to improve | $2.4M to $3.4M | 1 |
+| All-rounder | Solid at everything | No standout skill | $2.8M to $3.8M | 2 |
+| Fallen star | The quickest you can sign | Expensive, and easily unhappy | $6M to $8M | 1 |
+M(winter.SALARY.base) = $900K
+winter.SALARY.from = 72
+winter.SALARY.growth = 0.22
+[72,75,78,81,84].map(a=>M(Math.round(winter.SALARY.base*Math.exp((a-winter.SALARY.from)*winter.SALARY.growth)/1e5)*1e5)).join(" | ") = $900K | $1.7M | $3.4M | $6.5M | $12.6M
+winter.YOUNG.upTo = 24
+P(winter.YOUNG.share) = 50%
+winter.STAR_FROM = 79
+M(4e5) = $400K
+winter.BACKED_UP_TO = 75.5
+P(eco.NUMBER_ONE_DISCOUNT) = 20%
+P(eco.NUMBER_ONE_DISCOUNT) = 20%
+S(eco.NUMBER_ONE_TEAMMATE_MORALE) = −8
+P(winter.RELEASE_SHARE) = 50%
+staff.SWAP.offers = 5
+staff.MARKET_RACES = 4
+S(staff.SWAP.teammate) = −4
+staff.SWAP.races = 2"
+`;
+
+exports[`the notes on how the game works > has the numbers it was written for: Driver Learning and Training 1`] = `
+"| Age this season | Gains × | Losses × |
+| --- | --- | --- |
+| up to 23 | 2.2 | 1.2 |
+| up to 27 | 1.9 | 1.35 |
+| up to 32 | 1.5 | 1.5 |
+| 33 and up | 1.1 | 1.8 |
+form.PACE.perPlace = 0.06
+form.PACE.teammate = 0.2
+form.FAVORITE_GAP = 0.2
+P(1/(1+Math.exp(-1))) = 73%
+form.CLEAN_RACE = 0.12
+form.MISTAKE.spin = 0.35
+form.MISTAKE.damage = 0.4
+form.MISTAKE.crash = 0.5
+P(form.TIRES.longStint) = 70%
+form.TIRES.perLongStint = 0.045
+form.TIRES.perWornOutLap = 0.05
+form.TIRES.puncture = 0.35
+form.WET_WEIGHT = 4
+form.RACECRAFT.duels = 0.14
+form.RACECRAFT.contact = 0.2
+S(mor.LEARNING_MOOD.happy*100) = +10
+S(mor.LEARNING_MOOD.unhappy*100) = −25
+S(mor.TEACHING_MOOD.happy*100) = +5
+S(mor.TEACHING_MOOD.unhappy*100) = −10
+P(fac.SIMULATOR.learning.by) = 5%
+form.MOST_LOST = 3
+train.TRAINING_RACES = 3
+Object.keys(train.PROGRAMS).map(k=>k.replace(/[A-Z]/g,c=>" "+c.toLowerCase())).join(", ").replace(/, (?=[^,]*$)/," or ") = pace, tire management, wet weather or racecraft
+train.TRAINING_COST.research = 15
+M(train.TRAINING_COST.money) = $400K
+train.TRAINING_COST.researchMore = 10
+M(train.TRAINING_COST.moneyMore) = $200K
+train.SECOND_POINT.map(p=>P(p)).join(" | ") = 10% | 25% | 40% | 55% | 70%
+mor.DRIVER_MORALE.training = 1
+mor.DRIVER_MORALE.training = 1
+P(-(mor.LEARNING_MOOD.unhappy+mor.TEACHING_MOOD.unhappy)) = 35%"
+`;
+
+exports[`the notes on how the game works > has the numbers it was written for: Facilities and Research 1`] = `
+"| Facility | Level | Name | Cost | Research | Races to build | Upkeep per race |
+| --- | --- | --- | --- | --- | --- | --- |
+| Workshop | 1 | Better machinery | $1.5M | 60 | 2 | $50K |
+| Workshop | 2 | Design office | $3M | 120 | 4 | $100K |
+| Workshop | 3 | Wind tunnel | $5.5M | 220 | 6 | $150K |
+| Workshop | 4 | Research lab | $9M | 360 | 8 | $200K |
+| Driver simulator | 1 | Full cockpit | $800K | 60 | 2 | $30K |
+| Driver simulator | 2 | Motion platform | $1.6M | 120 | 4 | $60K |
+| Driver simulator | 3 | Real track models | $3M | 220 | 6 | $90K |
+| Driver simulator | 4 | Car-matched simulator | $5M | 360 | 8 | $120K |
+| Pit crew practice center | 1 | Practice car | $400K | 60 | 2 | $20K |
+| Pit crew practice center | 2 | Gym and trainers | $800K | 120 | 4 | $40K |
+| Pit crew practice center | 3 | Video analysis | $1.5M | 220 | 6 | $60K |
+| Pit crew practice center | 4 | Pit lane replica | $2.5M | 360 | 8 | $80K |
+fac.RESEARCH.distance = 10
+fac.RESEARCH.perPlace = 2
+fac.RESEARCH.mostForPlaces = 10
+P(fac.DIRECTOR_RESEARCH) = 50%
+Math.round(2*fac.RESEARCH.distance*(1+gfac.directorBoost(60))) = 26
+Math.round(2*(fac.RESEARCH.distance+fac.RESEARCH.mostForPlaces)*(1+gfac.directorBoost(60))) = 52
+fac.STARTING_RESEARCH = 8
+fac.RESEARCH.distance/2 = 5
+fac.RESEARCH.distance = 10
+2*11+2 = 24
+fac.MOST_BUILDS = 2
+fac.AERO_PER_RACE.slice(1).join(", ") = 0.2, 0.3, 0.4, 0.5
+fac.HIGHEST_LEVEL = 4
+parts.WORKSHOP.faster.level = 1
+parts.WORKSHOP.faster.from = 3
+parts.WORKSHOP.projects.level = 2
+parts.WORKSHOP.projects.most = 2
+parts.WORKSHOP.better.level = 3
+P(parts.WORKSHOP.better.gain-1) = 20%
+parts.WORKSHOP.safer.level = 4
+P(1-parts.WORKSHOP.safer.risk) = 50%
+0.17 = 0.17
+fac.SIMULATOR_BONUS.consistency = 4
+fac.SIMULATOR_BONUS.raceEngineer = 5
+P(fac.SIMULATOR.learning.by) = 5%
+fac.SIMULATOR.motion.consistency = 4
+fac.SIMULATOR.setups.raceEngineer = 6
+P(1-fac.SIMULATOR.parts.risk) = 30%
+fac.PRACTICE_BONUS = 6
+fac.PRACTICE.quicker.seconds = 0.15
+P(1-fac.PRACTICE.cleaner.errors) = 30%
+fac.PRACTICE.learning.speed = 2
+fac.PRACTICE.pressure.level = 4
+mor.NEW_BUILDING = 3
+M(fac.FACILITIES.practice.cost[0]) = $400K
+fac.RESEARCH_COST[0] = 60"
+`;
+
+exports[`the notes on how the game works > has the numbers it was written for: Founding the Team 1`] = `
+"| Supplier | Cost | Engine | Reliability |
+| --- | --- | --- | --- |
+| Mercedes | $25M | 90 | 75 |
+| Red Bull Ford | $21.5M | 88 | 71 |
+| Ferrari | $17M | 85 | 73 |
+| Audi | $12.5M | 80 | 72 |
+| Honda | $8.5M | 73 | 64 |
+| Type | Good | Bad | Salary for a season | Seasons |
+| --- | --- | --- | --- | --- |
+| Raw rookie | Cheap, with room to grow | Makes mistakes | $600K to $1.2M | 2 |
+| Backed driver | Brings sponsor money | Off the pace | pays you $3M to $4.5M | 1 |
+| Steady veteran | Reliable, with good feedback | Little left to improve | $2.4M to $3.4M | 1 |
+| All-rounder | Solid at everything | No standout skill | $2.8M to $3.8M | 2 |
+| Fallen star | The quickest you can sign | Expensive, and easily unhappy | $6M to $8M | 1 |
+M(eco.STARTING_BUDGET) = $45M
+[42,52,61,70,80].map(s=>M(Math.round(offers.directorSalary(s)/1e5)*1e5)).join(" | ") = $1.3M | $2.4M | $3.7M | $5.5M | $8M
+[42,52,61,70,80].map(s=>opening.startingAero(s)).join(" | ") = 60 | 61 | 62 | 63 | 64
+opening.startingAero(80)-opening.startingAero(42) = 4
+eco.STARTING_REPUTATION = 20
+fac.STARTING_RESEARCH = 8
+eco.STARTING_MORALE = 60
+eco.STARTING_MORALE+eco.NUMBER_ONE_TEAMMATE_MORALE = 52
+teams.SAMPLE_PLAYER_TEAM.staff.strategist = 60
+teams.SAMPLE_PLAYER_TEAM.staff.raceEngineers.join(" and ") = 62 and 60
+teams.SAMPLE_PLAYER_TEAM.staff.pitCrew = 58
+M(opening.newTeamCost()) = $2.4M
+M(eco.STARTING_BUDGET-8.5e6-Math.round(offers.directorSalary(42)/1e5)*1e5) = $35.2M
+M(eco.STARTING_BUDGET-25e6-8e6) = $12M
+opening.TEAM_NAME_MAX = 30"
+`;
+
+exports[`the notes on how the game works > has the numbers it was written for: How Team Principal Works 1`] = `""`;
+
+exports[`the notes on how the game works > has the numbers it was written for: Inbox Events 1`] = `
+"### A driver wants a word
+*A driver’s mood is under 48. Weight 4.*
+
+| Answer | What it does | What can go wrong |
+| --- | --- | --- |
+| Pay a bonus and say sorry | −$500K, driver mood +14 and −2 |  |
+| Listen over a long dinner | driver mood +7 | 25%: driver mood −3 |
+| Tell them to drive faster (if you do not answer) | race team mood +1, driver mood −5 |  |
+
+### A wheel gunner hands in their notice
+*Pit crew mood under 40, and the crew is not loyal. Weight 4.*
+
+| Answer | What it does | What can go wrong |
+| --- | --- | --- |
+| Offer a raise to everyone | pit crew mood +10, wage ×1.15 |  |
+| Pay for a weekend away | −$250K, pit crew mood +8 | 30%: −$250K, pit crew mood +4, crew skill −3 |
+| Let them go (if you do not answer) | pit crew mood −2, crew skill −4 |  |
+
+### A rival calls one of your people
+*A strategist or engineer of 68 or better (58 if the race team is unhappy) who is not loyal. Weight 3.*
+
+| Answer | What it does | What can go wrong |
+| --- | --- | --- |
+| Match the offer | race team mood +2, wage ×1.3 |  |
+| Promise a big future here | race team mood +1 | 45%: they leave, a stand-in takes over |
+| Wish them luck (if you do not answer) | race team mood −2, they leave, a stand-in takes over |  |
+
+### What went wrong with a part?
+*A part failed in this race. Weight 5.*
+
+| Answer | What it does | What can go wrong |
+| --- | --- | --- |
+| Pay for a proper look | −$300K, +15 research, workshop mood +1 |  |
+| Back the workshop | workshop mood +5 |  |
+| Ask who is to blame (if you do not answer) | +6 research, workshop mood −5 |  |
+
+### Everyone is asking about that pit stop
+*The crew botched a stop in this race. Weight 4.*
+
+| Answer | What it does | What can go wrong |
+| --- | --- | --- |
+| Take the blame yourself | −1 reputation, pit crew mood +6 |  |
+| Blame the crew | pit crew mood −7, driver mood +2 |  |
+| Say nothing (if you do not answer) | pit crew mood −1 |  |
+
+### A sponsor is not amused
+*A sponsor paid in the last three races without a bonus. Weight 4.*
+
+| Answer | What it does | What can go wrong |
+| --- | --- | --- |
+| Give them a day at the factory | −$200K, +2 reputation, office mood +2 |  |
+| Send the drivers to film an advert | +1 reputation, driver mood −4 |  |
+| Promise to do better (if you do not answer) | −2 reputation, office mood −2 |  |
+
+### Is there going to be a party?
+*A car finished 6 or more places better than expected. Weight 4.*
+
+| Answer | What it does | What can go wrong |
+| --- | --- | --- |
+| Throw a proper party | −$200K, race team mood +3, pit crew mood +3, workshop mood +3, office mood +3 |  |
+| Cake in the canteen | race team mood +1, pit crew mood +1, office mood +1 |  |
+| Back to work (if you do not answer) | +8 research, workshop mood −2, pit crew mood −1 |  |
+
+### Your drivers are not speaking
+*Both cars finished within 3 places of each other. Weight 3.*
+
+| Answer | What it does | What can go wrong |
+| --- | --- | --- |
+| Side with the one ahead | driver mood +5 and −6 |  |
+| Side with the one behind | driver mood −6 and +5 |  |
+| Lock them in a room (if you do not answer) | driver mood +2 | 40%: driver mood −3 |
+
+### An open day for the town
+*Always. Weight 2.*
+
+| Answer | What it does | What can go wrong |
+| --- | --- | --- |
+| Yes, with everything we have | −$150K, +2 reputation, office mood +2, pit crew mood +1 |  |
+| Send a show car | +1 reputation |  |
+| We have no time (if you do not answer) | −1 reputation |  |
+
+### Your new part is on the internet
+*A part is being built. Weight 2.*
+
+| Answer | What it does | What can go wrong |
+| --- | --- | --- |
+| Find out who did it | +5 research, office mood −4, workshop mood −2 |  |
+| Post five fake ones | +1 reputation, workshop mood +2 |  |
+| Ignore it (if you do not answer) | workshop mood −2 |  |
+
+### A bargain, if you are quick
+*Always. Weight 2.*
+
+| Answer | What it does | What can go wrong |
+| --- | --- | --- |
+| Buy it | −$600K, +30 research | 35%: −$600K, workshop mood −2 |
+| No thank you (if you do not answer) | nothing |  |
+
+### Half the workshop is in bed
+*A part is being built. Weight 2.*
+
+| Answer | What it does | What can go wrong |
+| --- | --- | --- |
+| Hire help from outside | −$350K |  |
+| Ask the rest to work on | workshop mood −6 |  |
+| Let everyone rest (if you do not answer) | workshop mood +2, parts 1 race late |  |
+
+### They want to film everything
+*Always. Weight 2.*
+
+| Answer | What it does | What can go wrong |
+| --- | --- | --- |
+| Let them in | $600K, +1 reputation, race team mood −4, pit crew mood −2 |  |
+| Only the drivers | $250K, driver mood −2 |  |
+| No cameras (if you do not answer) | race team mood +1 |  |
+
+### The heating has given up
+*Always. Weight 2.*
+
+| Answer | What it does | What can go wrong |
+| --- | --- | --- |
+| Get the best one there is | −$120K, office mood +6 |  |
+| Ask the crew to fix it | office mood +2, pit crew mood −2 |  |
+| It builds character (if you do not answer) | office mood −5 |  |
+
+### A letter with a drawing
+*Always. Weight 1.*
+
+| Answer | What it does | What can go wrong |
+| --- | --- | --- |
+| Invite her to the garage | +1 reputation, driver mood +3 |  |
+| Send a signed cap | driver mood +1 |  |
+| Put the letter on the pile (if you do not answer) | nothing |  |
+P(ev.EVENT_CHANCE) = 50%
+ev.EVENT_REST = 12
+ev.INBOX_SIZE = 12"
+`;
+
+exports[`the notes on how the game works > has the numbers it was written for: Incidents and Safety Cars 1`] = `
+"P(.015+35*.003,1) = 12.0%
+P(.015+27*.003,1) = 9.6%
+P(.015+20*.003,1) = 7.5%
+P(.015+10*.003,1) = 4.5%
+P(1-.975**20) = 40%
+P(1-.996**20) = 8%
+P(.002*1.5,2) = 0.30%
+P(1-(1-.002*1.5)**60) = 16%
+P(.002*.75,2) = 0.15%
+tun.crashShare = 0.35
+P(track("singapore").safetyCarChance*tun.crashShare) = 24%
+P(track("hungary").safetyCarChance*tun.crashShare) = 12%
+P(.00025+.15*.01,2) = 0.18%"
+`;
+
+exports[`the notes on how the game works > has the numbers it was written for: Investor Rescue Deal 1`] = `
+"M(rescue.RESCUE.float) = $2M
+P(rescue.RESCUE.interest) = 10%
+P(rescue.RESCUE.interest) = 10%
+M(rescue.RESCUE.float) = $2M
+"−"+M(3e6) = −$3M
+M(rescue.RESCUE.float+3e6) = $5M
+M((rescue.RESCUE.float+3e6)*(1+rescue.RESCUE.interest)) = $5.5M
+P(rescue.RESCUE.share) = 25%
+rescue.RESCUE.targetPlaces = 2
+rescue.RESCUE.targetsPerRace = 0.6
+P(rescue.RESCUE.penalty) = 50%
+-staff.SWAP.teammate = 4
+-mor.OFFICE_MORALE.debt = 3"
+`;
+
+exports[`the notes on how the game works > has the numbers it was written for: Lap Time 1`] = `
+"F(0.05) = 0.05
+tun.carPace = 0.045
+tun.driverPace = 0.022
+Math.min(...cal.map(t=>t.aeroWeight)) = 0.2
+Math.max(...cal.map(t=>t.aeroWeight)) = 0.85
+F(0.6*62+0.4*85,1) = 71.2
+F((100-(0.6*62+0.4*85))*tun.carPace) = 1.3
+F(0.6*94+0.4*95,1) = 94.4
+F((100-(0.6*94+0.4*95))*tun.carPace) = 0.25
+Math.round(60*((0.6*94+0.4*95)-(0.6*62+0.4*85))*tun.carPace) = 63
+tun.pushGain = 0.3
+tun.pushWear = 1.3
+tun.saveCost = 0.5
+tun.saveWear = 0.72
+tun.dayForm = 0.22
+F(0.12+20*0.006) = 0.24
+F(0.12+5*0.006) = 0.15"
+`;
+
+exports[`the notes on how the game works > has the numbers it was written for: Money and Prizes 1`] = `
+"| Place | Prize | Place  | Prize  |
+| --- | --- | --- | --- |
+| 1 | $5M | 13 | $900K |
+| 2 | $4M | 14 | $750K |
+| 3 | $3.4M | 15 | $600K |
+| 4 | $3M | 16 | $500K |
+| 5 | $2.6M | 17 | $450K |
+| 6 | $2.3M | 18 | $400K |
+| 7 | $2M | 19 | $350K |
+| 8 | $1.8M | 20 | $300K |
+| 9 | $1.6M | 21 | $250K |
+| 10 | $1.4M | 22 | $200K |
+| 11 | $1.2M | 23 | $150K |
+| 12 | $1.05M | 24 | $100K |
+| Place | Payout |
+| --- | --- |
+| 1 | $60M |
+| 2 | $54M |
+| 3 | $49M |
+| 4 | $44M |
+| 5 | $39M |
+| 6 | $35M |
+| 7 | $31M |
+| 8 | $27M |
+| 9 | $23M |
+| 10 | $19M |
+| 11 | $15M |
+| 12 | $12M |
+M(eco.RUNNING_COST_PER_RACE) = $2.1M
+M(Object.values(staff.STARTING_STAFF).reduce((s,p)=>s+p.wage,0)) = $300K
+M(eco.REPAIR_COST.crash) = $600K
+M(eco.REPAIR_COST.breakdown) = $300K
+M(eco.REPAIR_COST.damage) = $150K
+M(1e5) = $100K
+M(3e5) = $300K
+M(opening.newTeamCost()) = $2.4M
+M(opening.newTeamCost()*cal.length) = $55.2M
+cal.length = 23
+M(eco.PRIZE_MONEY[21]+eco.PRIZE_MONEY[23]) = $300K
+M(eco.PRIZE_MONEY[9]+eco.PRIZE_MONEY[11]) = $2.45M
+M(winter.PLACE_MONEY[11]) = $12M
+M(eco.STARTING_BUDGET) = $45M"
+`;
+
+exports[`the notes on how the game works > has the numbers it was written for: Overtaking and Team Orders 1`] = `
+"| Track | 0.25 s quicker | 0.5 s quicker | 1 s quicker | 2 s quicker |
+| --- | --- | --- | --- | --- |
+| Monaco Grand Prix | 1% | 2% | 3% | 6% |
+| Hungarian Grand Prix | 7% | 10% | 16% | 28% |
+| Japanese Grand Prix | 12% | 18% | 28% | 49% |
+| Spanish Grand Prix | 14% | 20% | 32% | 56% |
+| Chinese Grand Prix | 21% | 30% | 48% | 84% |
+| Italian Grand Prix | 24% | 35% | 56% | 98% |
+P(pace.contactChance(80),1) = 0.4%
+race.SWAP_GAP = 2
+S(mor.DRIVER_MORALE.letPast) = −2
+cal.toSorted((a,b)=>a.overtaking-b.overtaking).slice(0,3).map(t=>t.grandPrix).join(", ") = Monaco Grand Prix, Hungarian Grand Prix, Dutch Grand Prix"
+`;
+
+exports[`the notes on how the game works > has the numbers it was written for: Pit Stops and Repairs 1`] = `
+"F(2.1+50*.012+.24) = 2.94
+P(.015+50*.0012,1) = 7.5%
+F(2.1+40*.012+.24) = 2.82
+P(.015+40*.0012,1) = 6.3%
+F(2.1+25*.012+.24) = 2.64
+P(.015+25*.0012,1) = 4.5%
+F(2.1+10*.012+.24) = 2.46
+P(.015+10*.0012,1) = 2.7%
+P(1-fac.PRACTICE.cleaner.errors) = 30%
+S(mor.CREW_MOOD.happy) = +5
+S(mor.CREW_MOOD.unhappy) = −15
+repairs.repairSeconds("front wing") = 7
+P(repairs.lossAfter({part:"sidepod",loss:1})) = 40%
+repairs.repairSeconds("sidepod") = 5
+P(repairs.lossAfter({part:"floor",loss:1})) = 60%
+repairs.repairSeconds("floor") = 5
+P(repairs.lossAfter({part:"engine",loss:1})) = 50%
+repairs.repairSeconds("engine") = 4
+P(repairs.lossAfter({part:"gearbox",loss:1})) = 50%
+repairs.repairSeconds("gearbox") = 4"
+`;
+
+exports[`the notes on how the game works > has the numbers it was written for: Pit Wall Decisions 1`] = `
+"P(40*.003) = 12%
+P(10*.003) = 3%
+S(mor.RACE_TEAM_MORALE.backed) = +1
+S(mor.RACE_TEAM_MORALE.overruled) = −2"
+`;
+
+exports[`the notes on how the game works > has the numbers it was written for: Quirks and Gaps 1`] = `""`;
+
+exports[`the notes on how the game works > has the numbers it was written for: Race Staff and Bonds 1`] = `
+"| Job | Skill 50 | Skill 60 | Skill 70 | Skill 80 | Skill 90 |
+| --- | --- | --- | --- | --- | --- |
+| Strategist | $45K | $70K | $100K | $135K | $180K |
+| Race engineer 1 | $40K | $60K | $85K | $115K | $150K |
+| Race engineer 2 | $40K | $60K | $85K | $115K | $150K |
+| Pit crew | $70K | $110K | $155K | $215K | $280K |
+| Trait | What it does |
+| --- | --- |
+| Professional | Does the job. No surprises. |
+| Quick learner | Gets better twice as fast. |
+| Loyal | Never leaves for a rival, or asks for more in the winter. |
+| People person | Gets close to a driver twice as fast. |
+| Cool head | Takes the edge off a bad race for everyone around them. |
+teams.SAMPLE_PLAYER_TEAM.staff.strategist = 60
+teams.SAMPLE_PLAYER_TEAM.staff.raceEngineers.join(" and ") = 62 and 60
+teams.SAMPLE_PLAYER_TEAM.staff.pitCrew = 58
+staff.WAGE_GROWTH = 2.3
+staff.CANDIDATES.skills.join(", ") = 50, 59, 67, 75, 84
+staff.CANDIDATES.spread = 4
+staff.MARKET_RACES = 4
+staff.SIGNING_RACES = 4
+-staff.LET_GO_MORALE = 3
+eco.STARTING_MORALE = 60
+staff.COOL_HEAD = 2
+staff.STAFF_EXPERIENCE = 0.07
+Math.round(1/(staff.STAFF_EXPERIENCE*35/40)) = 16
+Math.round(1/(staff.STAFF_EXPERIENCE*15/40)) = 38
+M(staff.CREW_TRAINING.money) = $300K
+staff.CREW_TRAINING.races = 2
+staff.CREW_TRAINING.skill = 2
+-staff.CREW_TRAINING.mood = 3
+staff.MOST_SKILL = 95
+staff.BOND.perRace = 4
+staff.TRAIT_SPEED = 2
+staff.BOND.most = 6
+Math.ceil(100/(4*(0.5+80/150))) = 25
+ev.STAND_IN.skill = 52"
+`;
+
+exports[`the notes on how the game works > has the numbers it was written for: Race Strategy 1`] = `
+"traffic.STOP_TIME = 2.8
+F(40*0.07,1) = 2.8
+F(10*0.07,1) = 0.7
+F(traffic.usualTraffic(track("monaco")),1) = 8.6
+F(traffic.usualTraffic(track("italy")),1) = 2
+P(.35+80/250) = 67%"
+`;
+
+exports[`the notes on how the game works > has the numbers it was written for: Randomness and Seeds 1`] = `""`;
+
+exports[`the notes on how the game works > has the numbers it was written for: Rival Teams 1`] = `
+"eco.STARTING_MORALE = 60
+staff.BOND.most = 6
+tun.rivalGain = 0.12
+tun.rivalSpread = 0.25
+F(0.171*22,1) = 3.8"
+`;
+
+exports[`the notes on how the game works > has the numbers it was written for: Rules Glossary 1`] = `""`;
+
+exports[`the notes on how the game works > has the numbers it was written for: Saves and Replays 1`] = `
+"saves.SAVE_SCHEMA = 4
+rules.RACE_RULES = 1"
+`;
+
+exports[`the notes on how the game works > has the numbers it was written for: Simulation Lab and Balance 1`] = `
+"| Name | Value |
+| --- | --- |
+| \`carPace\` | 0.045 |
+| \`driverPace\` | 0.022 |
+| \`lapNoise\` | 1 |
+| \`dayForm\` | 0.22 |
+| \`softLife\` | 105 |
+| \`mediumLife\` | 165 |
+| \`hardLife\` | 240 |
+| \`mediumOffset\` | 0.45 |
+| \`hardOffset\` | 0.8 |
+| \`wearCost\` | 1 |
+| \`pushGain\` | 0.3 |
+| \`saveCost\` | 0.5 |
+| \`pushWear\` | 1.3 |
+| \`saveWear\` | 0.72 |
+| \`cheapStop\` | 0.5 |
+| \`slowStops\` | 1 |
+| \`breakdowns\` | 1 |
+| \`mistakes\` | 1 |
+| \`punctures\` | 1 |
+| \`contact\` | 1 |
+| \`crashShare\` | 0.35 |
+| \`rivalGain\` | 0.12 |
+| \`rivalSpread\` | 0.25 |
+["careful","balanced","spender"].map(p=>M(auto.POLICIES[p].keepAfterSigning)).join(" | ").replaceAll("$0K","Nothing") = $20M | $12M | Nothing
+["careful","balanced","spender"].map(p=>M(auto.POLICIES[p].reserve)).join(" | ").replaceAll("$0K","Nothing") = $15M | $6M | Nothing
+["careful","balanced","spender"].map(p=>P(auto.POLICIES[p].mostRisk)).join(" | ") = 20% | 35% | 100%
+["careful","balanced","spender"].map(p=>auto.POLICIES[p].highestFacility).join(" | ") = 1 | 3 | 4
+["careful","balanced","spender"].map(p=>auto.POLICIES[p].highestSkill).join(" | ") = 65 | 78 | 99"
+`;
+
+exports[`the notes on how the game works > has the numbers it was written for: Sponsors and Reputation 1`] = `
+"| Place | Style | Pay per race | Bonus | Longest deal | Most of the season | Target finish | Finishes needed per race |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| primary | Safe | $880K | 30% | 12 races | 100% | any finish | 0.75 |
+| primary | Steady | $940K | 40% | 18 races | 100% | top 15 | 0.15 |
+| primary | Balanced | $1M | 55% | 12 races | 90% | top 15 | 0.2 |
+| primary | Ambitious | $1.08M | 70% | 10 races | 75% | top 12 | 0.13 |
+| primary | High stakes | $1.18M | 110% | 6 races | 60% | top 10 | 0.17 |
+| secondary | Safe | $200K | 25% | 6 races | 100% | any finish | 0.75 |
+| secondary | Ambitious | $160K | 160% | 5 races | 80% | top 15 | 0.2 |
+| secondary | High stakes | $150K | 650% | 4 races | 60% | top 10 | 0.25 |
+eco.STARTING_REPUTATION = 20
+P(spon.PAY_PER_REPUTATION,2) = 1.25%
+P(spon.MOST_FOR_REPUTATION) = 50%
+eco.STARTING_REPUTATION+spon.MOST_FOR_REPUTATION/spon.PAY_PER_REPUTATION = 60
+S(spon.REPUTATION_CHANGE.primary.met) = +5
+S(spon.REPUTATION_CHANGE.primary.missed) = −15
+S(spon.REPUTATION_CHANGE.secondary.met) = +2
+S(spon.REPUTATION_CHANGE.secondary.missed) = −5
+eco.STARTING_REPUTATION = 20
+M(spon.PRIMARY_SPONSOR_PAY) = $1M
+M(spon.SECONDARY_SPONSOR_PAY) = $200K
+spon.SECONDARY_UNLOCKS[0] = 6
+spon.SECONDARY_UNLOCKS[1] = 12
+P(spon.SIGNING_FEE[0]) = 14%
+P(spon.SIGNING_FEE[1]) = 18%
+12*.75 = 9
+P(spon.FORM.perPlace) = 3%
+spon.FORM.races = 5
+P(spon.FORM.worst) = -20%
+P(spon.FORM.best) = 25%
+P((0-eco.STARTING_REPUTATION)*spon.PAY_PER_REPUTATION) = -25%
+P(spon.MOST_FOR_REPUTATION) = 50%
+P(spon.FASTER_CAR.pay) = 5%
+spon.FASTER_CAR.places = 4
+spon.FASTER_CAR.usual = 22
+P(spon.FASTER_CAR.pay*spon.FASTER_CAR.most) = 20%
+S(mor.OFFICE_MOOD.happy*100) = +3
+S(mor.OFFICE_MOOD.unhappy*100) = −5
+spon.NOTICE.primary = 3
+spon.NOTICE.secondary = 1
+S((spon.CURRENT_SPONSOR.met-1)*100) = +8
+S((spon.CURRENT_SPONSOR.missed-1)*100) = −15"
+`;
+
+exports[`the notes on how the game works > has the numbers it was written for: Team Morale 1`] = `
+"eco.STARTING_MORALE = 60
+mor.HAPPY = 70
+mor.UNHAPPY = 40
+mor.HAPPY = 70
+mor.UNHAPPY = 40
+P(mor.LEARNING_MOOD.happy) = 10%
+P(-mor.LEARNING_MOOD.unhappy) = 25%
+S(mor.STRATEGIST_MOOD.happy) = +4
+S(mor.ENGINEER_MOOD.happy) = +2
+P(mor.TEACHING_MOOD.happy) = 5%
+S(mor.STRATEGIST_MOOD.unhappy) = −8
+S(mor.ENGINEER_MOOD.unhappy) = −4
+P(-mor.TEACHING_MOOD.unhappy) = 10%
+S(mor.CREW_MOOD.happy) = +5
+S(mor.CREW_MOOD.unhappy) = −15
+P(mor.OFFICE_MOOD.happy) = 3%
+P(-mor.OFFICE_MOOD.unhappy) = 5%
+mor.RESULT_MORALE.better = 0.5
+mor.RESULT_MORALE.worse = 0.75
+S(mor.RESULT_MORALE.worst) = −5
+S(mor.RESULT_MORALE.best) = +5
+mor.RESULT_MORALE.win = 3
+mor.RESULT_MORALE.podium = 2
+S(mor.DRIVER_MORALE.brokeDown) = −3
+S(mor.DRIVER_MORALE.crashed) = −2
+mor.DRIVER_MORALE.teammate = 1
+S(mor.DRIVER_MORALE.aheadOfNumberOne) = −1
+S(mor.DRIVER_MORALE.letPast) = −2
+mor.DRIVER_MORALE.training = 1
+S(mor.RACE_TEAM_MORALE.bothOut) = −2
+mor.RACE_TEAM_MORALE.calls = 2
+S(mor.RACE_TEAM_MORALE.backed) = +1
+mor.RACE_TEAM_MORALE.calls = 2
+S(mor.RACE_TEAM_MORALE.overruled) = −2
+S(mor.PIT_CREW_MORALE.cleanStops) = +1
+S(mor.PIT_CREW_MORALE.worst) = −10
+S(mor.PIT_CREW_MORALE.slowStop) = −5
+S(mor.PIT_CREW_MORALE.crash) = −1
+S(staff.CREW_TRAINING.mood) = −3
+S(mor.NEW_BUILDING) = +3
+S(mor.DEVELOPMENT_MORALE.works) = +2
+S(mor.DEVELOPMENT_MORALE.fails) = −4
+S(mor.DEVELOPMENT_MORALE.rushing) = −6
+S(mor.DEVELOPMENT_MORALE.twoParts) = −1
+S(mor.DEVELOPMENT_MORALE.idle) = −1
+S(mor.NEW_BUILDING) = +3
+S(mor.OFFICE_MORALE.bonus) = +1
+S(mor.OFFICE_MORALE.noBonus) = −1
+mor.OFFICE_MORALE.races = 3
+S(mor.OFFICE_MORALE.shortOfMoney) = −2
+S(mor.OFFICE_MORALE.debt) = −3
+eco.STARTING_MORALE = 60
+P(mor.FADING.good) = 10%
+P(mor.FADING.bad) = 15%
+Math.trunc(30*mor.FADING.bad) = 4
+mor.HAPPY = 70
+mor.UNHAPPY = 40
+-mor.CREW_MOOD.unhappy = 15"
+`;
+
+exports[`the notes on how the game works > has the numbers it was written for: Teams and Drivers Table 1`] = `
+"| Team | Engine from | Aero | Engine | Reliability | Strategist | Engineers | Pit crew |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Mercedes | Mercedes | 94 | 95 | 86 | 86 | 88 and 88 | 85 |
+| Ferrari | Ferrari | 91 | 89 | 84 | 78 | 84 and 82 | 92 |
+| Red Bull | Red Bull Ford | 89 | 90 | 82 | 90 | 92 and 82 | 92 |
+| McLaren | Mercedes | 90 | 92 | 80 | 82 | 88 and 87 | 90 |
+| Racing Bulls | Red Bull Ford | 77 | 88 | 80 | 78 | 79 and 78 | 85 |
+| Alpine | Mercedes | 74 | 90 | 80 | 74 | 80 and 76 | 76 |
+| Haas | Ferrari | 69 | 86 | 78 | 74 | 77 and 78 | 72 |
+| Audi | Audi | 71 | 80 | 74 | 75 | 78 and 80 | 76 |
+| Williams | Mercedes | 64 | 90 | 79 | 76 | 80 and 82 | 76 |
+| Aston Martin | Honda | 65 | 73 | 66 | 78 | 84 and 77 | 78 |
+| Cadillac | Ferrari | 57 | 84 | 73 | 70 | 76 and 77 | 68 |
+| Driver | Team | Born | Pace | Consistency | Tires | Wet | Racecraft | Feedback | Overall | Potential |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Pierre Gasly | Alpine | 1996 | 86 | 85 | 83 | 87 | 85 | 84 | 85 | 87 |
+| Franco Colapinto | Alpine | 2003 | 79 | 72 | 75 | 75 | 78 | 74 | 75.5 | 85 |
+| Fernando Alonso | Aston Martin | 1981 | 88 | 90 | 90 | 90 | 93 | 95 | 91 | 91 |
+| Lance Stroll | Aston Martin | 1998 | 77 | 74 | 76 | 82 | 78 | 72 | 76.5 | 79 |
+| Alexander Albon | Williams | 1996 | 86 | 85 | 86 | 83 | 85 | 85 | 85 | 87 |
+| Carlos Sainz | Williams | 1994 | 88 | 88 | 88 | 86 | 88 | 92 | 88.3 | 89 |
+| Gabriel Bortoleto | Audi | 2004 | 83 | 79 | 80 | 80 | 80 | 79 | 80.2 | 90 |
+| Nico Hülkenberg | Audi | 1987 | 85 | 87 | 83 | 87 | 85 | 88 | 85.8 | 86 |
+| Sergio Pérez | Cadillac | 1990 | 81 | 80 | 89 | 77 | 88 | 83 | 83 | 83 |
+| Valtteri Bottas | Cadillac | 1989 | 84 | 88 | 83 | 82 | 79 | 90 | 84.3 | 86 |
+| Charles Leclerc | Ferrari | 1997 | 94 | 88 | 89 | 86 | 91 | 88 | 89.3 | 95 |
+| Lewis Hamilton | Ferrari | 1985 | 91 | 91 | 93 | 94 | 94 | 92 | 92.5 | 93 |
+| Esteban Ocon | Haas | 1996 | 82 | 82 | 81 | 85 | 84 | 80 | 82.3 | 84 |
+| Oliver Bearman | Haas | 2005 | 85 | 77 | 80 | 81 | 83 | 79 | 80.8 | 92 |
+| Lando Norris | McLaren | 1999 | 94 | 90 | 90 | 89 | 87 | 89 | 89.8 | 95 |
+| Oscar Piastri | McLaren | 2001 | 92 | 90 | 87 | 82 | 90 | 86 | 87.8 | 95 |
+| Kimi Antonelli | Mercedes | 2006 | 95 | 89 | 89 | 90 | 89 | 85 | 89.5 | 98 |
+| George Russell | Mercedes | 1998 | 93 | 90 | 88 | 90 | 90 | 90 | 90.2 | 94 |
+| Liam Lawson | Racing Bulls | 2002 | 84 | 80 | 81 | 82 | 85 | 80 | 82 | 87 |
+| Arvid Lindblad | Racing Bulls | 2007 | 82 | 74 | 76 | 78 | 80 | 75 | 77.5 | 92 |
+| Max Verstappen | Red Bull | 1997 | 98 | 95 | 93 | 97 | 98 | 94 | 95.8 | 98 |
+| Isack Hadjar | Red Bull | 2004 | 87 | 82 | 82 | 83 | 84 | 80 | 83 | 92 |
+| Driver | Type | Born | Pace | Consistency | Tires | Wet | Racecraft | Feedback | Overall | Potential |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Leonardo Fornaroli | Raw rookie | 2004 | 77 | 82 | 79 | 74 | 76 | 74 | 77 | 88 |
+| Pato O’Ward | Fallen star | 1999 | 81 | 74 | 76 | 73 | 82 | 76 | 77 | 84 |
+| Frederik Vesti | All-rounder | 2002 | 76 | 78 | 77 | 75 | 75 | 79 | 76.7 | 82 |
+| Yuki Tsunoda | Fallen star | 2000 | 82 | 76 | 75 | 79 | 79 | 74 | 77.5 | 84 |
+| Ayumu Iwasa | All-rounder | 2001 | 77 | 78 | 76 | 78 | 76 | 76 | 76.8 | 83 |
+| Antonio Giovinazzi | Steady veteran | 1993 | 76 | 77 | 79 | 76 | 75 | 83 | 77.7 | 79 |
+| Luke Browning | Raw rookie | 2002 | 77 | 77 | 75 | 76 | 76 | 77 | 76.3 | 85 |
+| Jak Crawford | Raw rookie | 2005 | 76 | 76 | 75 | 74 | 75 | 75 | 75.2 | 85 |
+| Stoffel Vandoorne | Steady veteran | 1992 | 76 | 83 | 80 | 77 | 77 | 87 | 80 | 81 |
+| Jack Doohan | Backed driver | 2003 | 74 | 68 | 73 | 73 | 71 | 74 | 72.2 | 82 |
+| Ryo Hirakawa | Steady veteran | 1994 | 74 | 82 | 82 | 76 | 78 | 82 | 79 | 80 |
+| Paul Aron | Raw rookie | 2004 | 76 | 78 | 76 | 75 | 76 | 75 | 76 | 84 |
+| Kush Maini | Backed driver | 2000 | 71 | 70 | 72 | 70 | 70 | 70 | 70.5 | 76 |
+| Zhou Guanyu | Backed driver | 1999 | 73 | 80 | 80 | 75 | 76 | 77 | 76.8 | 79 |
+| Colton Herta | Fallen star | 2000 | 79 | 70 | 72 | 71 | 80 | 74 | 74.3 | 84 |"
+`;
+
+exports[`the notes on how the game works > has the numbers it was written for: The Game Loop 1`] = `"cal.length = 23"`;
+
+exports[`the notes on how the game works > has the numbers it was written for: The Live Race Clock 1`] = `
+"P(race.PIT_ENTRY) = 96%
+race.POINTS.join(", ") = 25, 18, 15, 12, 10, 8, 6, 4, 2, 1"
+`;
+
+exports[`the notes on how the game works > has the numbers it was written for: Tires and Wear 1`] = `
+"| Track | Soft | Medium | Hard |
+| --- | --- | --- | --- |
+| Australian Grand Prix | 21 laps | 34 laps | 50 laps |
+| Chinese Grand Prix | 17 laps | 27 laps | 39 laps |
+| Japanese Grand Prix | 15 laps | 24 laps | 35 laps |
+| Miami Grand Prix | 21 laps | 33 laps | 48 laps |
+| Canadian Grand Prix | 28 laps | 44 laps | 64 laps |
+| Monaco Grand Prix | 38 laps | 61 laps | 89 laps |
+| Barcelona-Catalunya Grand Prix | 17 laps | 28 laps | 40 laps |
+| Austrian Grand Prix | 21 laps | 34 laps | 50 laps |
+| British Grand Prix | 14 laps | 23 laps | 33 laps |
+| Belgian Grand Prix | 13 laps | 21 laps | 30 laps |
+| Hungarian Grand Prix | 21 laps | 33 laps | 49 laps |
+| Dutch Grand Prix | 23 laps | 36 laps | 53 laps |
+| Italian Grand Prix | 19 laps | 31 laps | 45 laps |
+| Spanish Grand Prix | 19 laps | 30 laps | 43 laps |
+| Azerbaijan Grand Prix | 21 laps | 34 laps | 49 laps |
+| Bahrain Grand Prix | 15 laps | 23 laps | 34 laps |
+| Singapore Grand Prix | 21 laps | 33 laps | 48 laps |
+| United States Grand Prix | 16 laps | 25 laps | 37 laps |
+| Mexico City Grand Prix | 26 laps | 42 laps | 61 laps |
+| São Paulo Grand Prix | 22 laps | 36 laps | 52 laps |
+| Las Vegas Grand Prix | 19 laps | 30 laps | 45 laps |
+| Qatar Grand Prix | 15 laps | 25 laps | 36 laps |
+| Abu Dhabi Grand Prix | 20 laps | 32 laps | 47 laps |
+tun.softLife = 105
+tun.mediumLife = 165
+tun.mediumOffset = 0.45
+tun.hardLife = 240
+tun.hardOffset = 0.8
+P(1-(1.25-.27)/(1.25-.21)) = 6%
+F(tires.wearPenalty(.25)) = 0.26
+F(tires.wearPenalty(.5)) = 0.68
+F(tires.wearPenalty(.75)) = 1.26
+F(tires.wearPenalty(1)) = 2
+F(tires.wearPenalty(1.1)) = 3.14
+F(tires.wearPenalty(1.25)) = 4.91
+F(tires.compoundPenalty("soft",0)) = 0
+F(tires.compoundPenalty("intermediate",0)) = 3.7
+F(tires.compoundPenalty("wet",0)) = 8
+F(tires.compoundPenalty("soft",.1)) = 1.4
+F(tires.compoundPenalty("intermediate",.1)) = 3.1
+F(tires.compoundPenalty("wet",.1)) = 7.3
+F(tires.compoundPenalty("soft",.2)) = 2.8
+F(tires.compoundPenalty("intermediate",.2)) = 2.5
+F(tires.compoundPenalty("wet",.2)) = 6.6
+F(tires.compoundPenalty("soft",.45)) = 6.3
+F(tires.compoundPenalty("intermediate",.45)) = 1
+F(tires.compoundPenalty("wet",.45)) = 4.85
+F(tires.compoundPenalty("soft",.75)) = 10.5
+F(tires.compoundPenalty("intermediate",.75)) = 2.8
+F(tires.compoundPenalty("wet",.75)) = 2.75
+F(tires.compoundPenalty("soft",1)) = 14
+F(tires.compoundPenalty("intermediate",1)) = 4.3
+F(tires.compoundPenalty("wet",1)) = 1
+tires.SLICKS_LIMIT = 0.185
+tires.INTERMEDIATE_LIMIT = 0.75
+tun.saveCost = 0.5
+P(1/tun.saveWear-1) = 39%"
+`;
+
+exports[`the notes on how the game works > has the numbers it was written for: Tracks Table 1`] = `
+"| Round | Race | Laps | Base lap (s) | Pit loss (s) | Aero weight | Overtaking | Tire wear | Rain | Safety car factor |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | Australian Grand Prix | 58 | 81 | 17 | 0.55 | 0.4 | 0.9 | 25% | 0.6 |
+| 2 | Chinese Grand Prix | 56 | 96 | 20 | 0.55 | 0.6 | 1.1 | 20% | 0.45 |
+| 3 | Japanese Grand Prix | 53 | 92 | 20 | 0.7 | 0.35 | 1.15 | 25% | 0.5 |
+| 4 | Miami Grand Prix | 57 | 90 | 17 | 0.5 | 0.5 | 0.9 | 20% | 0.5 |
+| 5 | Canadian Grand Prix | 70 | 75 | 16 | 0.4 | 0.55 | 0.85 | 35% | 0.6 |
+| 6 | Monaco Grand Prix | 78 | 75 | 17 | 0.85 | 0.04 | 0.8 | 20% | 0.65 |
+| 7 | Barcelona-Catalunya Grand Prix | 66 | 77 | 20 | 0.7 | 0.4 | 1.25 | 10% | 0.35 |
+| 8 | Austrian Grand Prix | 71 | 68 | 18 | 0.45 | 0.65 | 1.1 | 25% | 0.4 |
+| 9 | British Grand Prix | 52 | 90 | 18 | 0.65 | 0.55 | 1.2 | 35% | 0.5 |
+| 10 | Belgian Grand Prix | 44 | 107 | 17 | 0.5 | 0.65 | 1.1 | 40% | 0.5 |
+| 11 | Hungarian Grand Prix | 70 | 79 | 18 | 0.8 | 0.2 | 1.1 | 20% | 0.35 |
+| 12 | Dutch Grand Prix | 72 | 73 | 18 | 0.75 | 0.2 | 1.05 | 30% | 0.55 |
+| 13 | Italian Grand Prix | 53 | 82 | 21 | 0.2 | 0.7 | 0.9 | 12% | 0.4 |
+| 14 | Spanish Grand Prix | 57 | 92 | 20 | 0.6 | 0.4 | 1 | 8% | 0.55 |
+| 15 | Azerbaijan Grand Prix | 51 | 104 | 18 | 0.35 | 0.65 | 0.8 | 8% | 0.65 |
+| 16 | Bahrain Grand Prix | 56 | 95 | 20 | 0.6 | 0.6 | 1.25 | 45% | 0.4 |
+| 17 | Singapore Grand Prix | 62 | 95 | 25 | 0.75 | 0.2 | 1 | 30% | 0.7 |
+| 18 | United States Grand Prix | 56 | 97 | 18 | 0.6 | 0.6 | 1.15 | 15% | 0.4 |
+| 19 | Mexico City Grand Prix | 71 | 79 | 20 | 0.45 | 0.45 | 0.9 | 10% | 0.5 |
+| 20 | São Paulo Grand Prix | 71 | 72 | 18 | 0.55 | 0.65 | 1.05 | 40% | 0.55 |
+| 21 | Las Vegas Grand Prix | 50 | 95 | 18 | 0.25 | 0.7 | 0.85 | 5% | 0.5 |
+| 22 | Qatar Grand Prix | 57 | 84 | 24 | 0.7 | 0.4 | 1.2 | 2% | 0.4 |
+| 23 | Abu Dhabi Grand Prix | 58 | 87 | 19 | 0.55 | 0.5 | 0.95 | 2% | 0.35 |
+cal.length = 23
+cal.toSorted((a,b)=>b.aeroWeight-a.aeroWeight).slice(0,4).map(t=>\`\${t.grandPrix} (\${t.aeroWeight})\`).join(", ") = Monaco Grand Prix (0.85), Hungarian Grand Prix (0.8), Dutch Grand Prix (0.75), Singapore Grand Prix (0.75)
+cal.toSorted((a,b)=>a.aeroWeight-b.aeroWeight).slice(0,4).map(t=>\`\${t.grandPrix} (\${t.aeroWeight})\`).join(", ") = Italian Grand Prix (0.2), Las Vegas Grand Prix (0.25), Azerbaijan Grand Prix (0.35), Canadian Grand Prix (0.4)
+cal.toSorted((a,b)=>a.overtaking-b.overtaking).slice(0,4).map(t=>\`\${t.grandPrix} (\${t.overtaking})\`).join(", ") = Monaco Grand Prix (0.04), Hungarian Grand Prix (0.2), Dutch Grand Prix (0.2), Singapore Grand Prix (0.2)
+cal.toSorted((a,b)=>b.rainChance-a.rainChance).slice(0,4).map(t=>\`\${t.grandPrix} (\${P(t.rainChance)})\`).join(", ") = Bahrain Grand Prix (45%), Belgian Grand Prix (40%), São Paulo Grand Prix (40%), Canadian Grand Prix (35%)
+F(cal.reduce((s,t)=>s+t.aeroWeight,0)/cal.length) = 0.57"
+`;
+
+exports[`the notes on how the game works > has the numbers it was written for: Weather and Forecasts 1`] = `
+"P(Math.min(...cal.map(t=>t.rainChance))) = 2%
+P(Math.max(...cal.map(t=>t.rainChance))) = 45%
+P(track("belgium").rainChance) = 40%
+P(weather.chanceOfRainLater(track("belgium"))) = 34%
+Math.ceil((0.7-tires.SLICKS_LIMIT)/0.05) = 11
+Math.ceil((0.7-tires.SLICKS_LIMIT)/0.07) = 8
+Math.ceil((0.7-tires.SLICKS_LIMIT)/0.035) = 15
+65 = 65
+F(.03+40*.0009,3) = 0.066
+F(.03+10*.0009,3) = 0.039
+P(.25+60/180) = 58%
+P(.25+90/180) = 75%"
+`;
+
+exports[`the notes on how the game works > has the numbers it was written for: What a Rating Point Is Worth 1`] = `
+"F(tun.carPace*.6,4) = 0.027
+F(tun.carPace*.6*57,1) = 1.5
+F(tun.carPace*.2*57,1) = 0.5
+F(tun.carPace*.85*57,1) = 2.2
+F(tun.carPace*.4,4) = 0.018
+F(tun.carPace*.4*57,1) = 1
+F(tun.driverPace,4) = 0.022
+F(tun.driverPace*57,1) = 1.3
+F(.003*57,2) = 0.17
+F(.012*2+.0012*7.5*2,3) = 0.042
+F(.04*57,1) = 2.3
+F(.12*57,1) = 6.8
+F(.12/tun.driverPace,1) = 5.5
+P(1-(1-.002*1.75)**57) = 18%
+P(1-(1-.002*1.25)**57) = 13%"
+`;
+
+exports[`the notes on how the game works > has the numbers it was written for: Winter and Next Season 1`] = `
+"| Age next season | Points per rating |
+| --- | --- |
+| up to 22 | +1.2 |
+| up to 25 | +0.7 |
+| up to 30 | +0.2 |
+| up to 34 | −0.3 |
+| up to 38 | −0.8 |
+| 39 and up | −1.3 |
+M(winter.PLACE_MONEY[0]) = $60M
+M(winter.PLACE_MONEY[11]) = $12M
+winter.ENGINE_SPREAD = 1.8
+winter.ENGINE_MOST = 4
+P(winter.ENGINE_PRICE) = 3%
+winter.RIVAL_CAR_SPREAD = 1.5
+eco.STARTING_MORALE = 60
+winter.AGING_SPREAD = 0.8
+winter.MOST_AGED = 10"
+`;
