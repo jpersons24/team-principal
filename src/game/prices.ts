@@ -1,7 +1,9 @@
-import { RUNNING_COST_PER_RACE, STARTING_BUDGET } from "../data/economy.ts";
+import {
+  MILLION,
+  RUNNING_COST_PER_RACE,
+  STARTING_BUDGET,
+} from "../data/economy.ts";
 import { withValues } from "../sim/tuning.ts";
-
-const MILLION = 1_000_000;
 
 /**
  * Money in the game that the lab can change, next to the numbers in src/data.

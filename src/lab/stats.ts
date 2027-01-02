@@ -4,25 +4,37 @@ import {
   type GameResult,
   type SeasonStats,
 } from "../game/autoplay.ts";
+import { MILLION } from "../data/economy.ts";
 import { standings } from "../sim/season.ts";
 import { PLAYER_ID, type Batch } from "./settings.ts";
 
 /** What is measured in every sample. */
+export interface Metric {
+  id: MetricId;
+  label: string;
+  group: "money" | "team" | "race";
+  percent?: true;
+  /** Either 0 or 1 in every sample. */
+  yesNo?: true;
+}
+
 export const METRICS = [
   {
     id: "ended",
     label: "Teams that ran out of money",
     group: "money",
     percent: true,
+    yesNo: true,
   },
   { id: "played", label: "Seasons played", group: "money" },
   { id: "money", label: "Money at the end ($M)", group: "money" },
   { id: "lowest", label: "Lowest after a season ($M)", group: "money" },
   {
     id: "debt",
-    label: "Seasons that ended in debt",
+    label: "Teams that ended a season in debt",
     group: "money",
     percent: true,
+    yesNo: true,
   },
   { id: "reputation", label: "Reputation at the end", group: "money" },
   { id: "bestPlace", label: "Your best championship place", group: "team" },
@@ -61,12 +73,7 @@ export const METRICS = [
     label: "Champion’s lead in points",
     group: "race",
   },
-] as const satisfies {
-  id: string;
-  label: string;
-  group: "money" | "team" | "race";
-  percent?: true;
-}[];
+] as const satisfies (Omit<Metric, "id"> & { id: string })[];
 
 export type MetricId = (typeof METRICS)[number]["id"];
 
@@ -129,8 +136,6 @@ export interface Summary {
   bySeason?: SeasonStats[];
 }
 
-const MILLION = 1_000_000;
-
 const average = (values: number[]) =>
   values.reduce((sum, v) => sum + v, 0) / values.length;
 
@@ -181,7 +186,7 @@ function tally(
 /** Boils one or more seasons, or a single race, down to what the lab shows. */
 export function summarize(
   seasons: Digest[][],
-  { mode, seasons: asked }: Pick<Batch, "mode" | "seasons">,
+  { mode }: Pick<Batch, "mode">,
   game?: GameResult,
 ): Sample {
   const races = seasons.flat();
@@ -232,12 +237,11 @@ export function summarize(
   if (game) {
     const last = game.seasons.at(-1)!;
     const balances = game.seasons.map((s) => s.balance / MILLION);
-    // A team that cannot pay for another season has fewer than were asked for.
-    metrics.ended = game.seasons.length < asked ? 1 : 0;
+    metrics.ended = game.ended ? 1 : 0;
     metrics.played = game.seasons.length;
     metrics.money = last.balance / MILLION;
     metrics.lowest = Math.min(...balances);
-    metrics.debt = average(balances.map((b) => (b < 0 ? 1 : 0)));
+    metrics.debt = balances.some((b) => b < 0) ? 1 : 0;
     metrics.reputation = last.reputation;
     metrics.bestPlace = Math.min(...game.seasons.map((s) => s.place));
   }
@@ -318,6 +322,28 @@ function difference(by: number, error: number, samples: number): Difference {
   if (samples < FEWEST_SAMPLES) return { by, margin: null, clear: false };
   const margin = 1.96 * error;
   return { by, margin, clear: Math.abs(by) > margin };
+}
+
+/**
+ * Where the average would most likely be after endless samples, 19 times out of
+ * 20. Null if there are too few to say.
+ */
+export function rangeOf(
+  { mean, spread, samples }: Measure,
+  yesNo: boolean,
+): [number, number] | null {
+  if (samples < FEWEST_SAMPLES) return null;
+  if (!yesNo) {
+    const margin = (1.96 * spread) / Math.sqrt(samples);
+    return [mean - margin, mean + margin];
+  }
+  // Wilson's interval: none out of 25 does not mean that it never happens.
+  const z2 = 1.96 ** 2;
+  const center = (mean + z2 / (2 * samples)) / (1 + z2 / samples);
+  const margin =
+    (1.96 / (1 + z2 / samples)) *
+    Math.sqrt((mean * (1 - mean)) / samples + z2 / (4 * samples ** 2));
+  return [Math.max(0, center - margin), Math.min(1, center + margin)];
 }
 
 /** How far one run is from another, going by their averages alone. */

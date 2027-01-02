@@ -410,10 +410,13 @@ function clean<T extends object>(
   return result;
 }
 
+export const withUnit = (value: number, unit = ""): string =>
+  unit === "$M" ? `$${value}M` : `${value}${unit === "km" ? " " : ""}${unit}`;
+
 /** A setting that can be varied in a sweep, such as "prices.runningCost". */
 export type SweepId = `${"tuning" | "circuits" | "prices"}.${string}`;
 
-interface SweepSetting extends Control<string> {
+export interface SweepSetting extends Control<string> {
   id: SweepId;
   game: number;
   apply: (settings: LabSettings, value: number) => LabSettings;
@@ -451,14 +454,15 @@ export function sweepSettings(mode: Mode): SweepSetting[] {
   ];
 }
 
-/** The values to try, evenly apart and without rounding noise. */
-export const sweepValues = ({ from, to, steps }: Sweep): number[] => [
-  ...new Set(
-    Array.from({ length: steps }, (_, i) =>
-      Number((from + ((to - from) * i) / (steps - 1)).toFixed(4)),
-    ),
-  ),
-];
+/** The values to try, evenly apart and lowest first. */
+export function sweepValues({ from, to, steps }: Sweep, step: number) {
+  const values = Array.from({ length: steps }, (_, i) => {
+    const value = from + ((to - from) * i) / (steps - 1);
+    // Whole numbers stay whole. Others only lose their rounding noise.
+    return step >= 1 ? Math.round(value) : Number(value.toFixed(4));
+  });
+  return [...new Set(values)].sort((a, b) => a - b);
+}
 
 /** A sweep around the game's own value, to start from. */
 export function usualSweep(mode: Mode, id: string): Sweep | null {
@@ -603,9 +607,8 @@ export function describeChanges(settings: LabSettings): string[] {
     list
       .filter(({ key }) => changes[key] !== undefined)
       .map(({ key, label, unit = "" }) => {
-        const space = unit === "km" || unit === "$M" ? " " : "";
         const name = of ? `${of} ${label.toLowerCase()}` : label;
-        return `${name}: ${changes[key]}${space}${unit} (was ${game[key]}${space}${unit})`;
+        return `${name}: ${withUnit(changes[key] as number, unit)} (was ${withUnit(game[key] as number, unit)})`;
       });
   const usual = gameSettings().player;
   const nameOf = (id: string) => DRIVERS.find((d) => d.id === id)!.name;

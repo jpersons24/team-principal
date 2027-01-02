@@ -125,6 +125,8 @@ export interface SeasonResult {
 export interface GameResult {
   seed: number;
   seasons: SeasonResult[];
+  /** Ran out of money, which can also be after the last season asked for. */
+  ended: boolean;
 }
 
 // Signing everyone
@@ -456,12 +458,14 @@ export function playGame(
   runRace: RunRace = simulateRace,
 ): GameResult {
   const results: SeasonResult[] = [];
+  let ended = false;
   try {
     let signed = openGame(seed, policy);
     while (results.length < seasons) {
       const { save, result } = playSeason(signed, policy, runRace);
       results.push(result);
-      if (save.ended) break;
+      ended = save.ended === true;
+      if (ended) break;
       if (results.length < seasons) signed = playWinter(save, policy);
     }
   } catch (error) {
@@ -472,7 +476,7 @@ export function playGame(
       { cause: error },
     );
   }
-  return { seed, seasons: results };
+  return { seed, seasons: results, ended };
 }
 
 // Averages

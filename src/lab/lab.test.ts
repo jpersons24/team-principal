@@ -4,21 +4,40 @@ import { GAME_TUNING, tuning, withTuning } from "@/sim/tuning";
 import { DRIVER_POOL, RACE_DRIVERS } from "@/data/drivers";
 import { RIVAL_TEAMS, SAMPLE_PLAYER_TEAM } from "@/data/teams";
 import { CALENDAR_2026 } from "@/data/tracks";
+import { gameStats, playGame, POLICIES } from "@/game/autoplay";
+import { GAME_PRICES, prices } from "@/game/prices";
 import { toCsv } from "./csv";
 import {
   buildWorld,
   changeIn,
   cleanBatch,
   cleanSettings,
+  cleanSweep,
   describeChanges,
   gameSettings,
+  PRICE_CONTROLS,
+  settingsFor,
+  sweepSettings,
+  sweepValues,
   TUNING_GROUPS,
   type Batch,
 } from "./settings";
 import { simulateSamples } from "./simulate";
-import { combine, compareMeasures, comparePairs, metricsOf } from "./stats";
+import {
+  combine,
+  compareMeasures,
+  comparePairs,
+  metricsOf,
+  rangeOf,
+} from "./stats";
 
-const races: Batch = { mode: "races", count: 23, seed: 5, trackId: null };
+const races: Batch = {
+  mode: "races",
+  count: 23,
+  seed: 5,
+  trackId: null,
+  seasons: 1,
+};
 const game = gameSettings();
 const baseline = simulateSamples(game, races, 0, 23);
 
@@ -47,7 +66,7 @@ describe("tuning", () => {
 
 describe("a batch", () => {
   it("plays the same seasons as the game when nothing is changed", () => {
-    const batch: Batch = { mode: "seasons", count: 1, seed: 7, trackId: null };
+    const batch: Batch = { ...races, mode: "seasons", count: 1, seed: 7 };
     const { teams } = combine(simulateSamples(game, batch, 0, 1));
     const season = simulateSeason({
       seed: 7,
@@ -139,7 +158,127 @@ describe("changed settings", () => {
   });
 });
 
+describe("full games", () => {
+  const games: Batch = { ...races, mode: "games", count: 2, seasons: 2 };
+
+  it("are the same as in the game when nothing is changed", () => {
+    const { bySeason, metrics, seasons, races } = combine(
+      simulateSamples(game, games, 0, 2),
+    );
+    const played = [5, 6].map((seed) => playGame(seed, POLICIES.balanced, 2));
+    expect(bySeason).toEqual(gameStats(played));
+    expect({ seasons, races }).toEqual({ seasons: 4, races: 4 * 23 });
+    expect(metrics.ended?.mean).toBe(0);
+    expect(metrics.played?.mean).toBe(2);
+  });
+
+  it("end early when the prices are too high, and only then", () => {
+    const expensive = { ...game, prices: { runningCost: 6 } };
+    const { metrics, seasons } = combine(
+      simulateSamples(expensive, games, 0, 2),
+    );
+    expect(metrics.ended?.mean).toBe(1);
+    expect(metrics.debt?.mean).toBe(1);
+    expect(seasons).toBe(2);
+    expect(prices).toEqual(GAME_PRICES);
+  });
+
+  it("use the circuits, the tuning and the race plan of the settings", () => {
+    const changed = {
+      ...game,
+      tuning: { breakdowns: 0 },
+      circuits: { rainChance: 0, laps: 0.5 },
+    };
+    const one = { ...games, count: 1, seasons: 1 };
+    const { metrics } = combine(simulateSamples(changed, one, 0, 1));
+    expect(metrics.rain?.mean).toBe(0);
+    const before = combine(simulateSamples(game, one, 0, 1));
+    expect(metrics.stops!.mean).toBeLessThan(before.metrics.stops!.mean);
+  });
+
+  it("can be played at the highest and the lowest prices", () => {
+    for (const end of ["min", "max"] as const) {
+      const extreme = Object.fromEntries(
+        PRICE_CONTROLS.map((c) => [c.key, c[end]]),
+      );
+      const one = { ...games, count: 1, seasons: 1 };
+      const { metrics } = combine(
+        simulateSamples({ ...game, prices: extreme }, one, 0, 1),
+      );
+      expect(Number.isFinite(metrics.money?.mean)).toBe(true);
+    }
+  });
+
+  it("have a control for every price, with the game's within its limits", () => {
+    expect(PRICE_CONTROLS.map((c) => c.key).sort()).toEqual(
+      Object.keys(GAME_PRICES).sort(),
+    );
+    for (const { key, min, max } of PRICE_CONTROLS) {
+      expect(GAME_PRICES[key]).toBeGreaterThanOrEqual(min);
+      expect(GAME_PRICES[key]).toBeLessThanOrEqual(max);
+    }
+  });
+
+  it("leave out the settings that do nothing in them", () => {
+    const all = {
+      ...game,
+      teams: { player: { aero: 99 } },
+      prices: { parts: 2 },
+      policy: "careful" as const,
+    };
+    expect(settingsFor("games", all)).toEqual({ ...all, teams: {} });
+    expect(settingsFor("races", all)).toEqual({ ...game, teams: all.teams });
+  });
+});
+
+describe("a sweep", () => {
+  it("tries values evenly apart", () => {
+    const sweep = { from: 3, to: 1, steps: 5, setting: "prices.x" } as const;
+    expect(sweepValues(sweep, 0.05)).toEqual([1, 1.5, 2, 2.5, 3]);
+    expect(sweepValues(sweep, 1)).toEqual([1, 2, 3]);
+    expect(sweepValues({ ...sweep, from: 0, to: 0.3, steps: 4 }, 0.1)).toEqual([
+      0, 0.1, 0.2, 0.3,
+    ]);
+  });
+
+  it("sets one setting and keeps the others", () => {
+    const setting = sweepSettings("games").find(
+      (s) => s.id === "prices.runningCost",
+    )!;
+    const before = { ...game, prices: { parts: 2, runningCost: 4 } };
+    expect(setting.apply(before, 3).prices).toEqual({
+      parts: 2,
+      runningCost: 3,
+    });
+    expect(setting.apply(before, setting.game).prices).toEqual({ parts: 2 });
+  });
+
+  it("is cleaned before it is used", () => {
+    const raw = { setting: "prices.runningCost", from: -5, to: 99, steps: 50 };
+    expect(cleanSweep(raw, "games")).toEqual({
+      setting: "prices.runningCost",
+      from: 0,
+      to: 6,
+      steps: 8,
+    });
+    expect(cleanSweep(raw, "races")).toBeNull();
+    expect(cleanSweep({ setting: "prices.other" }, "games")).toBeNull();
+    expect(cleanSweep(null, "games")).toBeNull();
+  });
+});
+
 describe("comparing", () => {
+  it("knows how far luck can be off", () => {
+    const none = { mean: 0, spread: 0, samples: 25 };
+    expect(rangeOf(none, true)![0]).toBe(0);
+    expect(rangeOf(none, true)![1]).toBeCloseTo(0.133, 2);
+    expect(rangeOf({ mean: 5, spread: 2, samples: 100 }, false)).toEqual([
+      5 - 0.392,
+      5 + 0.392,
+    ]);
+    expect(rangeOf({ ...none, samples: 9 }, true)).toBeNull();
+  });
+
   it("finds no difference between a run and itself", () => {
     const metrics = metricsOf(baseline);
     expect(comparePairs(metrics, metrics, "passes")).toEqual({
@@ -176,6 +315,7 @@ describe("settings", () => {
       count: 1000,
       seed: 0,
       trackId: null,
+      seasons: 1,
     });
   });
 
