@@ -16,6 +16,7 @@ import {
   type Opening,
 } from "@/game/opening";
 import { buildingById, type BuildingId } from "../campus/buildings";
+import type { Sky } from "../campus/backdrop";
 import { CampusLayout, type DockItem } from "../campus/campus-layout";
 import { leaveBuilding } from "../campus/use-building";
 import styles from "../game.module.css";
@@ -71,6 +72,8 @@ export function SigningChecklist({
   welcome,
   onChoose,
   onStart,
+  sky = "dusk",
+  levels,
   corner,
 }: Pick<
   StepProps,
@@ -85,6 +88,9 @@ export function SigningChecklist({
   label: string;
   welcome: { title: string; text: string };
   onStart: () => void;
+  sky?: Sky;
+  /** How far each building has been built up. */
+  levels?: Partial<Record<BuildingId, number>>;
   corner: ReactNode;
 }) {
   const picks = chosen(choices, offers);
@@ -181,6 +187,8 @@ export function SigningChecklist({
           ? "Everyone is signed. You can still change your mind until the season starts."
           : welcome.text
       }
+      sky={sky}
+      levels={levels}
       renderBuilding={renderBuilding}
       mapExtra={
         <>

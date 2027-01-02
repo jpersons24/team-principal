@@ -33,10 +33,11 @@ import { MoneyLines } from "../money-lines";
 import { MoraleReasons } from "../morale-changes";
 import { Ratings } from "../opening/option-card";
 import { ratingList } from "../opening/steps";
-import type { BuildingId } from "./buildings";
+import { skyAfter } from "./backdrop";
+import { FACILITY_IN, levelsOf, type BuildingId } from "./buildings";
 import { CampusLayout, DEPARTMENTS } from "./campus-layout";
 import { FacilityPanel, facilityStatus } from "./facility-panel";
-import { NextRace } from "./next-race";
+import { longDate, NextRace, RaceArt } from "./next-race";
 import { partName, PartsPanel } from "./parts-panel";
 import { SeasonReview } from "./season-review";
 import { Schedule } from "./schedule";
@@ -287,11 +288,12 @@ export function SeasonCampus({
       ),
     };
   };
-  /** Where each facility is, for the dock and the cranes on the map. */
-  const sites: Partial<Record<BuildingId, FacilityId>> = {
-    development: "development",
-    drivers: "simulator",
-    practice: "practice",
+  const { drivers: driverMoods, raceTeam, office } = save.morale;
+  const moods: Partial<Record<BuildingId, Rating[]>> = {
+    development: [save.morale.development],
+    staff: [raceTeam, office],
+    drivers: team.driverIds.map((id) => driverMoods[id]),
+    practice: [save.morale.pitCrew],
   };
 
   const money = (
@@ -529,7 +531,7 @@ export function SeasonCampus({
       racesToGo={toGo}
       dockLabel="Campus"
       items={DEPARTMENTS.map((item) => {
-        const id = sites[item.building];
+        const id = FACILITY_IN[item.building];
         if (id === "development" && save.partBuilds.length > 0) {
           const [{ part, racesLeft }] = save.partBuilds;
           return {
@@ -543,17 +545,26 @@ export function SeasonCampus({
           : item;
       })}
       research={save.research}
-      building={(Object.keys(sites) as BuildingId[]).filter((place) =>
-        save.builds.some((b) => b.facility === sites[place]),
+      sky={skyAfter(save.racesCompleted)}
+      levels={levelsOf(save)}
+      moods={moods}
+      building={(Object.keys(FACILITY_IN) as BuildingId[]).filter((place) =>
+        save.builds.some((b) => b.facility === FACILITY_IN[place]),
       )}
       mapTitle={
         race
           ? `Next Race: ${race.grandPrix}`
           : `The ${save.season} season is over`
       }
+      mapText={
+        race &&
+        `Race ${save.racesCompleted + 1} of ${CALENDAR_2026.length} | ${longDate(race.date, save.season)}`
+      }
+      mapArt={race && <RaceArt save={save} />}
       mapExtra={
         race ? (
           <>
+            {start}
             <NextRace
               save={save}
               place={table.place}
@@ -564,7 +575,6 @@ export function SeasonCampus({
                 />
               }
             />
-            {start}
           </>
         ) : (
           <SeasonReview save={save} table={table} onContinue={onContinue} />

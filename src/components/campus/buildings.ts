@@ -1,3 +1,5 @@
+import type { FacilityId, SaveGame } from "@/sim/types";
+
 export type BuildingId =
   "hq" | "development" | "staff" | "drivers" | "practice";
 
@@ -39,3 +41,18 @@ export const BUILDINGS: Building[] = [
 
 export const buildingById = (id: BuildingId) =>
   BUILDINGS.find((b) => b.id === id)!;
+
+/** The facility in each building that has one. */
+export const FACILITY_IN: Partial<Record<BuildingId, FacilityId>> = {
+  development: "development",
+  drivers: "simulator",
+  practice: "practice",
+};
+
+/** How far each building has been built up. */
+export const levelsOf = ({
+  facilities,
+}: SaveGame): Partial<Record<BuildingId, number>> =>
+  Object.fromEntries(
+    Object.entries(FACILITY_IN).map(([place, id]) => [place, facilities[id]]),
+  );

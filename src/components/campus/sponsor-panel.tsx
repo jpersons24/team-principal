@@ -10,6 +10,7 @@ import {
   type SponsorTalks,
 } from "@/game/sponsors";
 import type { SaveGame, SponsorContract } from "@/sim/types";
+import { SponsorMark } from "../ui/art";
 import styles from "../game.module.css";
 import { OptionCard } from "../opening/option-card";
 import { describeBonus, describeTarget, SponsorTerms } from "../opening/steps";
@@ -140,6 +141,7 @@ function Talks({
           <OptionCard
             key={name}
             group={`talks-${id}`}
+            art={<SponsorMark name={name} />}
             title={name}
             tag={style}
             price={formatMoney(contract.payPerRace)}

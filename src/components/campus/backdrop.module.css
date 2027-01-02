@@ -1,0 +1,126 @@
+.backdrop {
+  --high: #0e1830;
+  --middle: #3b3357;
+  --low: #c4603c;
+  --far: #40304a;
+  --mid: #211f31;
+  --near: #161a26;
+  --stars: 0.5;
+
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: clip;
+  background: var(--background);
+}
+
+.backdrop[data-sky="night"] {
+  --high: #050a18;
+  --middle: #10254a;
+  --low: #2f5a86;
+  --far: #16294a;
+  --mid: #0e1a30;
+  --near: #0e1622;
+  --stars: 0.95;
+}
+
+.backdrop[data-sky="dawn"] {
+  --high: #15334f;
+  --middle: #55708c;
+  --low: #e0a47e;
+  --far: #4c5d78;
+  --mid: #26364a;
+  --near: #16202b;
+  --stars: 0.15;
+}
+
+.backdrop[data-sky="snow"] {
+  --high: #1f3347;
+  --middle: #4d6a80;
+  --low: #a5bac8;
+  --far: #8199aa;
+  --mid: #57707f;
+  --near: #364b5a;
+  --stars: 0;
+}
+
+.backdrop svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.high {
+  stop-color: var(--high);
+}
+
+.middle {
+  stop-color: var(--middle);
+}
+
+.low {
+  stop-color: var(--low);
+}
+
+.near {
+  stop-color: var(--near);
+}
+
+.far {
+  fill: var(--far);
+}
+
+.mid {
+  fill: var(--mid);
+}
+
+.stars {
+  fill: #e4f2ff;
+  opacity: var(--stars);
+}
+
+.lamp {
+  fill: #fff3dc;
+}
+
+/* One tile of flakes, twice the height of the screen, moved down by one tile. */
+.snow {
+  position: absolute;
+  inset: -100% 0 0;
+  background-image:
+    radial-gradient(circle at 20% 30%, #fff 1.3px, transparent 1.9px),
+    radial-gradient(circle at 70% 12%, #fff 1px, transparent 1.6px),
+    radial-gradient(circle at 45% 78%, #fff 1.6px, transparent 2.2px),
+    radial-gradient(circle at 88% 62%, #fff 1.1px, transparent 1.7px);
+  background-size: 220px 260px;
+  opacity: 0.55;
+  animation: snow 15s linear infinite;
+}
+
+.snowNear {
+  background-size: 340px 390px;
+  opacity: 0.8;
+  animation-duration: 9s;
+}
+
+@keyframes snow {
+  to {
+    transform: translateY(260px);
+  }
+}
+
+.snowNear {
+  animation-name: snow-near;
+}
+
+@keyframes snow-near {
+  to {
+    transform: translateY(390px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .snow {
+    animation: none;
+  }
+}

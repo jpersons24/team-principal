@@ -74,7 +74,6 @@
 .track,
 .trackEdge,
 .trackLine,
-.trail,
 .path,
 .pulse,
 .pitBox {
@@ -97,18 +96,174 @@
   stroke-dasharray: 0.4 0.4;
 }
 
-.trail {
-  stroke: var(--accent);
-  stroke-width: 0.2;
-  stroke-linecap: round;
-  stroke-dasharray: 7 93;
-  animation: lap 7s linear infinite;
+.testCar {
+  offset-rotate: auto;
+  offset-distance: 20%;
+  animation: drive 16s linear infinite;
 }
 
-.trail.white {
-  stroke: #f2f8ff;
-  stroke-width: 0.14;
-  animation-duration: 7.9s;
+.testCar.slow {
+  animation-duration: 18.5s;
+  animation-delay: -9s;
+}
+
+@keyframes drive {
+  from {
+    offset-distance: 0%;
+  }
+  to {
+    offset-distance: 100%;
+  }
+}
+
+.slab {
+  fill: #1a212a;
+}
+
+.map[data-winter] .slab {
+  fill: #5d7385;
+}
+
+.map[data-winter] .path {
+  stroke: #8fa9bb;
+}
+
+.signFront,
+.signSide {
+  font-weight: 800;
+  font-stretch: 125%;
+}
+
+.signFront {
+  fill: #fff3ec;
+}
+
+.signSide {
+  fill: #c23f10;
+}
+
+.levelOn {
+  fill: var(--accent);
+}
+
+.levelOff {
+  fill: #4a586a;
+}
+
+/* People */
+
+.person {
+  animation: breathe 3.6s ease-in-out infinite;
+}
+
+@keyframes breathe {
+  50% {
+    transform: translateY(-0.9px);
+  }
+}
+
+.walker {
+  animation: walk linear infinite alternate;
+}
+
+@keyframes walk {
+  0%,
+  8% {
+    transform: none;
+  }
+
+  92%,
+  100% {
+    transform: translate(var(--dx), var(--dy));
+  }
+}
+
+/* Rooms */
+
+.room {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.roomEdge {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+
+.screen,
+.glow {
+  animation: glow 7s ease-in-out infinite;
+}
+
+@keyframes glow {
+  50% {
+    opacity: 0.82;
+  }
+}
+
+.air {
+  stroke-dasharray: 0.5 0.18;
+  animation: air 1.1s linear infinite;
+}
+
+@keyframes air {
+  to {
+    stroke-dashoffset: -0.68;
+  }
+}
+
+.road {
+  stroke-dasharray: 0.16 0.14;
+  animation: road 320ms linear infinite;
+}
+
+@keyframes road {
+  to {
+    stroke-dashoffset: -0.3;
+  }
+}
+
+.rig {
+  animation: rig 2.3s ease-in-out infinite;
+}
+
+@keyframes rig {
+  25% {
+    transform: translate(1.5px, -2px);
+  }
+
+  60% {
+    transform: translate(-1.5px, 1px);
+  }
+}
+
+.thought {
+  fill: var(--light);
+  animation: thought 4s ease-in-out infinite;
+}
+
+.thought[data-grade="high"] {
+  fill: var(--good);
+}
+
+.thought[data-grade="low"] {
+  fill: var(--warning);
+}
+
+.thought g path {
+  fill: none;
+  stroke: #0b0e13;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
+@keyframes thought {
+  50% {
+    transform: translateY(-3px);
+  }
 }
 
 .path {
@@ -253,6 +408,11 @@
 
 /* The map shrinks on phones, so its lettering grows to stay readable. */
 @media (max-width: 56rem) {
+  .levelOn,
+  .levelOff {
+    display: none;
+  }
+
   .callout text {
     font-size: 25px;
     stroke-width: 7;
@@ -267,7 +427,7 @@
   }
 
   .map *,
-  .map *::before {
+  .room * {
     animation: none;
   }
 }

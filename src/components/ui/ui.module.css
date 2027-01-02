@@ -15,7 +15,7 @@
 
   position: relative;
   display: grid;
-  place-items: end center;
+  place-items: center;
   width: 7.5rem;
   min-height: 7.5rem;
   overflow: hidden;

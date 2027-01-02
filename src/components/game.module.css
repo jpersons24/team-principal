@@ -1,5 +1,11 @@
 /* Title screen */
 
+/* Keeps the backdrop behind the page, and not behind the document. */
+.front {
+  position: relative;
+  z-index: 0;
+}
+
 .title {
   position: relative;
   display: grid;
@@ -27,7 +33,7 @@
 
 .titleCampus {
   position: absolute;
-  inset: 0 -6vw 0 42vw;
+  inset: 8vh -5vw 0 36vw;
   pointer-events: none;
 }
 
@@ -41,9 +47,9 @@
 .withCampus::after {
   content: "";
   position: absolute;
-  inset: 0 45vw 0 0;
+  inset: 0 35vw 0 0;
   z-index: 0;
-  background: linear-gradient(90deg, var(--background) 65%, transparent);
+  background: linear-gradient(90deg, #090b0fd9 45%, transparent);
   pointer-events: none;
 }
 
@@ -77,8 +83,11 @@
   min-width: 0;
   padding: 0.85rem 1rem;
   border: 1px solid var(--line-strong);
-  border-radius: 3px;
-  background: var(--surface);
+  border-radius: 6px;
+  background: #0b0e13cc;
+  font-size: 1.15rem;
+  font-weight: 650;
+  font-stretch: 110%;
 }
 
 .nameRow input[aria-invalid="true"] {
@@ -95,24 +104,43 @@
 
 .primary {
   display: inline-block;
-  padding: 0.85rem 1.5rem;
+  padding: 0.9rem 1.6rem;
   border: 0;
-  border-radius: 3px;
-  background: var(--accent);
+  border-radius: 6px;
+  background: linear-gradient(#ff7440, #f54d12);
+  box-shadow:
+    inset 0 1px #ffffff59,
+    0 3px #9c2f08,
+    0 10px 20px #0006;
   color: var(--on-accent);
-  font-weight: 650;
+  font-weight: 700;
+  font-stretch: 108%;
   text-decoration: none;
   cursor: pointer;
-  transition: background 140ms;
+  transition:
+    filter 140ms,
+    transform 90ms,
+    box-shadow 90ms;
 }
 
 .primary:hover {
-  background: #ff7d4d;
+  filter: brightness(1.12);
+}
+
+.primary:active {
+  box-shadow:
+    inset 0 1px #ffffff59,
+    0 0 #9c2f08,
+    0 4px 10px #0006;
+  transform: translateY(3px);
 }
 
 .primary:disabled {
   background: var(--surface-raised);
+  box-shadow: none;
   color: var(--muted);
+  filter: none;
+  transform: none;
   cursor: not-allowed;
 }
 
@@ -144,14 +172,16 @@
 /* Frame */
 
 .shell {
-  --bar: 4.25rem;
-  --dock: 5.25rem;
-  --panel: min(48rem, 62vw);
+  --bar: 4.5rem;
+  --dock: 5.75rem;
+  --panel: min(49rem, 62vw);
 
+  position: relative;
+  z-index: 0;
   display: flex;
   flex-direction: column;
   min-height: 100dvh;
-  padding-top: calc(var(--bar) + var(--dock));
+  padding-block: var(--bar) var(--dock);
   /* The panel slides in from the side; keep that from widening the page. */
   overflow-x: clip;
 }
@@ -166,15 +196,17 @@
   gap: 1rem 2rem;
   height: var(--bar);
   padding-inline: clamp(1rem, 2.5vw, 2.25rem);
-  border-bottom: 1px solid var(--line);
-  background: var(--background);
+  background: #090b0fe0;
+  box-shadow: 0 1px #ffffff1a;
 }
 
 .bar h1 {
   overflow: hidden;
-  font-size: 1.15rem;
-  font-weight: 700;
-  font-stretch: 118%;
+  padding-left: 0.9rem;
+  border-left: 5px solid var(--accent);
+  font-size: 1.35rem;
+  font-weight: 750;
+  font-stretch: 122%;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -195,11 +227,20 @@
   display: flex;
   align-items: center;
   gap: 0.9rem;
-  font-weight: 650;
-  font-stretch: 110%;
+  font-size: 1.15rem;
+  font-weight: 700;
+  font-stretch: 112%;
   font-variant-numeric: tabular-nums;
   line-height: 1.35;
   white-space: nowrap;
+  animation: change 900ms;
+}
+
+/* A number that just changed lights up for a moment. */
+@keyframes change {
+  from {
+    color: var(--accent-text);
+  }
 }
 
 .meter {
@@ -228,27 +269,156 @@
 
 .stage {
   position: fixed;
-  inset: calc(var(--bar) + var(--dock)) min(26rem, 34vw) 0 0;
+  inset: calc(var(--bar) + 0.5rem) min(27rem, 34vw) calc(var(--dock) + 0.5rem) 0;
   z-index: 0;
+  transition: opacity 260ms 160ms;
 }
 
 .shell[data-inside] .stage {
-  inset: calc(var(--bar) + var(--dock)) var(--panel) 0 0;
+  right: var(--panel);
   overflow: clip;
+  opacity: 0;
+}
+
+/* The room, once the camera has reached the building. */
+.inside {
+  position: fixed;
+  inset: calc(var(--bar) + 1rem) calc(var(--panel) + 1rem)
+    calc(var(--dock) + 1rem) 1rem;
+  z-index: 0;
+  animation: enter 520ms 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: scale(0.82);
+  }
 }
 
 .intro {
   position: relative;
   z-index: 1;
-  width: min(26rem, 36vw);
-  margin: auto 0 0 auto;
-  padding: 1.1rem clamp(1rem, 2.5vw, 2.25rem) 1.25rem 0;
+  align-self: flex-end;
+  width: min(27rem, 36vw);
+  margin: 1.25rem clamp(1rem, 2vw, 1.75rem) 1.25rem 0;
+  padding: 1.5rem;
+  border-radius: 12px;
+  background: #0f131af2;
+  box-shadow:
+    inset 0 1px #ffffff1f,
+    0 20px 50px #0008;
+}
+
+/* The next circuit, like the top of a race poster. */
+.raceArt {
+  margin: -1.5rem -1.5rem 1.25rem;
+  padding: 1.25rem 1.5rem 0.75rem;
+  border-radius: 12px 12px 0 0;
+  background: linear-gradient(150deg, #ff6a2f, #c93a08 75%);
+  color: #1d0700;
+}
+
+.raceArt svg {
+  display: block;
+  width: 100%;
+  height: clamp(7rem, 24dvh, 13rem);
+  overflow: visible;
+}
+
+.raceArt figcaption {
+  margin-top: 0.35rem;
+  font-weight: 680;
+}
+
+.raceArt polygon {
+  fill: none;
+  stroke-linejoin: round;
+}
+
+.raceArtGlow {
+  stroke: #1d070047;
+  stroke-width: 56;
+}
+
+.raceArtRoad {
+  stroke: #fff4ee;
+  stroke-width: 18;
+}
+
+.raceArtCar {
+  fill: #140500;
+  stroke: #fff4ee;
+  stroke-width: 7;
+  animation: lap 11s linear infinite;
+}
+
+@keyframes lap {
+  from {
+    offset-distance: 0%;
+  }
+  to {
+    offset-distance: 100%;
+  }
+}
+
+.strip {
+  display: flex;
+  gap: 3px;
+}
+
+.strip span {
+  flex: 1;
+  height: 0.6rem;
+  background: var(--groove);
+  transform: skewX(-18deg);
+}
+
+.strip [data-state="finished"] {
+  background: #8296a8;
+}
+
+.strip [data-state="points"] {
+  background: var(--good);
+}
+
+.strip [data-state="out"] {
+  background: #9c4a35;
+}
+
+.strip [data-state="next"] {
+  background: var(--accent);
+}
+
+.finishes {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0.5rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.finishes li {
+  display: grid;
+  grid-template-columns: 2.25rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.finishes strong {
+  font-size: 1.25rem;
+  font-weight: 750;
+  font-stretch: 115%;
+}
+
+.finishes [data-points] {
+  color: var(--good);
 }
 
 .briefing {
   display: grid;
-  gap: 0.9rem;
-  margin-top: 0.4rem;
+  gap: 1.1rem;
+  margin-top: 1rem;
 }
 
 .briefing h3 {
@@ -296,13 +466,15 @@
   color: var(--muted);
 }
 
-.briefing + .actions {
+.intro > .actions {
+  justify-items: stretch;
   margin-top: 1.1rem;
+  text-align: center;
 }
 
 .corner {
   position: fixed;
-  bottom: 1.25rem;
+  bottom: calc(var(--dock) + 1rem);
   left: clamp(1rem, 2.5vw, 2.25rem);
   z-index: 1;
 }
@@ -336,11 +508,11 @@
   position: relative;
   z-index: 2;
   width: var(--panel);
-  min-height: calc(100dvh - var(--bar) - var(--dock));
+  flex: 1;
   margin-left: auto;
   padding: 1.5rem clamp(1.25rem, 3vw, 3rem) 3rem;
-  border-left: 1px solid var(--line);
-  background: var(--background);
+  background: #0d1117f7;
+  box-shadow: -20px 0 50px #0007;
   animation: arrive 420ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -369,19 +541,22 @@
   font-weight: 600;
 }
 
-/* Dock */
+/* Dock: the way around the campus, always at hand along the bottom. */
 
 .dock {
   position: fixed;
-  inset: var(--bar) 0 auto;
+  inset: auto 0 0;
   z-index: 3;
   height: var(--dock);
-  border-bottom: 1px solid var(--line);
-  background: #0d1015;
+  padding: 0.55rem clamp(0.5rem, 1.5vw, 1.25rem)
+    max(0.55rem, env(safe-area-inset-bottom));
+  background: #090b0fe8;
+  box-shadow: 0 -1px #ffffff1a;
 }
 
 .dock ul {
   display: flex;
+  gap: 0.5rem;
   height: 100%;
   padding: 0;
   list-style: none;
@@ -392,51 +567,75 @@
   min-width: 0;
 }
 
-.dock li + li {
-  border-left: 1px solid var(--line);
-}
-
 .dock a {
   position: relative;
   display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto auto;
   align-content: center;
+  column-gap: 0.8rem;
   height: 100%;
-  padding: 0 1.1rem;
+  padding: 0 0.9rem;
+  border-radius: 8px;
+  background: linear-gradient(#232b37, #171c24);
+  box-shadow:
+    inset 0 1px #ffffff1a,
+    0 3px #05070a;
   color: inherit;
   text-decoration: none;
-  transition: background 140ms;
-}
-
-.dock a:focus-visible {
-  outline-offset: -4px;
-}
-
-/* The light along the bottom: orange waiting, white done or open. */
-.dock a::before {
-  content: "";
-  position: absolute;
-  inset: auto 0 -1px;
-  height: 3px;
-}
-
-.dock a[data-done="false"]::before {
-  background: var(--accent);
-}
-
-.dock a[data-done="true"]::before {
-  background: var(--light);
+  transition:
+    filter 140ms,
+    transform 140ms;
 }
 
 .dock a:hover {
-  background: var(--surface);
+  filter: brightness(1.25);
+  transform: translateY(-3px);
+}
+
+.dockIcon {
+  grid-row: 1 / 3;
+  align-self: center;
+  width: 2rem;
+  color: var(--light);
+}
+
+.dockIcon svg {
+  display: block;
+}
+
+/* A job that waits is orange, one that is done gets a tick. */
+.dock a[data-done="false"] .dockIcon {
+  color: var(--accent-text);
+}
+
+.dock a[data-done="true"]::after {
+  content: "";
+  position: absolute;
+  top: 0.6rem;
+  right: 0.8rem;
+  width: 0.4rem;
+  height: 0.75rem;
+  border: solid var(--good);
+  border-width: 0 3px 3px 0;
+  transform: rotate(42deg);
+}
+
+.dock a[data-done="true"] .dockTitle {
+  padding-right: 1.2rem;
 }
 
 .dock a[aria-current] {
-  background: var(--surface-raised);
+  background: linear-gradient(#ff7440, #e5450d);
+  color: #1d0700;
 }
 
-.dock a[aria-current]:not([data-done])::before {
-  background: var(--accent);
+.dock a[aria-current] :is(.dockIcon, .dockDetail) {
+  color: #1d0700;
+}
+
+.dock a[aria-current][data-done="true"]::after {
+  border-color: #1d0700;
 }
 
 .dockShort {
@@ -459,8 +658,8 @@
   font-size: 0.875rem;
 }
 
-.dock a[data-done="true"] .dockDetail {
-  color: var(--light);
+.dock a[data-done="true"]:not([aria-current]) .dockDetail {
+  color: var(--good);
 }
 
 .hidden {
@@ -935,7 +1134,7 @@
 
 .options {
   display: grid;
-  gap: 0.5rem;
+  gap: 0.9rem;
   margin-top: 2rem;
   padding: 0;
   border: 0;
@@ -943,25 +1142,38 @@
 
 .option {
   position: relative;
-  display: grid;
-  gap: 0.75rem;
-  padding: 1.1rem 1.25rem 1.1rem 3.1rem;
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  background: var(--surface);
+  display: block;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: var(--card);
+  box-shadow: var(--lift);
   cursor: pointer;
   transition:
-    background 140ms,
-    border-color 140ms;
+    transform 160ms,
+    box-shadow 160ms;
 }
 
-.option:hover {
-  border-color: var(--line-strong);
+.option[data-art] {
+  display: grid;
+  grid-template-columns: 7.5rem minmax(0, 1fr);
+}
+
+.optionBody {
+  display: grid;
+  align-content: start;
+  gap: 0.75rem;
+  padding: 1.1rem 1.25rem 1.2rem;
+}
+
+.option:not([data-blocked]):hover {
+  transform: translateY(-2px);
 }
 
 .option:has(input:checked) {
-  border-color: var(--accent);
-  background: var(--surface-raised);
+  background: linear-gradient(#37251f, #241a18);
+  box-shadow:
+    var(--lift),
+    0 0 0 2px var(--accent);
 }
 
 .option:has(input:focus-visible) {
@@ -981,8 +1193,10 @@
 
 .option input {
   position: absolute;
-  top: 1.4rem;
-  left: 1.2rem;
+  top: 0.7rem;
+  left: 0.7rem;
+  z-index: 1;
+  background: #0b0e13b3;
   outline: none;
 }
 
@@ -1001,12 +1215,13 @@
 }
 
 .option[data-blocked] {
-  background: none;
+  box-shadow: none;
   cursor: not-allowed;
 }
 
-.option[data-blocked] > :not(.short) {
-  opacity: 0.6;
+.option[data-blocked] > :first-child,
+.option[data-blocked] .optionBody > :not(.short) {
+  opacity: 0.55;
 }
 
 .optionHead {
@@ -1062,8 +1277,8 @@
 
 .ratings {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(6.25rem, 1fr));
-  gap: 0.6rem 1.25rem;
+  grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
+  gap: 0.7rem 1.5rem;
   font-size: 0.875rem;
 }
 
@@ -1082,9 +1297,11 @@
 
 .track {
   grid-column: 1 / -1;
-  height: 3px;
+  height: 6px;
   margin-top: 0.15rem;
-  background: #333d4a;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--groove);
 }
 
 .track span {
@@ -1135,26 +1352,30 @@
 /* Tablets and phones: the campus sits above the words instead of behind them. */
 @media (max-width: 56rem) {
   .shell {
-    --dock: 3.75rem;
+    --dock: calc(4.25rem + env(safe-area-inset-bottom));
   }
 
   .stage,
-  .shell[data-inside] .stage {
+  .inside {
     position: relative;
     inset: auto;
     width: 100%;
-    height: min(80vw, 56dvh);
+    height: min(80vw, 52dvh);
   }
 
   .shell[data-inside] .stage {
-    height: 24dvh;
+    display: none;
+  }
+
+  .inside {
+    height: 34dvh;
+    padding-block: 0.75rem;
   }
 
   .intro {
+    align-self: stretch;
     width: auto;
-    max-width: 40rem;
-    margin: 0;
-    padding: 0.5rem 1.25rem 2rem;
+    margin: 0.5rem 1rem 1.25rem;
   }
 
   .corner {
@@ -1164,18 +1385,31 @@
 
   .panel {
     width: auto;
-    border-top: 1px solid var(--line);
-    border-left: 0;
+  }
+
+  .dock ul {
+    gap: 0.35rem;
   }
 
   .dock a {
+    grid-template-columns: minmax(0, 1fr);
     justify-items: center;
-    padding-inline: 0.25rem;
+    padding-inline: 0.15rem;
+  }
+
+  .dockIcon {
+    grid-row: auto;
+    width: 1.5rem;
+  }
+
+  .dock a[data-done="true"]::after {
+    top: 0.3rem;
+    right: 0.5rem;
   }
 
   .dockShort {
     display: block;
-    font-size: 0.875rem;
+    font-size: 0.8125rem;
     font-weight: 600;
   }
 
@@ -1225,13 +1459,12 @@
     display: none;
   }
 
-  .option {
-    padding: 1rem 1rem 1rem 2.6rem;
+  .option[data-art] {
+    grid-template-columns: 5rem minmax(0, 1fr);
   }
 
-  .option input {
-    top: 1.25rem;
-    left: 0.9rem;
+  .optionBody {
+    padding: 0.9rem 1rem 1rem;
   }
 
   .summary > div {
@@ -1252,10 +1485,14 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .panel {
+  .panel,
+  .inside,
+  .bar dd,
+  .raceArtCar {
     animation: none;
   }
 
+  .stage,
   .meter span,
   .primary,
   .option,
