@@ -93,7 +93,9 @@ export function DriverSwap({
                     <p>
                       Overall {score} (
                       {better === 0 ? "the same" : signed(better)}),{" "}
-                      {formatMoney(offer.salary)} until the season ends
+                      {offer.salary > 0
+                        ? `${formatMoney(offer.salary)} until the season ends`
+                        : "drives for free until the season ends"}
                     </p>
                     <p className={styles.note}>
                       {formatMoney(cost)} with the pay-off.{" "}
