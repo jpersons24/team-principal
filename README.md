@@ -67,16 +67,24 @@ Players have games under way, so a change must not break their saves:
 
 ## Simulation lab
 
-The lab runs races or whole seasons in bulk, in the browser, to see what a change
+The lab runs races, seasons or full games in bulk, in the browser, to see what a change
 to the game's numbers does. Open http://localhost:3000/lab while `npm run dev`
 runs, or the lab address below. Pick how much to run, change any setting and
 press Run. It can play today's game with the same seeds next to it, so that what
 differs comes mostly from the settings and less from luck.
 
+A full game has everything between the races too: signing people, sponsors, car
+parts, facilities and winters, played by `src/game/autoplay.ts` under the game's
+own rules. Prices can be changed there, and the results show how often a team
+runs out of money. "Try several values of" runs the same games again for each
+value of one setting, such as the running cost per race, and puts them in a chart.
+
 Nothing in the lab changes the game. To keep a setting, change it in the code:
 
 - pace, tires, trouble and rival development are in `GAME_TUNING` in
   `src/sim/tuning.ts`
+- prices are in `src/data`, and `src/game/prices.ts` is where the lab adjusts them.
+  A new kind of cost or income needs a line there
 - teams, drivers and circuits are in `src/data`
 
 The page only exists where `NEXT_PUBLIC_ENABLE_LAB` is `1`, which Vercel sets for

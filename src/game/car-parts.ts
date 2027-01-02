@@ -23,6 +23,7 @@ import type {
   SaveGame,
   TechnicalDirector,
 } from "../sim/types.ts";
+import { prices } from "./prices.ts";
 import { roundTo } from "./random.ts";
 
 const BEST = 99;
@@ -90,6 +91,7 @@ export function planPart(save: PartSave, id: CarPart): PartPlan {
       roomLeft(info.raises, value),
     cost: roundTo(
       info.cost *
+        prices.parts *
         (1 + made * AGAIN.cost) *
         (1 + above * DEARER[info.raises]) *
         Math.max(0.5, 1 + failures * AFTER_FAILURE.cost),

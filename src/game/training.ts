@@ -8,6 +8,7 @@ import {
 import { rngFor } from "../sim/rng.ts";
 import { yearSeed } from "../sim/season.ts";
 import type { RatingChange, SaveGame, TrainedRating } from "../sim/types.ts";
+import { prices } from "./prices.ts";
 import { canChange, newForm } from "./driver-form.ts";
 
 export const TRAINED_RATINGS = Object.keys(PROGRAMS) as TrainedRating[];
@@ -21,7 +22,8 @@ export function trainingCost(
   const times = trained[driverId]?.[rating] ?? 0;
   return {
     research: TRAINING_COST.research + times * TRAINING_COST.researchMore,
-    money: TRAINING_COST.money + times * TRAINING_COST.moneyMore,
+    money:
+      (TRAINING_COST.money + times * TRAINING_COST.moneyMore) * prices.training,
   };
 }
 

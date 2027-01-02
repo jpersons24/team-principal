@@ -12,6 +12,7 @@ import {
   upgradeSave,
 } from "./save-upgrades";
 import { settleRace } from "./settle";
+import { playWinter, POLICIES } from "./autoplay";
 import { winterBudget, winterOffers } from "./winter";
 
 // Real saves, written by the game before its saves had steps. Add one for each
@@ -60,6 +61,26 @@ describe("upgrading a save", () => {
     const offers = winterOffers(save);
     expect(offers.sponsors.map((o) => o.id)).toContain(save.winter!.sponsor);
     expect(winterBudget(save, offers).balance).toBeTypeOf("number");
+  });
+
+  it("leaves a season from before teams could end as it was", () => {
+    const old = fixture("schema-2-season");
+    const save = upgraded(old);
+    expect(save).toEqual({ ...old, schema: SAVE_SCHEMA });
+    expect(raceOnce(save).racesCompleted).toBe(3);
+  });
+
+  it("lets a broke team finish the winter it was already in", () => {
+    const old = fixture("schema-2-winter");
+    const save = upgraded(old);
+    expect(save.balance).toBeGreaterThan(old.balance);
+    expect(save).toEqual({
+      ...old,
+      schema: SAVE_SCHEMA,
+      balance: save.balance,
+    });
+    const { save: next } = playWinter(save, POLICIES.careful);
+    expect(next).toMatchObject({ season: 2027, racesCompleted: 0 });
   });
 
   it("fills in what the first saves did not have", () => {

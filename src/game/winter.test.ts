@@ -4,7 +4,7 @@ import { simulateRace } from "@/sim/race";
 import { yearSeed } from "@/sim/season";
 import type { SaveGame } from "@/sim/types";
 import { overall } from "./driver-form";
-import { createOffers } from "./offers";
+import { createOffers, driverPairs } from "./offers";
 import {
   createOpening,
   createSaveGame,
@@ -16,12 +16,14 @@ import { isSeasonOver, settleRace } from "./settle";
 import {
   addSeasons,
   chooseForWinter,
+  leftForNextSeason,
   releaseFee,
   startNextSeason,
   startWinter,
   winterBudget,
   winterDone,
   winterOffers,
+  winterOutlook,
 } from "./winter";
 
 /** A team with a driver of type 3 (two seasons) in each seat. */
@@ -189,24 +191,66 @@ describe("the next season", () => {
   });
 });
 
-it("never leaves a team stuck, however broke it is", () => {
-  for (let seed = 1; seed <= 60; seed++) {
-    // The races do not matter here, only the money and the contracts.
-    const save: SaveGame = {
-      ...newSave(seed),
-      racesCompleted: finished.racesCompleted,
-      races: finished.races,
-      balance: -20_000_000,
-    };
-    for (const contract of Object.values(save.driverContracts)) {
-      contract.seasonsLeft = 3;
-      contract.salary = 8_000_000;
+describe("a team that runs out of money", () => {
+  // The races do not matter here, only the money and the contracts.
+  const afterSeason = (seed: number, balance: number): SaveGame => ({
+    ...newSave(seed),
+    racesCompleted: finished.racesCompleted,
+    races: finished.races,
+    balance,
+  });
+
+  it("is over for good when it cannot pay for the cheapest line-up", () => {
+    const broke = afterSeason(4, -60_000_000);
+    const over = startWinter(broke);
+    expect(over).toEqual({
+      ...broke,
+      version: broke.version + 1,
+      ended: true,
+    });
+    expect(startWinter(over)).toBe(over);
+    expect(startNextSeason(over)).toBe(over);
+  });
+
+  it("ends exactly when its winter could not be finished", () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const left = leftForNextSeason(afterSeason(seed, 0));
+      expect(startWinter(afterSeason(seed, -left - 1)).ended).toBe(true);
+      const saved = startWinter(afterSeason(seed, -left));
+      expect(saved.ended).toBeUndefined();
+      // No reputation is lost, as the debt comes out of the payout.
+      expect(saved.reputation).toBe(newSave(seed).reputation);
+      const best = winterOffers(saved);
+      const pairs = driverPairs(best).map(([a, b]) => [
+        a.driver.id,
+        b.driver.id,
+      ]);
+      const done = best.sponsors.some(({ id: sponsor }) =>
+        pairs.some(([a, b]) => {
+          const winter = {
+            sponsor,
+            engine: best.engines.toSorted((x, y) => x.cost - y.cost)[0]
+              .supplier,
+            director: best.directors.toSorted((x, y) => x.salary - y.salary)[0]
+              .name,
+            drivers: [a, b] as [string, string],
+            numberOne: null,
+          };
+          return winterDone({ ...saved, winter }, best);
+        }),
+      );
+      expect(done).toBe(true);
     }
-    const broke = startWinter(save);
-    expect(broke.reputation).toBe(0);
-    const ready = signCheapest(broke);
-    expect(winterDone(ready, winterOffers(ready))).toBe(true);
-  }
+  });
+
+  it("is warned during the season, once there are results to go by", () => {
+    const first = newSave(4);
+    const later = raceOnce(raceOnce(raceOnce(first)));
+    expect(winterOutlook(raceOnce(first))).toBeNull();
+    expect(winterOutlook(later)).toBeGreaterThan(0);
+    expect(winterOutlook({ ...later, balance: -60_000_000 })).toBeLessThan(0);
+    expect(winterOutlook(finished)).toBeNull();
+  });
 });
 
 it("pays more for every better place", () => {

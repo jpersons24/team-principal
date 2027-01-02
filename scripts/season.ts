@@ -175,7 +175,6 @@ function printManaged(names: PolicyName[], games: number, seasons: number) {
       low: millions(r.balance.low),
       high: millions(r.balance.high),
       "in debt": percent(r.inDebt),
-      "league support": percent(r.supported),
       reputation: Math.round(r.reputation),
       "car at start": Number(r.carAtStart.toFixed(1)),
       "car at end": Number(r.carAtEnd.toFixed(1)),
@@ -197,7 +196,6 @@ function printManaged(names: PolicyName[], games: number, seasons: number) {
       training: millions(flows.training),
       races: millions(flows.races),
       "payout after": millions(flows.payout),
-      "support after": millions(flows.support),
     })),
   );
 }

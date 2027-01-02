@@ -1,4 +1,6 @@
 import { useId, type ReactNode } from "react";
+import { POLICY_NAMES, type PolicyName } from "@/game/autoplay";
+import { GAME_PRICES } from "@/game/prices";
 import {
   change,
   changeIn,
@@ -8,6 +10,7 @@ import {
   GAME_CIRCUITS,
   gameSettings,
   PLAYER_ID,
+  PRICE_CONTROLS,
   SIGNABLE,
   TEAM_CONTROLS,
   teamRatings,
@@ -16,6 +19,7 @@ import {
   type Control,
   type LabPace,
   type LabSettings,
+  type Mode,
 } from "@/lab/settings";
 import { GAME_TUNING } from "@/sim/tuning";
 import type { PlanStyle } from "@/sim/types";
@@ -23,6 +27,8 @@ import styles from "./lab.module.css";
 import { NumberField } from "./number-field";
 
 interface SettingsPanelProps {
+  /** Settings that do nothing in this kind of run are left out. */
+  mode: Mode;
   settings: LabSettings;
   onChange: (settings: LabSettings) => void;
 }
@@ -189,9 +195,20 @@ const PACES: { id: LabPace; label: string }[] = [
   { id: "push", label: "Push" },
 ];
 
-export function SettingsPanel({ settings, onChange }: SettingsPanelProps) {
+const POLICY_LABELS: Record<PolicyName, string> = {
+  careful: "Careful",
+  balanced: "Balanced",
+  spender: "Spends freely",
+};
+
+export function SettingsPanel({
+  mode,
+  settings,
+  onChange,
+}: SettingsPanelProps) {
   const id = useId();
-  const { tuning, circuits, teams, drivers, player } = settings;
+  const { tuning, circuits, teams, drivers, player, prices, policy } = settings;
+  const fullGame = mode === "games";
   const set = (part: Partial<LabSettings>) =>
     onChange({ ...settings, ...part });
   const setPlayer = (part: Partial<LabSettings["player"]>) =>
@@ -200,7 +217,9 @@ export function SettingsPanel({ settings, onChange }: SettingsPanelProps) {
   const ownGame = teamRatings(TEAMS.find((t) => t.id === PLAYER_ID)!);
   const usual = gameSettings().player;
   const choices = [
-    player.drivers.join() !== usual.drivers.join(),
+    fullGame
+      ? policy !== gameSettings().policy
+      : player.drivers.join() !== usual.drivers.join(),
     player.plan !== usual.plan,
     player.pace !== usual.pace,
   ].filter(Boolean).length;
@@ -220,23 +239,53 @@ export function SettingsPanel({ settings, onChange }: SettingsPanelProps) {
 
   return (
     <>
-      <Section title="Your team" changes={size(ownChanges) + choices} open>
-        {([0, 1] as const).map((seat) => (
-          <div key={seat} className={styles.field}>
-            <label htmlFor={`${id}-seat-${seat}`}>Driver {seat + 1}</label>
-            <select
-              id={`${id}-seat-${seat}`}
-              value={player.drivers[seat]}
-              onChange={(event) => pickDriver(seat, event.target.value)}
-            >
-              {SIGNABLE.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.name}
-                </option>
-              ))}
-            </select>
-          </div>
-        ))}
+      <Section
+        title="Your team"
+        changes={choices + (fullGame ? 0 : size(ownChanges))}
+        open
+      >
+        {fullGame && (
+          <>
+            <p className={styles.note}>
+              The lab signs everyone, buys parts and facilities and runs every
+              race by itself, in the same way each time. The team starts like
+              any new team in the game.
+            </p>
+            <div className={styles.field}>
+              <label htmlFor={`${id}-policy`}>How it spends money</label>
+              <select
+                id={`${id}-policy`}
+                value={policy}
+                onChange={(event) =>
+                  set({ policy: event.target.value as PolicyName })
+                }
+              >
+                {POLICY_NAMES.map((name) => (
+                  <option key={name} value={name}>
+                    {POLICY_LABELS[name]}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </>
+        )}
+        {!fullGame &&
+          ([0, 1] as const).map((seat) => (
+            <div key={seat} className={styles.field}>
+              <label htmlFor={`${id}-seat-${seat}`}>Driver {seat + 1}</label>
+              <select
+                id={`${id}-seat-${seat}`}
+                value={player.drivers[seat]}
+                onChange={(event) => pickDriver(seat, event.target.value)}
+              >
+                {SIGNABLE.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ))}
         <div className={styles.field}>
           <label htmlFor={`${id}-plan`}>Race plan</label>
           <select
@@ -269,18 +318,35 @@ export function SettingsPanel({ settings, onChange }: SettingsPanelProps) {
             ))}
           </select>
         </div>
-        {TEAM_CONTROLS.map(({ key, label }) => (
-          <Slider
-            key={key}
-            control={{ key, label, min: 0, max: 100, step: 1 }}
-            value={ownChanges[key] ?? ownGame[key]}
-            game={ownGame[key]}
-            onChange={(value) =>
-              set({ teams: changeIn(teams, PLAYER_ID, ownGame, key, value) })
-            }
-          />
-        ))}
+        {!fullGame &&
+          TEAM_CONTROLS.map(({ key, label }) => (
+            <Slider
+              key={key}
+              control={{ key, label, min: 0, max: 100, step: 1 }}
+              value={ownChanges[key] ?? ownGame[key]}
+              game={ownGame[key]}
+              onChange={(value) =>
+                set({ teams: changeIn(teams, PLAYER_ID, ownGame, key, value) })
+              }
+            />
+          ))}
       </Section>
+
+      {fullGame && (
+        <Section title="Money and prices" changes={size(prices)} open>
+          {PRICE_CONTROLS.map((control) => (
+            <Slider
+              key={control.key}
+              control={control}
+              value={prices[control.key] ?? GAME_PRICES[control.key]}
+              game={GAME_PRICES[control.key]}
+              onChange={(value) =>
+                set({ prices: change(prices, GAME_PRICES, control.key, value) })
+              }
+            />
+          ))}
+        </Section>
+      )}
 
       <Section title="Circuits and weather" changes={size(circuits)}>
         {CIRCUIT_CONTROLS.map((control) => (
@@ -320,33 +386,40 @@ export function SettingsPanel({ settings, onChange }: SettingsPanelProps) {
         </Section>
       ))}
 
-      <Section title="Rival teams" changes={sizeAll(teams) - size(ownChanges)}>
-        <RatingTable
-          caption="Ratings of the rival teams"
-          rows={rivals.map((t) => ({
-            id: t.id,
-            name: t.name,
-            game: teamRatings(t),
-          }))}
-          columns={TEAM_CONTROLS}
-          changes={teams}
-          onChange={(next) => set({ teams: next })}
-        />
-      </Section>
+      {!fullGame && (
+        <>
+          <Section
+            title="Rival teams"
+            changes={sizeAll(teams) - size(ownChanges)}
+          >
+            <RatingTable
+              caption="Ratings of the rival teams"
+              rows={rivals.map((t) => ({
+                id: t.id,
+                name: t.name,
+                game: teamRatings(t),
+              }))}
+              columns={TEAM_CONTROLS}
+              changes={teams}
+              onChange={(next) => set({ teams: next })}
+            />
+          </Section>
 
-      <Section title="Drivers" changes={sizeAll(drivers)}>
-        <RatingTable
-          caption="Ratings of the drivers on the grid"
-          rows={DRIVERS.filter((d) => seated.has(d.id)).map((d) => ({
-            id: d.id,
-            name: d.name,
-            game: d.ratings,
-          }))}
-          columns={DRIVER_CONTROLS}
-          changes={drivers}
-          onChange={(next) => set({ drivers: next })}
-        />
-      </Section>
+          <Section title="Drivers" changes={sizeAll(drivers)}>
+            <RatingTable
+              caption="Ratings of the drivers on the grid"
+              rows={DRIVERS.filter((d) => seated.has(d.id)).map((d) => ({
+                id: d.id,
+                name: d.name,
+                game: d.ratings,
+              }))}
+              columns={DRIVER_CONTROLS}
+              changes={drivers}
+              onChange={(next) => set({ drivers: next })}
+            />
+          </Section>
+        </>
+      )}
     </>
   );
 }

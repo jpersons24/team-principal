@@ -3,6 +3,7 @@ import { FACILITY_LIST } from "../data/facilities.ts";
 import { CALENDAR_2026 } from "../data/tracks.ts";
 import { paceDeficit } from "../sim/race-pace.ts";
 import { simulateRace } from "../sim/race.ts";
+import type { RaceReport, RaceSetup } from "../sim/race-types.ts";
 import type {
   CarPart,
   CarRatings,
@@ -14,7 +15,7 @@ import type {
 } from "../sim/types.ts";
 import { partBlock, planPart, startPart } from "./car-parts.ts";
 import { nextUpgrade, startUpgrade, upgradeBlock } from "./facilities.ts";
-import { createOffers, type Offers } from "./offers.ts";
+import { createOffers, driverPairs, type Offers } from "./offers.ts";
 import {
   budget,
   choose,
@@ -41,11 +42,10 @@ import {
   startWinter,
   winterBudget,
   winterDone,
-  winterFunds,
   winterOffers,
 } from "./winter.ts";
 
-// Plays whole games without a person, to measure the balance. Only
+// Plays whole games without a person, to measure the balance. Only the lab,
 // `npm run season` and the tests use this: nothing in the game itself should.
 
 const MILLION = 1_000_000;
@@ -96,8 +96,6 @@ export interface Flows {
   prizes: number;
   /** For the place in the championship, paid in the winter after. */
   payout: number;
-  /** From the league, in the winter after. */
-  support: number;
   /** Engine, technical director and drivers, signed before the season. */
   lineUp: number;
   parts: number;
@@ -127,6 +125,8 @@ export interface SeasonResult {
 export interface GameResult {
   seed: number;
   seasons: SeasonResult[];
+  /** Ran out of money, which can also be after the last season asked for. */
+  ended: boolean;
 }
 
 // Signing everyone
@@ -165,34 +165,47 @@ function slowness(choices: Choices, { offers, aero }: Market): number {
 
 /** The fastest line-up that leaves enough money, or else the cheapest. */
 function pickLineUp(market: Market, policy: Policy): Choices {
+  const { sponsors } = market.offers;
+  const usual = lineUpWith(favorite(sponsors, policy).id, market, policy);
+  const isPaid = (choices: Choices) => {
+    const { balance, racesFunded } = market.budgetFor(choices);
+    return balance >= 0 && racesFunded >= 1;
+  };
+  if (isPaid(usual)) return usual;
+  // A team this short of money takes any sponsor that gets it to the grid.
+  return (
+    sponsors.map(({ id }) => lineUpWith(id, market, policy)).find(isPaid) ??
+    usual
+  );
+}
+
+function lineUpWith(sponsor: string, market: Market, policy: Policy): Choices {
   const { offers, budgetFor } = market;
-  const sponsor = favorite(offers.sponsors, policy).id;
+  const pairs = driverPairs(offers);
   let fastest: Choices | null = null;
   let cheapest: Choices | null = null;
   let least = Infinity;
   let most = -Infinity;
   for (const { supplier } of offers.engines) {
     for (const { name } of offers.directors) {
-      for (const [i, { driver: first }] of offers.drivers.entries()) {
-        for (const { driver: second } of offers.drivers.slice(i + 1)) {
-          const choices: Choices = {
-            sponsor,
-            engine: supplier,
-            director: name,
-            drivers: [first.id, second.id],
-            numberOne: null,
-          };
-          const { balance, racesFunded } = budgetFor(choices);
-          if (balance > most) {
-            most = balance;
-            cheapest = choices;
-          }
-          if (balance < policy.keepAfterSigning || racesFunded < 1) continue;
-          const time = slowness(choices, market);
-          if (time < least) {
-            least = time;
-            fastest = choices;
-          }
+      for (const [{ driver: first }, { driver: second }] of pairs) {
+        const choices: Choices = {
+          sponsor,
+          engine: supplier,
+          director: name,
+          drivers: [first.id, second.id],
+          numberOne: null,
+        };
+        const { balance, racesFunded } = budgetFor(choices);
+        if (balance > most) {
+          most = balance;
+          cheapest = choices;
+        }
+        if (balance < policy.keepAfterSigning || racesFunded < 1) continue;
+        const time = slowness(choices, market);
+        if (time < least) {
+          least = time;
+          fastest = choices;
         }
       }
     }
@@ -252,7 +265,6 @@ function signingFlows(choices: Choices, { budgetFor }: Market): Flows {
     sponsors: after(choices) - team,
     prizes: 0,
     payout: 0,
-    support: 0,
     lineUp: team - after(NOBODY),
     parts: 0,
     facilities: 0,
@@ -379,6 +391,8 @@ const signSponsors = (save: SaveGame, policy: Policy): SaveGame =>
 
 // Seasons
 
+type RunRace = (setup: RaceSetup) => RaceReport;
+
 const ownTeam = (save: SaveGame) =>
   save.teams.find((t) => t.id === save.playerTeamId)!;
 
@@ -393,6 +407,7 @@ function carGap(save: SaveGame): number {
 function playSeason(
   { save: start, flows: signing }: Signed,
   policy: Policy,
+  runRace: RunRace,
 ): { save: SaveGame; result: SeasonResult } {
   const flows = { ...signing };
   let save = start;
@@ -409,7 +424,7 @@ function playSeason(
     act("facilities", buyUpgrade);
     act("parts", buyPart);
     act("training", train);
-    save = settleRace(save, simulateRace(nextRace(save)!));
+    save = settleRace(save, runRace(nextRace(save)!));
     const { money } = save.races.at(-1)!;
     const sum = (test: (line: MoneyLine) => boolean) =>
       total(money.filter(test));
@@ -422,11 +437,6 @@ function playSeason(
   const { teams, place } = championship(save);
   const winter = startWinter(save);
   flows.payout = placeMoney(place);
-  flows.support = total(
-    winterFunds(winter, winterOffers(winter)).filter(
-      (line) => line.label === "League support",
-    ),
-  );
   return {
     save: winter,
     result: {
@@ -447,13 +457,18 @@ export function playGame(
   seed: number,
   policy: Policy,
   seasons: number,
+  /** For a team that does not just follow the advice. */
+  runRace: RunRace = simulateRace,
 ): GameResult {
   const results: SeasonResult[] = [];
+  let ended = false;
   try {
     let signed = openGame(seed, policy);
     while (results.length < seasons) {
-      const { save, result } = playSeason(signed, policy);
+      const { save, result } = playSeason(signed, policy, runRace);
       results.push(result);
+      ended = save.ended === true;
+      if (ended) break;
       if (results.length < seasons) signed = playWinter(save, policy);
     }
   } catch (error) {
@@ -464,7 +479,7 @@ export function playGame(
       { cause: error },
     );
   }
-  return { seed, seasons: results };
+  return { seed, seasons: results, ended };
 }
 
 // Averages
@@ -478,7 +493,6 @@ export interface SeasonStats {
   balance: { median: number; low: number; high: number };
   /** Shares of the games, from 0 to 1. */
   inDebt: number;
-  supported: number;
   reputation: number;
   carAtStart: number;
   carAtEnd: number;
@@ -517,7 +531,6 @@ export function gameStats(games: GameResult[]): SeasonStats[] {
         high: Math.max(...balances),
       },
       inDebt: mean((r) => Number(r.balance < 0)),
-      supported: mean((r) => Number(r.flows.support > 0)),
       reputation: mean((r) => r.reputation),
       carAtStart: mean((r) => r.carAtStart),
       carAtEnd: mean((r) => r.carAtEnd),

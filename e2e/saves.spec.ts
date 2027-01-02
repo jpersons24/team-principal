@@ -47,6 +47,27 @@ test("carries on with a winter from the first version", async ({ page }) => {
   ).toBeVisible();
 });
 
+test("ends a team that cannot pay for another season", async ({ page }) => {
+  const { winter, ...season } = JSON.parse(
+    fixture("schema-2-winter"),
+  ) as Record<string, unknown>;
+  expect(winter).toBeDefined();
+  const broke = JSON.stringify({ ...season, balance: -60_000_000 });
+  await open(page, "team-principal:save", broke);
+  await expect(page.getByText(/was the last season/i)).toBeVisible();
+  await page.getByRole("button", { name: "Roll the Credits" }).click();
+  await expect(page.getByRole("heading", { name: "Starring" })).toBeVisible();
+  await page.getByRole("button", { name: "Skip" }).click();
+  await expect(page.getByRole("heading", { name: "The End" })).toBeVisible();
+
+  // Nothing brings the team back, only a new one can be started.
+  await page.reload();
+  await page.getByRole("button", { name: "Skip" }).click();
+  await page.getByRole("button", { name: "Start a new team" }).click();
+  await expect(page.getByRole("textbox")).toBeVisible();
+  expect(await stored(page)).toBeNull();
+});
+
 test("leaves a save from a newer version alone", async ({ page }) => {
   const newer = JSON.stringify({ schema: 999 });
   await open(page, "team-principal:save", newer);

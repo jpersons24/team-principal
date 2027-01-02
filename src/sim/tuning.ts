@@ -74,13 +74,21 @@ export const GAME_TUNING: Readonly<Tuning> = {
 /** What the simulation reads. Only withTuning changes it. */
 export const tuning: Tuning = { ...GAME_TUNING };
 
-/** Runs the simulation with other numbers, and always puts the game's back. */
-export function withTuning<T>(changes: Partial<Tuning>, run: () => T): T {
-  const before = { ...tuning };
-  Object.assign(tuning, changes);
+/** Runs something with other values in `target`, and always puts them back. */
+export function withValues<V extends object, T>(
+  target: V,
+  changes: Partial<V>,
+  run: () => T,
+): T {
+  const before = { ...target };
+  Object.assign(target, changes);
   try {
     return run();
   } finally {
-    Object.assign(tuning, before);
+    Object.assign(target, before);
   }
 }
+
+/** Runs the simulation with other numbers. */
+export const withTuning = <T>(changes: Partial<Tuning>, run: () => T): T =>
+  withValues(tuning, changes, run);

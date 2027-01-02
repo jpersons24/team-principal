@@ -15,11 +15,9 @@ import {
   AGING_SPREAD,
   BACKED_UP_TO,
   CAR_KEEPS,
-  DEBT_REPUTATION,
   ENGINE_MOST,
   ENGINE_PRICE,
   ENGINE_SPREAD,
-  LEAGUE_SUPPORT_LEFT,
   MOST_AGED,
   PLACE_MONEY,
   RELEASE_SHARE,
@@ -45,7 +43,9 @@ import { costPerRace } from "./facilities.ts";
 import {
   directorOffers,
   directorSalary,
+  driverPairs,
   guessPotential,
+  priced,
   type DriverOffer,
   type Offers,
 } from "./offers.ts";
@@ -59,8 +59,9 @@ import {
   type Budget,
   type Seat,
 } from "./opening.ts";
+import { prices, salaryAt } from "./prices.ts";
 import { between, roundTo, shuffle } from "./random.ts";
-import { championship, isSeasonOver } from "./settle.ts";
+import { championship, isSeasonOver, racesToGo, total } from "./settle.ts";
 import { appeal, primaryOffers } from "./sponsors.ts";
 
 // Between two seasons the player reviews the last one and signs everyone for
@@ -96,20 +97,16 @@ function aged(driver: Driver, season: number, rng: Rng): Driver {
 
 /** What the team gets for its place, once the season is over. */
 export const placeMoney = (place: number) =>
-  PLACE_MONEY[place - 1] ?? PLACE_MONEY.at(-1)!;
+  (PLACE_MONEY[place - 1] ?? PLACE_MONEY.at(-1)!) * prices.placeMoney;
 
 /** Seasons left on a contract once the season that just ended is taken off. */
 const seasonsToCome = (contract: DriverContract) => contract.seasonsLeft - 1;
 
-/**
- * Closes the season: debts are written off, everyone gets older, and the
- * choices for the next season begin. Drivers under contract stay for now.
- */
-export function startWinter(save: SaveGame): SaveGame {
-  if (!isSeasonOver(save) || save.winter) return save;
-  const inDebt = save.balance < 0;
+/** Everyone gets older, and the choices for the next season begin. */
+function openWinter(save: SaveGame): SaveGame & { winter: Choices } {
   const { driverIds } = ownTeam(save);
   const next = save.season + 1;
+  // Drivers under contract stay for now.
   const stays = (id: string) =>
     seasonsToCome(save.driverContracts[id]) > 0 ? id : null;
   const numberOne = driverIds.findIndex(
@@ -118,10 +115,6 @@ export function startWinter(save: SaveGame): SaveGame {
   return {
     ...save,
     version: save.version + 1,
-    balance: Math.max(0, save.balance),
-    reputation: inDebt
-      ? Math.max(0, save.reputation - DEBT_REPUTATION)
-      : save.reputation,
     // The player's own drivers change with their results instead.
     drivers: save.drivers.map((driver, i) =>
       driverIds.includes(driver.id)
@@ -136,6 +129,18 @@ export function startWinter(save: SaveGame): SaveGame {
       numberOne: numberOne < 0 ? null : (numberOne as Seat),
     },
   };
+}
+
+/**
+ * Closes the season. A team that cannot pay for even the cheapest line-up and
+ * one race is over for good. Any other can always finish its winter.
+ */
+export function startWinter(save: SaveGame): SaveGame {
+  if (!isSeasonOver(save) || save.winter || save.ended) return save;
+  const winter = openWinter(save);
+  return leftAfterWinter(winter) < 0
+    ? { ...save, version: save.version + 1, ended: true }
+    : winter;
 }
 
 /** Engines move up and down a little every year, and so do their prices. */
@@ -182,7 +187,7 @@ function salaryOf(driver: Driver, type: DriverType, rng: Rng): number {
   const share = type === "rookie" ? YOUNG.share : 1;
   return Math.max(
     400_000,
-    roundTo(usual * share * between(rng, 0.92, 1.08), 100_000),
+    roundTo(salaryAt(usual * share * between(rng, 0.92, 1.08)), 100_000),
   );
 }
 
@@ -270,7 +275,7 @@ export function winterOffers(save: SaveGame): Offers {
   const { name } = save.technicalDirector;
   return {
     sponsors: primaryOffers(rngFor(seed, 200), appeal(save)),
-    engines: engineOffers(save.seed, save.season + 1),
+    engines: engineOffers(save.seed, save.season + 1).map(priced),
     directors: [
       // Skill learned on the job costs more next season.
       {
@@ -306,37 +311,13 @@ function releaseFees({ drivers }: Offers, signed: DriverOffer[]) {
   return { fees, total: fees.reduce((sum, { fee }) => sum + fee, 0) };
 }
 
-/** What the cheapest possible team costs, before any sponsor signs. */
-function cheapestTeam(offers: Offers): number {
-  const least = (costs: number[]) => Math.min(...costs);
-  const { drivers } = offers;
-  const pairs = drivers.flatMap((first, i) =>
-    drivers.slice(i + 1).map((second) => [first, second]),
-  );
-  return (
-    least(offers.engines.map((o) => o.cost)) +
-    least(offers.directors.map((o) => o.salary)) +
-    least(
-      pairs.map(
-        ([a, b]) => a.salary + b.salary + releaseFees(offers, [a, b]).total,
-      ),
-    )
-  );
-}
-
 /** Savings and prize money, less the cost of drivers who have to go. */
 export function winterFunds(save: SaveGame, offers: Offers): MoneyLine[] {
   const { place } = championship(save);
   const lines: MoneyLine[] = [
-    { label: "Savings", amount: save.balance },
+    { label: save.balance < 0 ? "Debt" : "Savings", amount: save.balance },
     { label: "Championship payout", amount: placeMoney(place) },
   ];
-  // Every team can go racing, if only with the cheapest people.
-  const short =
-    cheapestTeam(offers) +
-    LEAGUE_SUPPORT_LEFT -
-    lines.reduce((sum, line) => sum + line.amount, 0);
-  if (short > 0) lines.push({ label: "League support", amount: short });
   const signed = chosen(save.winter!, offers).drivers.flatMap((o) => o ?? []);
   for (const { offer, fee } of releaseFees(offers, signed).fees) {
     lines.push({ label: `Releasing ${offer.driver.name}`, amount: -fee });
@@ -351,6 +332,70 @@ export const winterBudget = (save: SaveGame, offers: Offers): Budget =>
     winterFunds(save, offers),
     costPerRace(save.facilities),
   );
+
+/**
+ * The most a team can have left once everyone is signed and the first race is
+ * paid for, without promising anyone number one status. Below 0, there is no
+ * line-up it can afford.
+ */
+function leftAfterWinter(save: SaveGame & { winter: Choices }): number {
+  const offers = winterOffers(save);
+  const cheapest = <T>(list: T[], cost: (item: T) => number) =>
+    list.reduce((best, item) => (cost(item) < cost(best) ? item : best));
+  const engine = cheapest(offers.engines, (o) => o.cost).supplier;
+  const director = cheapest(offers.directors, (o) => o.salary).name;
+  const firstRace = costPerRace(save.facilities);
+  let most = -Infinity;
+  for (const { id: sponsor, contract } of offers.sponsors) {
+    for (const [first, second] of driverPairs(offers)) {
+      const winter: Choices = {
+        sponsor,
+        engine,
+        director,
+        drivers: [first.driver.id, second.driver.id],
+        numberOne: null,
+      };
+      const { balance } = winterBudget({ ...save, winter }, offers);
+      // The sponsor pays for the first race only once it has been run.
+      const raced = balance + contract.payPerRace - firstRace;
+      most = Math.max(most, Math.min(balance, raced));
+    }
+  }
+  return most;
+}
+
+/** What a finished season leaves for the next one. Below 0, the team is over. */
+export const leftForNextSeason = (save: SaveGame): number =>
+  leftAfterWinter(openWinter(save));
+
+/** Races it takes before the results say anything about the money. */
+const RACES_TO_TELL = 3;
+/** The latest races, to guess how the rest will go. */
+const RECENT_RACES = 5;
+
+/**
+ * The same as a guess during the season: the team stays where it is, earns what
+ * it has lately, and buys nothing more. Null while it is too early to say.
+ */
+export function winterOutlook(save: SaveGame): number | null {
+  if (isSeasonOver(save) || save.races.length < RACES_TO_TELL) return null;
+  const recent = save.races.slice(-RECENT_RACES);
+  const perRace =
+    recent.reduce((sum, race) => sum + total(race.money), 0) / recent.length;
+  const balance = save.balance + perRace * racesToGo(save);
+  return leftForNextSeason({ ...save, balance });
+}
+
+/**
+ * For winters that began when the league still helped out: makes up what the
+ * team is short, so that it can go on.
+ */
+export function finishOldWinters(save: SaveGame): SaveGame {
+  const { winter } = save;
+  if (!winter) return save;
+  const left = leftAfterWinter({ ...save, winter });
+  return left < 0 ? { ...save, balance: save.balance - left } : save;
+}
 
 const withChoice = (save: SaveGame, change: Partial<Choices>): SaveGame => ({
   ...save,

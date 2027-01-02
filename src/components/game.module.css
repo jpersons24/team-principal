@@ -260,6 +260,11 @@
   color: var(--muted);
 }
 
+.briefing .debt {
+  margin-top: 0.25rem;
+  color: var(--warning);
+}
+
 .textLink {
   display: inline-block;
   padding: 0.35rem 0;

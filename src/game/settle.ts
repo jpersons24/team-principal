@@ -1,8 +1,4 @@
-import {
-  PRIZE_MONEY,
-  REPAIR_COST,
-  RUNNING_COST_PER_RACE,
-} from "../data/economy.ts";
+import { PRIZE_MONEY, REPAIR_COST } from "../data/economy.ts";
 import { FACILITIES } from "../data/facilities.ts";
 import { CALENDAR_2026 } from "../data/tracks.ts";
 import type { RaceReport } from "../sim/race-types.ts";
@@ -28,6 +24,7 @@ import {
   researchFrom,
   researchTotal,
 } from "./facilities.ts";
+import { prices, runningCost } from "./prices.ts";
 import { finishesWithin, sponsorsAfterRace } from "./sponsors.ts";
 import { trainOn } from "./training.ts";
 
@@ -45,7 +42,7 @@ function repairs(own: ResultRow[], report: RaceReport): number {
     if (kind !== "crash" && kind !== "breakdown" && kind !== "damage") {
       return sum;
     }
-    return isOwn(id) ? sum + REPAIR_COST[kind] : sum;
+    return isOwn(id) ? sum + REPAIR_COST[kind] * prices.repairs : sum;
   }, 0);
 }
 
@@ -65,7 +62,8 @@ export function settleRace(
   money.push({
     label: "Prize money",
     amount: own.reduce(
-      (sum, r) => sum + (r.retired ? 0 : PRIZE_MONEY[r.position - 1]),
+      (sum, r) =>
+        sum + (r.retired ? 0 : PRIZE_MONEY[r.position - 1] * prices.prizeMoney),
       0,
     ),
   });
@@ -75,7 +73,7 @@ export function settleRace(
       money.push({ label: `${sponsor} bonus`, amount: bonus.amount });
     }
   }
-  money.push({ label: "Running costs", amount: -RUNNING_COST_PER_RACE });
+  money.push({ label: "Running costs", amount: -runningCost() });
   const upkeep = facilityUpkeep(save.facilities);
   if (upkeep > 0) money.push({ label: "Facilities", amount: -upkeep });
   const repairBill = repairs(own, report);
