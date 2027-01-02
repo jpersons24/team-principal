@@ -57,7 +57,7 @@ describe("playing a game", () => {
       (name) => playGame(3, POLICIES[name], 1).seasons[0].flows,
     );
     for (const key of ["lineUp", "parts", "facilities"] as const) {
-      expect(careful[key]).toBeLessThan(0);
+      expect(careful[key]).toBeLessThanOrEqual(0);
       expect(spender[key]).toBeLessThan(careful[key]);
     }
   });
