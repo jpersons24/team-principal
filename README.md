@@ -16,19 +16,38 @@ Then open http://localhost:3000.
 
 ## Commands
 
-| Command          | What it does                                      |
-| ---------------- | ------------------------------------------------- |
-| `npm run dev`    | Runs the game locally                             |
-| `npm test`       | Runs the tests                                    |
-| `npm run format` | Formats the code                                  |
-| `npm run check`  | Runs formatting, lint, types, tests and the build |
-| `npm run season` | Simulates a full season and prints the results    |
+| Command            | What it does                                      |
+| ------------------ | ------------------------------------------------- |
+| `npm run dev`      | Runs the game locally                             |
+| `npm test`         | Runs the tests                                    |
+| `npm run test:e2e` | Plays the opening in a real browser               |
+| `npm run format`   | Formats the code                                  |
+| `npm run check`    | Runs formatting, lint, types, tests and the build |
+| `npm run season`   | Simulates a full season and prints the results    |
 
 `npm run season` takes options after `--`:
 
 - `--seed 7` picks the season; the same seed always gives the same results
 - `--race 10` shows one race in detail
 - `--stats 20` runs 20 seasons and prints averages, for checking the balance
+
+## Browser test
+
+`npm run test:e2e` names a team, signs everyone, plays the first race to the end
+and checks that the result is saved. It takes less than a minute, as the test
+moves the browser's clock itself.
+
+It plays the last build, on port 3210, so build first. The browser only has to
+be installed once:
+
+```sh
+npx playwright install chromium
+npm run build
+npm run test:e2e
+```
+
+If it fails, `npx playwright show-report` shows what happened at every step.
+GitHub runs it on every pull request, and keeps that report when it fails.
 
 ## Put it online
 
@@ -60,3 +79,4 @@ If a release goes wrong, open the last good deployment in Vercel and choose
 | `src/game`       | Game rules: offers, budget and the opening checklist    |
 | `src/data`       | Teams, drivers, calendar and all prices                 |
 | `src/db`         | Supabase login and saves                                |
+| `e2e`            | The browser test                                        |
