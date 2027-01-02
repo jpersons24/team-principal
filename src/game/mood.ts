@@ -1,4 +1,5 @@
-import type { Rating } from "../sim/types.ts";
+import { HAPPY, UNHAPPY } from "../data/morale.ts";
+import type { MoraleGroup, Rating } from "../sim/types.ts";
 
 export interface Mood {
   word: string;
@@ -44,3 +45,34 @@ const MOODS: [from: Rating, mood: Mood][] = [
 
 export const moodFor = (score: Rating): Mood =>
   MOODS.find(([from]) => score >= from)?.[1] ?? MOODS[MOODS.length - 1][1];
+
+const MEANS: Record<MoraleGroup, { happy: string; unhappy: string }> = {
+  driver: {
+    happy: "They drive a little faster, learn faster and ask for less.",
+    unhappy: "They drive slower, make more mistakes and learn slowly.",
+  },
+  raceTeam: {
+    happy: "Strategy and setup are better, and drivers learn a bit faster.",
+    unhappy: "Strategy and setup are worse, and drivers learn more slowly.",
+  },
+  pitCrew: {
+    happy: "Stops are quicker, with fewer mistakes.",
+    unhappy: "Stops are slower, with more mistakes.",
+  },
+  development: {
+    happy: "New parts fail less often.",
+    unhappy: "New parts fail more often.",
+  },
+  office: {
+    happy: "New sponsors pay a little more.",
+    unhappy: "New sponsors pay less.",
+  },
+};
+
+/** What a mood does for the team now, or null if it does nothing. */
+export const moodMeans = (group: MoraleGroup, score: Rating): string | null =>
+  score >= HAPPY
+    ? MEANS[group].happy
+    : score < UNHAPPY
+      ? MEANS[group].unhappy
+      : null;

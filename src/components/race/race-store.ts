@@ -18,9 +18,11 @@ import {
 import { addStop, moveStop, removeStint, setTires } from "@/game/plan-editor";
 import {
   describeCall,
+  describeDecision,
   type CallAnswer,
   type DecisionCard,
 } from "@/game/race-messages";
+import type { Calls } from "@/game/morale";
 import { recordRace } from "@/game/race-record";
 import { raceView, type RaceView } from "@/game/race-view";
 import { lightsAt, type StartLights } from "@/game/start-lights";
@@ -45,6 +47,19 @@ export interface RaceSnapshot extends RaceView {
   doubt: DecisionCard<CallAnswer> | null;
 }
 
+/** Makes a finished race count. */
+export type FinishRace = (
+  round: number,
+  report: RaceReport,
+  record: RaceRecord,
+  calls: Calls,
+) => void;
+
+const isAdvised = <Option extends string>(
+  { choices }: DecisionCard<Option>,
+  option: Option,
+) => choices.find((c) => c.option === option)?.advised === true;
+
 type FrameListener = (placeOf: (driverId: string) => Place) => void;
 
 /** Runs a live race against the browser's clock and tells the screen about it. */
@@ -62,6 +77,8 @@ export class RaceStore {
     id: string;
     card: DecisionCard<CallAnswer>;
   } | null = null;
+  /** How the player took the advice so far, which the race team remembers. */
+  private taken: Calls = { backed: 0, overruled: 0 };
   private snapshot: RaceSnapshot;
   private listeners = new Set<() => void>();
   private frameListeners = new Set<FrameListener>();
@@ -82,6 +99,8 @@ export class RaceStore {
 
   /** What it takes to run the race again, once it is over. */
   record = (): RaceRecord => recordRace(this.race);
+
+  calls = (): Calls => ({ ...this.taken });
 
   getSnapshot = (): RaceSnapshot => this.snapshot;
 
@@ -145,6 +164,8 @@ export class RaceStore {
       if (!this.doubt) return;
       const { id, card } = this.doubt;
       this.doubt = null;
+      // Asking first and then listening is no more than asking.
+      if (!isAdvised(card, option)) this.taken.overruled++;
       if (option === "cancel") return;
       const { strategy } = card.choices.find((c) => c.option === option)!;
       callIn(this.race, id, strategy!.tires);
@@ -185,8 +206,11 @@ export class RaceStore {
   answer = (incidentId: number, option: DecisionOption) =>
     this.change(() => {
       // A second click can land before the prompt is gone.
-      const open = openDecisions(this.race).some((i) => i.id === incidentId);
-      if (open) answer(this.race, incidentId, option);
+      const open = openDecisions(this.race).find((i) => i.id === incidentId);
+      if (!open) return;
+      const card = describeDecision(this.race, open);
+      this.taken[isAdvised(card, option) ? "backed" : "overruled"]++;
+      answer(this.race, incidentId, option);
     });
 
   private place = (driverId: string): Place =>

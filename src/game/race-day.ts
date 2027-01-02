@@ -34,6 +34,7 @@ import type {
   Stint,
 } from "../sim/types.ts";
 import { withFacilities } from "./facilities.ts";
+import { withMorale } from "./morale.ts";
 
 // The simulation works out a whole lap at a time. This plays the laps back
 // against a clock, so every car can be placed on the track at any moment. An
@@ -49,10 +50,7 @@ export function nextRace(save: SaveGame): RaceSetup | null {
     track: CALENDAR_2026[save.racesCompleted],
     entries: createEntries(save.teams, save.drivers).map((entry) =>
       entry.teamId === team.id
-        ? {
-            ...withFacilities(entry, save.facilities),
-            morale: save.morale.drivers[entry.driver.id] ?? entry.morale,
-          }
+        ? withMorale(withFacilities(entry, save.facilities), save.morale)
         : entry,
     ),
     playerDriverIds: [...team.driverIds],

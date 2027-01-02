@@ -59,6 +59,8 @@ GitHub runs it on every pull request, and keeps that report when it fails.
 
 Players have games under way, so a change must not break their saves:
 
+- **Something extra:** mark the field as optional in `SaveGame`, and handle saves
+  without it. Nothing else is needed.
 - **Shape of the save:** raise `SAVE_SCHEMA` in `src/game/save-upgrades.ts` and add
   a step there. Put a save from the live version in `src/game/fixtures` first.
 - **Anything that makes the same race end differently:** a test fails. Raise

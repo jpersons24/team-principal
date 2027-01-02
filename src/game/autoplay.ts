@@ -13,7 +13,7 @@ import type {
   Team,
   Track,
 } from "../sim/types.ts";
-import { partBlock, planPart, startPart } from "./car-parts.ts";
+import { canRush, partBlock, planPart, startPart } from "./car-parts.ts";
 import { nextUpgrade, startUpgrade, upgradeBlock } from "./facilities.ts";
 import { createOffers, driverPairs, type Offers } from "./offers.ts";
 import {
@@ -59,6 +59,8 @@ export interface Policy {
   /** Leaves car parts alone that are more likely to fail than this. */
   mostRisk: number;
   highestFacility: number;
+  /** Rushes every part that can be rushed, when there is money for it. */
+  rushes?: boolean;
   /** Kinds of sponsor deals, the favorite first. */
   sponsors: string[];
 }
@@ -351,7 +353,11 @@ function buyPart(save: SaveGame, policy: Policy): SaveGame {
       save.balance - cost >= policy.reserve
     );
   }).sort((a, b) => value(b.id, b.raises) - value(a.id, a.raises));
-  return best ? startPart(save, best.id) : save;
+  if (!best) return save;
+  const canPay =
+    save.balance - planPart(save, best.id, true).cost >= policy.reserve;
+  const rushed = policy.rushes === true && canPay && canRush(save, best.id);
+  return startPart(save, best.id, rushed);
 }
 
 /** Starts the cheapest upgrade there is. */
@@ -408,6 +414,7 @@ function playSeason(
   { save: start, flows: signing }: Signed,
   policy: Policy,
   runRace: RunRace,
+  afterRace?: (save: SaveGame) => void,
 ): { save: SaveGame; result: SeasonResult } {
   const flows = { ...signing };
   let save = start;
@@ -425,6 +432,7 @@ function playSeason(
     act("parts", buyPart);
     act("training", train);
     save = settleRace(save, runRace(nextRace(save)!));
+    afterRace?.(save);
     const { money } = save.races.at(-1)!;
     const sum = (test: (line: MoneyLine) => boolean) =>
       total(money.filter(test));
@@ -459,13 +467,15 @@ export function playGame(
   seasons: number,
   /** For a team that does not just follow the advice. */
   runRace: RunRace = simulateRace,
+  /** Sees the team after every race. */
+  afterRace?: (save: SaveGame) => void,
 ): GameResult {
   const results: SeasonResult[] = [];
   let ended = false;
   try {
     let signed = openGame(seed, policy);
     while (results.length < seasons) {
-      const { save, result } = playSeason(signed, policy, runRace);
+      const { save, result } = playSeason(signed, policy, runRace, afterRace);
       results.push(result);
       ended = save.ended === true;
       if (ended) break;

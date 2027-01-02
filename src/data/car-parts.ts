@@ -126,6 +126,15 @@ export const DIRECTOR_PARTS = {
 /** How the mood in the workshop changes the risk. */
 export const MOOD_RISK = { happy: -0.03, unhappy: 0.05 };
 
+/** Working day and night on a part, to have it sooner. */
+export const RUSH = {
+  /** The share of the races it still takes, rounded up. */
+  races: 0.5,
+  cost: 1.5,
+  /** Added to the risk. */
+  risk: 0.15,
+};
+
 /** What each level of the workshop adds, from the level it opens at. */
 export const WORKSHOP = {
   faster: { level: 1, races: 1, from: 3 },

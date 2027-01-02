@@ -24,6 +24,7 @@ import type {
   SaveGame,
   Track,
 } from "../sim/types.ts";
+import { learningSpeed } from "./morale.ts";
 
 // Every race is evidence of how good a driver is, compared with what their
 // ratings and car promise. Doing just as well as expected changes nothing.
@@ -270,6 +271,8 @@ export function learn(
   form: DriverForm,
   evidence: Record<LearnedRating, Evidence>,
   season: number,
+  /** How fast they learn from good races, 1 being normal. */
+  speed = 1,
 ): { driver: Driver; form: DriverForm; changes: RatingChange[] } {
   const age = season - driver.birthYear;
   const { gains, losses } = LEARNING.find(({ upTo }) => age <= upTo)!;
@@ -279,7 +282,10 @@ export function learn(
   const changes: RatingChange[] = [];
   for (const rating of LEARNED_RATINGS) {
     const { amount, reason } = evidence[rating];
-    const moved = limit(amount * (amount > 0 ? gains : losses), MOST_PER_RACE);
+    const moved = limit(
+      amount * (amount > 0 ? gains * speed : losses),
+      MOST_PER_RACE,
+    );
     const now = limit(progress[rating] + moved, 1);
     progress[rating] = now;
     // An old result may have done most of it, but this race tipped it over.
@@ -301,7 +307,7 @@ export function learn(
 
 /** What a race did to the player's drivers. */
 export function learnFromRace(
-  save: Pick<SaveGame, "drivers" | "driverForm" | "season">,
+  save: Pick<SaveGame, "drivers" | "driverForm" | "season" | "morale">,
   report: RaceReport,
   driverIds: string[],
   track: Track,
@@ -317,6 +323,7 @@ export function learnFromRace(
       driverForm[driver.id] ?? newForm(),
       evidenceFrom(report, driver.id, track),
       save.season,
+      learningSpeed(save.morale, driver.id),
     );
     driverForm[driver.id] = learned.form;
     ratingChanges.push(...learned.changes);

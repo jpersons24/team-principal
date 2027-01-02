@@ -535,6 +535,65 @@
   font-weight: 650;
 }
 
+.lastMood {
+  margin-top: 0.9rem;
+}
+
+.lastMood h4 {
+  font-size: 1rem;
+  font-weight: 650;
+}
+
+.moraleReasons {
+  display: grid;
+  margin: 0.4rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.moraleReasons li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-block: 0.35rem;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+}
+
+.moraleReasons li > span:last-child {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.moraleReasons [data-down="true"]:last-child {
+  color: var(--warning);
+}
+
+.moraleChanges {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+  gap: 1.75rem 3rem;
+  margin-top: 1rem;
+}
+
+.moraleChanges h3 {
+  font-size: 1.05rem;
+  font-weight: 650;
+}
+
+.moraleChanges p {
+  font-size: 1.3rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.moraleChanges p span {
+  color: var(--muted);
+  font-size: 1rem;
+  font-weight: 400;
+}
+
 .mood[data-low] .track span {
   background: var(--warning);
 }
@@ -849,7 +908,7 @@
 
 .program button {
   flex: none;
-  min-width: 5rem;
+  min-width: 6rem;
   min-height: 2.75rem;
   padding: 0 1rem;
   border: 1px solid var(--accent);

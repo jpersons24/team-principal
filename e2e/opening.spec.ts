@@ -158,6 +158,13 @@ test("plays from naming a team to the end of the first race", async ({
   const after = await line("New balance").innerText();
   expect(after).not.toBe(before);
 
+  await test.step("the mood moved, for a reason", async () => {
+    const mood = page.locator("section", {
+      has: page.getByRole("heading", { name: "Race team", exact: true }),
+    });
+    await expect(mood.getByText("You trusted their advice")).toBeVisible();
+  });
+
   await page.getByRole("link", { name: "Continue" }).click();
   const expectSettled = async () => {
     await expect(

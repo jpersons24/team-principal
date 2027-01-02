@@ -8,9 +8,11 @@ import {
   EXPERIENCE,
   MOOD_RISK,
   RISK_LIMITS,
+  RUSH,
   WORKSHOP,
   type PartInfo,
 } from "../data/car-parts.ts";
+import { HAPPY, UNHAPPY } from "../data/morale.ts";
 import { CALENDAR_2026 } from "../data/tracks.ts";
 import { rngFor } from "../sim/rng.ts";
 import { yearSeed } from "../sim/season.ts";
@@ -68,8 +70,15 @@ type PartSave = Pick<
   | "morale"
 >;
 
-/** What a part would take and bring if the team started on it now. */
-export function planPart(save: PartSave, id: CarPart): PartPlan {
+/**
+ * What a part would take and bring if the team started on it now. Rushing it
+ * takes less time, but costs more and fails more often.
+ */
+export function planPart(
+  save: PartSave,
+  id: CarPart,
+  rushed = false,
+): PartPlan {
   const info = partInfo(id);
   const { made, failures } = save.parts[id];
   const level = save.facilities.development;
@@ -77,11 +86,16 @@ export function planPart(save: PartSave, id: CarPart): PartPlan {
   const skill = save.technicalDirector.skill - 50;
   const mood = save.morale.development;
   const above = Math.max(0, value - BASIC_CAR[info.raises]);
+  const races =
+    level >= WORKSHOP.faster.level && info.races >= WORKSHOP.faster.from
+      ? info.races - WORKSHOP.faster.races
+      : info.races;
   const risk =
     info.risk +
+    (rushed ? RUSH.risk : 0) +
     failures * AFTER_FAILURE.risk -
     skill * DIRECTOR_PARTS.risk +
-    (mood >= 70 ? MOOD_RISK.happy : mood < 40 ? MOOD_RISK.unhappy : 0);
+    (mood >= HAPPY ? MOOD_RISK.happy : mood < UNHAPPY ? MOOD_RISK.unhappy : 0);
   return {
     gain:
       info.gain *
@@ -92,16 +106,14 @@ export function planPart(save: PartSave, id: CarPart): PartPlan {
     cost: roundTo(
       info.cost *
         prices.parts *
+        (rushed ? RUSH.cost : 1) *
         (1 + made * AGAIN.cost) *
         (1 + above * DEARER[info.raises]) *
         Math.max(0.5, 1 + failures * AFTER_FAILURE.cost),
       10_000,
     ),
     research: info.research,
-    races:
-      level >= WORKSHOP.faster.level && info.races >= WORKSHOP.faster.from
-        ? info.races - WORKSHOP.faster.races
-        : info.races,
+    races: rushed ? Math.ceil(races * RUSH.races) : races,
     risk: limit(
       risk * (level >= WORKSHOP.safer.level ? WORKSHOP.safer.risk : 1),
       RISK_LIMITS,
@@ -115,8 +127,13 @@ export const mostParts = (save: Pick<SaveGame, "facilities">): number =>
     ? WORKSHOP.projects.most
     : 1;
 
+/** Whether there is any time to win by rushing a part. */
+export const canRush = (save: PartSave, id: CarPart): boolean =>
+  planPart(save, id).races > 1;
+
 export type PartBlock =
   | "building"
+  | "quick"
   | "busy"
   | "season-over"
   | "best"
@@ -125,9 +142,14 @@ export type PartBlock =
   | "money";
 
 /** Why the team cannot start on a part now, or null if it can. */
-export function partBlock(save: SaveGame, id: CarPart): PartBlock | null {
+export function partBlock(
+  save: SaveGame,
+  id: CarPart,
+  rushed = false,
+): PartBlock | null {
   if (save.partBuilds.some((b) => b.part === id)) return "building";
-  const plan = planPart(save, id);
+  if (rushed && !canRush(save, id)) return "quick";
+  const plan = planPart(save, id, rushed);
   // It would never be raced.
   if (save.racesCompleted + plan.races >= CALENDAR_2026.length) {
     return "season-over";
@@ -142,9 +164,13 @@ export function partBlock(save: SaveGame, id: CarPart): PartBlock | null {
 }
 
 /** Pays for a part and starts on it. Does nothing if it is blocked. */
-export function startPart(save: SaveGame, id: CarPart): SaveGame {
-  if (partBlock(save, id)) return save;
-  const { cost, research, races, gain, risk } = planPart(save, id);
+export function startPart(
+  save: SaveGame,
+  id: CarPart,
+  rushed = false,
+): SaveGame {
+  if (partBlock(save, id, rushed)) return save;
+  const { cost, research, races, gain, risk } = planPart(save, id, rushed);
   return {
     ...save,
     version: save.version + 1,
@@ -153,7 +179,14 @@ export function startPart(save: SaveGame, id: CarPart): SaveGame {
     // The player gets what was promised, whatever happens meanwhile.
     partBuilds: [
       ...save.partBuilds,
-      { part: id, races, racesLeft: races, gain, risk },
+      {
+        part: id,
+        races,
+        racesLeft: races,
+        gain,
+        risk,
+        ...(rushed && { rushed }),
+      },
     ],
   };
 }

@@ -1,5 +1,6 @@
 import { CAR_PARTS, WORKSHOP } from "@/data/car-parts";
 import {
+  canRush,
   mostParts,
   partBlock,
   planPart,
@@ -47,6 +48,7 @@ function reason(
     case "research-and-money":
       return `You need ${research} and ${money} more.`;
     case "building":
+    case "quick":
     case "busy":
       return null;
   }
@@ -58,7 +60,7 @@ export function PartsPanel({
   onDevelop,
 }: {
   save: SaveGame;
-  onDevelop: (part: CarPart) => void;
+  onDevelop: (part: CarPart, rushed: boolean) => void;
 }) {
   const most = mostParts(save);
   const isBusy = save.partBuilds.length >= most;
@@ -71,7 +73,8 @@ export function PartsPanel({
           : `The workshop develops ${most} parts at a time.`}{" "}
         A part can fail, and then the money is gone. {name}, with a skill of{" "}
         {skill}, decides how big the gains and the risks are, and learns from
-        every part.
+        every part. Rushing a part has it ready sooner, but it costs more, fails
+        more often and tires the workshop.
       </p>
       <ol>
         {CAR_PARTS.map(({ id, name: part, text, raises }) => {
@@ -79,6 +82,9 @@ export function PartsPanel({
           const plan = planPart(save, id);
           const block = partBlock(save, id);
           const why = block && reason(block, save, plan);
+          const rush =
+            !build && canRush(save, id) ? planPart(save, id, true) : null;
+          const rushBlock = rush && partBlock(save, id, true);
           const { made, failures } = save.parts[id];
           const { gain, risk } = build ?? plan;
           const history = [
@@ -104,6 +110,7 @@ export function PartsPanel({
                     {points(gain)} {RATING[raises]},{" "}
                     {Math.round((1 - risk) * 100)}% chance to work
                     {!build && `, takes ${races(plan.races)}`}
+                    {build?.rushed && ", rushed"}
                   </p>
                   <p>
                     {text}
@@ -116,12 +123,28 @@ export function PartsPanel({
                     type="button"
                     aria-label={`Develop ${part.toLowerCase()}`}
                     disabled={block !== null}
-                    onClick={() => onDevelop(id)}
+                    onClick={() => onDevelop(id, false)}
                   >
                     Develop
                   </button>
                 )}
               </div>
+              {rush && !isBusy && (
+                <div className={styles.program}>
+                  <p>
+                    Rushed: {races(rush.races)}, {formatMoney(rush.cost)},{" "}
+                    {Math.round((1 - rush.risk) * 100)}% chance to work
+                  </p>
+                  <button
+                    type="button"
+                    aria-label={`Rush ${part.toLowerCase()}`}
+                    disabled={rushBlock !== null}
+                    onClick={() => onDevelop(id, true)}
+                  >
+                    Rush
+                  </button>
+                </div>
+              )}
               {build && (
                 <span className={styles.progress} aria-hidden>
                   {Array.from({ length: build.races }, (_, n) => (

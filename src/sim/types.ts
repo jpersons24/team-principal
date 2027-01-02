@@ -223,6 +223,25 @@ export interface RatingChange {
   reason: string;
 }
 
+/** Everyone with a mood of their own. */
+export type MoraleGroup =
+  "driver" | "raceTeam" | "pitCrew" | "development" | "office";
+
+export interface MoraleReason {
+  by: number;
+  reason: string;
+}
+
+/** What a race did to the mood of a driver or a group, and why. */
+export interface MoraleChange {
+  group: MoraleGroup;
+  /** Only for a driver. */
+  driverId?: string;
+  /** All reasons together, unless the score was at an end already. */
+  by: number;
+  reasons: MoraleReason[];
+}
+
 export type CarPart =
   | "front-wing"
   | "rear-wing"
@@ -239,6 +258,8 @@ export interface PartBuild {
   racesLeft: number;
   gain: number;
   risk: number;
+  /** Done in less time, at a price. Missing for a part that was not. */
+  rushed?: true;
 }
 
 /** How a part went this season. */
@@ -289,6 +310,8 @@ export interface CompletedRace {
   ratingChanges: RatingChange[];
   /** Car parts that were finished. Missing in races from older saves. */
   partResults?: PartResult[];
+  /** Moods that moved. Missing in races from older saves. */
+  moraleChanges?: MoraleChange[];
   /** What it takes to run the race again. Missing in races from older saves. */
   record?: RaceRecord;
 }
