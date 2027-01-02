@@ -64,11 +64,14 @@ export function DriverStrategy({
         </button>
         {fastest && (
           <p>
-            <strong>Fastest:</strong> {fastest.text}{" "}
+            <strong>{fastest.unsure ? "Best guess:" : "Fastest:"}</strong>{" "}
+            {fastest.text}{" "}
             <span className={styles.muted}>
-              {fastest.slower < 2
+              {fastest.slower < (fastest.unsure ? 5 : 2)
                 ? "Your plan is about as quick."
-                : `Your plan is about ${fastest.slower} s slower.`}
+                : fastest.unsure
+                  ? "Your plan could be slower."
+                  : `Your plan is about ${fastest.slower} s slower.`}
             </span>
           </p>
         )}

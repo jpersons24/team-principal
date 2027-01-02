@@ -46,8 +46,8 @@ const SHORTEST_STINT = 4;
 
 /**
  * What the strategist expects of a wet track: which tires, until when. The
- * further off a change is, the further out the guess can be. It says nothing
- * about rain that has yet to start, which takes everyone by surprise.
+ * further off a change is, the further out the guess can be, and even the best
+ * strategist is never sure. It says nothing about rain that has yet to start.
  */
 export function forecastWetStints(
   weather: LapWeather[],
@@ -56,20 +56,23 @@ export function forecastWetStints(
   rng: Rng,
 ): Stint[] {
   const last = weather.length - 1;
-  const error = 1 + gaussian(rng) * (100 - strategist) * 0.004;
+  const error = 1 + gaussian(rng) * (0.06 + (100 - strategist) * 0.004);
+  // What happens after the flag is a guess too: nobody knows the track will
+  // stay wet to the end.
+  const extra = 3 + rng() * 15;
   const classAt = (n: number) => bestCompoundClass(weather[n].wetness);
   const stints: Stint[] = [];
+  const need = { dry: 0, intermediate: 1, wet: 2 };
   let from = Math.min(lap + (lap === 0 ? 0 : 1), last);
   while (from <= last) {
     const compound = classAt(from);
     if (compound === "dry") break;
-    let end = from;
-    while (end < last && classAt(end + 1) === compound) end++;
-    // A track still wet at the flag gets there whatever the guess.
-    const guess =
-      end === last
-        ? last
-        : Math.round(lap + (end - lap) * Math.max(0.4, error));
+    // Rain comes and goes in strength, which is no reason to change twice.
+    const end = weather.findLastIndex(
+      (w) => need[bestCompoundClass(w.wetness)] >= need[compound],
+    );
+    const until = end === last ? last + extra : end;
+    const guess = Math.round(lap + (until - lap) * Math.max(0.4, error));
     const endLap = Math.min(last, Math.max(lap + 2, guess));
     if (endLap > (stints.at(-1)?.endLap ?? lap)) {
       stints.push({ compound, endLap });

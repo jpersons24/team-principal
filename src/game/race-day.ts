@@ -2,6 +2,7 @@ import { CALENDAR_2026 } from "../data/tracks.ts";
 import type {
   DecisionOption,
   Incident,
+  PitCall,
   PitStopRow,
   RaceCar,
   RaceCommands,
@@ -16,6 +17,7 @@ import {
   planLeft,
   plansFor,
 } from "../sim/race.ts";
+import { expectTrack, readTrack } from "../sim/forecast.ts";
 import { createEntries, raceSeed } from "../sim/season.ts";
 import {
   ALL_COMPOUNDS,
@@ -678,7 +680,7 @@ export function recentStop(
 export function callIn(
   race: LiveRace,
   driverId: string,
-  tires: Compound | "auto",
+  tires: PitCall,
   onLap = nextCall(race, driverId),
 ): void {
   const stop = comingStop(race, driverId);
@@ -689,7 +691,11 @@ export function callIn(
     lap <= race.state.lap &&
     !ordersFor(race, lap).cheapStop.includes(driverId);
   const saves = cheap && (!stop || lap < race.state.lap);
-  const same = stop && (stop.tires === tires || tires === "auto");
+  const same =
+    stop &&
+    (stop.tires === tires ||
+      tires === "auto" ||
+      (tires === "slicks" && isDry(stop.tires)));
   if (same && !saves) return;
   if (!stop && !canCallIn(race, driverId)) return;
   order(race, lap, (orders) => {
@@ -753,8 +759,8 @@ export function letPast(race: LiveRace, driverId: string, on: boolean): void {
 
 /**
  * The lap a driver stops on if an incident is answered with a stop. That is as
- * soon as possible, but a change for the weather waits until the track is ready
- * for the new tires.
+ * soon as possible, but a change for the weather waits until the track seems
+ * ready for the new tires.
  */
 export function answerLap(race: LiveRace, incident: Incident): number {
   const { state } = race;
@@ -762,9 +768,12 @@ export function answerLap(race: LiveRace, incident: Incident): number {
   if (incident.kind === "strategy") return next;
   let lap = Math.min(next, nextCall(race, incident.driverIds[0]));
   if (incident.kind !== "weather-change") return lap;
+  const { entry } = carOf(race, incident.driverIds[0]);
   const bestOn = (n: number) =>
     bestCompoundClass(
-      state.weather[Math.min(n, state.setup.track.laps)].wetness,
+      n <= state.lap
+        ? readTrack(state, entry, n)
+        : expectTrack(state, entry, n),
     );
   while (lap < next && bestOn(lap + 1) !== bestOn(next + 1)) lap++;
   return lap;
@@ -797,7 +806,7 @@ export function answer(
   if (onWeather) {
     // The stop settles it, so there is nothing left to do a lap later.
     queued.decisions[incidentId] = "hold";
-    callIn(race, id, "auto", lap);
+    callIn(race, id, incident.tires ?? "auto", lap);
   } else {
     const { orders } = race.past.get(incident.lap)!;
     orders.decisions[incidentId] = option;

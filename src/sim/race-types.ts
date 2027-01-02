@@ -65,6 +65,8 @@ export interface Incident {
   options: DecisionOption[];
   advice?: DecisionOption;
   decision?: DecisionOption;
+  /** The tires a stop for the weather is for. */
+  tires?: PitCall;
   /** What was hit, for damage and car trouble. */
   part?: DamagedPart;
   /** What the strategist wants to do, for a change of strategy. */
@@ -103,6 +105,8 @@ export interface PitStopRow {
 export interface ConditionsRow extends LapWeather {
   lap: number;
   safetyCar: boolean;
+  /** Cars raced on slicks and on rain tires, so lap times show which is best. */
+  mixed: boolean;
 }
 
 /** Why the safety car came out at the end of a lap. */
@@ -154,11 +158,17 @@ export interface RaceReport {
   duels: DuelRow[];
 }
 
+/**
+ * The tires for a stop. "auto" lets the strategist pick any, and "slicks" the
+ * best of those for a dry track.
+ */
+export type PitCall = Compound | "auto" | "slicks";
+
 /** Instructions from the pit wall for one lap, by driver id. */
 export interface RaceCommands {
   pace?: Record<string, Pace>;
-  /** Pit this lap. "auto" lets the strategist pick the tires. */
-  pit?: Record<string, Compound | "auto">;
+  /** Pit this lap. */
+  pit?: Record<string, PitCall>;
   /** Switch to a plan of this style, made for the rest of the race. */
   plan?: Record<string, PlanStyle>;
   /** The player's own plan from this lap on, starting with the tires in use. */
@@ -213,7 +223,7 @@ export interface RaceCar {
   puncture: boolean;
   /** Chance per lap that a wounded car gives up. */
   failureChance: number;
-  pitRequest: Compound | "auto" | null;
+  pitRequest: PitCall | null;
   /** The next stop is for repairs, whether they win back their time or not. */
   repairAsked: boolean;
   /** Last lap on which the crew looked at changing tires for the weather. */

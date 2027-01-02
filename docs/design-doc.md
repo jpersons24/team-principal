@@ -303,7 +303,7 @@ Next to the plans, the page shows the fastest strategy on paper for each number 
 
 The player can also edit a plan: change the tires of a stint, move a stop, or add and remove stints. The race keeps to an edited plan for as long as it suits the track.
 
-The strategy page lines up the expected weather, the state of the track and each driver's tires on one timeline. The forecast shows when rain may come, how heavy it could be and how likely it is. It can be a few laps off, rain with a low chance may not come at all, and it gets more certain as the rain gets closer. The same timeline stays on screen during the race.
+The strategy page lines up the expected weather, the state of the track and each driver's tires on one timeline. The forecast shows when rain may come, how heavy it could be and how likely it is. It never names the lap: where the colors fade into each other, the rain could start or stop, or the track could call for other tires, on any of those laps. Rain in the forecast may not come at all, and a few showers come without warning. The window gets narrower as the rain gets closer. The same timeline stays on screen during the race.
 
 On a wet track, the plans start on the tires the conditions call for and include the change to slicks when the strategist expects the track to dry. In the last laps before a planned stop, the strategist looks at the cars the driver would come out behind, and may want to move the stop to avoid traffic. The player is asked first, and the stop moves by up to five laps. Rivals do it on their own, by up to three. Plans the player has edited are left alone.
 
@@ -316,9 +316,19 @@ Planned stops go ahead without a question. The team asks before anything else, a
 - A track that is still too wet for a planned change to slicks, or rain that makes the planned tires wrong
 - The last chance to stop for the second kind of tires that a dry race needs; a driver who refuses is disqualified
 
+### Judging the weather
+
+Rain starts and stops at any point of a lap, builds up over a few laps, and comes and goes in strength. How fast the track soaks and dries differs from race to race. Nobody knows any of this ahead, neither the player's strategist nor the rivals.
+
+- **How wet the track is** is each team's own judgment. It can be wrong, and a better strategist is closer. The player sees a range and words such as “damp”, not a percentage.
+- **Lap times** are the best evidence. The screen compares typical laps on slicks, intermediates and wets, and all teams judge better once both kinds are out on the track.
+- **Drivers** say on the radio when their tires stop working. They are sometimes a little early or late.
+- **Rivals** weigh the same things: the sky, their tires, how worn they are and the cost of a stop. Some jump at the first drops, others wait, and some put off a planned stop when rain is close.
+- **Advice** about stops has no seconds while the track is changing, only how sure the strategist is.
+
 ### During the race
 
-The screen shows the track, weather, how dry the track is, running order, tire wear, gaps and messages from the race engineers. The player can pause or change speed at any time, and can always:
+The screen shows the track, weather, how the track looks, lap times by tires, running order, tire wear, gaps and messages from the race engineers. The player can pause or change speed at any time, and can always:
 
 - Box a driver and choose the tires. A call before the last of the lap's three sectors means a stop at the end of that same lap, and the tires can be changed until the car enters the pit lane
 - See each driver's current strategy, switch to the safe, balanced or aggressive plan, and edit it: add, remove or move stops and change the tires
@@ -339,7 +349,7 @@ The race pauses when something needs a decision. The strategist or race engineer
 | Crash elsewhere, safety car | Track, weather | Pit now for a cheap stop or hold position |
 | Flat tire | Worn tires, debris | Pit now or nurse the car round |
 | Engine or gearbox trouble | Low reliability, pushing | Slow down to finish or risk a breakdown |
-| Rain | Track and season | Switch to wet tires now or wait |
+| Rain, or a drying track | Track and season | Change tires now or wait |
 | Slow or botched pit stop | Low pit crew skill or morale | Push to recover or settle |
 | Teammates fighting | Close pace, poor morale | Let them race or give a team order |
 

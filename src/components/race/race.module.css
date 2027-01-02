@@ -336,6 +336,38 @@
   --look: #5b6877;
 }
 
+/* One thing fades into the next where nobody knows the lap. */
+.rowBar > [data-into] {
+  --into: #f2f5f8;
+
+  border-left-color: transparent;
+  background: linear-gradient(
+    to right,
+    color-mix(in srgb, var(--look) 24%, var(--background)),
+    color-mix(in srgb, var(--into) 24%, var(--background))
+  );
+}
+
+.rowBar > [data-into="intermediate"] {
+  --into: #4cc96c;
+}
+
+.rowBar > :is([data-into="wet"], [data-into="rain"]) {
+  --into: #58a6ff;
+}
+
+.rowBar > [data-into="drizzle"] {
+  --into: #9ccbf5;
+}
+
+.rowBar > [data-into="storm"] {
+  --into: #6f7dff;
+}
+
+.rowBar > [data-into="clear"] {
+  --into: #5b6877;
+}
+
 /* Stripes for what may not happen. */
 .rowBar > [data-maybe] {
   background: repeating-linear-gradient(
@@ -855,20 +887,34 @@
   font-weight: 650;
 }
 
+/* Where the track may be. The wider, the less sure anyone is. */
 .now {
   position: absolute;
   top: -5px;
-  width: 4px;
+  min-width: 6px;
   height: 16px;
-  margin-left: -2px;
-  background: #fff;
-  box-shadow: 0 0 0 2px var(--background);
-  transition: left 600ms;
+  margin-inline: -3px;
+  border: 2px solid #fff;
+  border-radius: 8px;
+  background: rgb(255 255 255 / 25%);
+  transition:
+    left 600ms,
+    right 600ms;
 }
 
 .outlook {
   grid-column: 1 / -1;
   color: #c9d2dc;
+}
+
+.tirePace {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 1.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .speeds,
