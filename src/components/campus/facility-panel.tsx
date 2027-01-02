@@ -1,3 +1,4 @@
+import { WORKSHOP } from "@/data/car-parts";
 import {
   AERO_PER_RACE,
   FACILITIES,
@@ -21,12 +22,20 @@ import styles from "../game.module.css";
 export const races = (count: number) =>
   `${count} ${count === 1 ? "race" : "races"}`;
 
+/** What each level of the workshop does for car parts. */
+const WORKSHOP_PERKS = [
+  `Big parts are ready ${races(WORKSHOP.faster.races)} sooner.`,
+  `Develop ${WORKSHOP.projects.most} parts at once.`,
+  `Parts bring ${Math.round((WORKSHOP.better.gain - 1) * 100)}% more.`,
+  "Parts fail half as often.",
+];
+
 /** What a facility does at a level, all levels before it included. */
 export function effect(id: FacilityId, level: number): string {
   if (level === 0) return "No bonus yet";
   switch (id) {
     case "development":
-      return `+${AERO_PER_RACE[level]} aero after every race`;
+      return `Up to +${AERO_PER_RACE[level]} aero after every race. ${WORKSHOP_PERKS[level - 1]}`;
     case "simulator":
       return `+${level * SIMULATOR_BONUS.consistency} driver consistency, +${level * SIMULATOR_BONUS.raceEngineer} race engineer skill`;
     case "practice":

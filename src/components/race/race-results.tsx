@@ -5,6 +5,7 @@ import { DISQUALIFIED } from "@/sim/race";
 import type { RaceSetup } from "@/sim/race-types";
 import type { ResultRow, SaveGame } from "@/sim/types";
 import { championship } from "@/game/settle";
+import { partNews } from "../campus/parts-panel";
 import { MoneyLines } from "../money-lines";
 import { ordinal } from "../ordinal";
 import { RatingChanges } from "../rating-changes";
@@ -99,6 +100,14 @@ export function RaceResults({
             {race.facilityNews.map((news) => (
               <p key={news}>{news}</p>
             ))}
+            {race.partResults && race.partResults.length > 0 && (
+              <>
+                <h2 className={styles.settledNext}>Car parts</h2>
+                {race.partResults.map((result) => (
+                  <p key={result.part}>{partNews(result)}</p>
+                ))}
+              </>
+            )}
           </div>
           <div>
             <h2>Your drivers</h2>

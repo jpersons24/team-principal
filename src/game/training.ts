@@ -6,6 +6,7 @@ import {
   TRAINING_RACES,
 } from "../data/training.ts";
 import { rngFor } from "../sim/rng.ts";
+import { yearSeed } from "../sim/season.ts";
 import type { RatingChange, SaveGame, TrainedRating } from "../sim/types.ts";
 import { canChange, newForm } from "./driver-form.ts";
 
@@ -90,6 +91,7 @@ export function trainOn(
     | "training"
     | "facilities"
     | "seed"
+    | "season"
     | "racesCompleted"
   >,
 ): Pick<SaveGame, "drivers" | "driverForm" | "training"> & {
@@ -104,7 +106,12 @@ export function trainOn(
   for (const { driverId, rating, racesLeft } of training) {
     if (racesLeft > 0) continue;
     const index = drivers.findIndex((d) => d.id === driverId);
-    const roll = rngFor(save.seed, 210, save.racesCompleted, index)();
+    const roll = rngFor(
+      yearSeed(save.seed, save.season),
+      210,
+      save.racesCompleted,
+      index,
+    )();
     const form = driverForm[driverId] ?? newForm();
     let driver = drivers[index];
     let by = 0;

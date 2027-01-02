@@ -168,6 +168,8 @@ export const REPUTATION_CHANGE: Record<
 };
 /** Pay for each point of reputation above or below a new team's. */
 export const PAY_PER_REPUTATION = 0.0125;
+/** The most that a good reputation adds. */
+export const MOST_FOR_REPUTATION = 0.5;
 
 /** How the last few results change what sponsors pay. */
 export const FORM = {
@@ -181,4 +183,4 @@ export const FORM = {
  * Cars that should finish well ahead of a new team's usual place get higher
  * targets, one step for every few places, and more pay for each step.
  */
-export const FASTER_CAR = { usual: 22, places: 4, most: 3, pay: 0.05 };
+export const FASTER_CAR = { usual: 22, places: 4, most: 4, pay: 0.05 };

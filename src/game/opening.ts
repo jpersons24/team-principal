@@ -12,28 +12,24 @@ import { CALENDAR_2026 } from "../data/tracks.ts";
 import { NO_FACILITIES } from "./facilities.ts";
 import type {
   CarRatings,
+  Choices,
   DriverContract,
-  EngineSupplier,
+  MoneyLine,
   SaveGame,
   SponsorContract,
   Team,
 } from "../sim/types.ts";
 import { newForm } from "./driver-form.ts";
+import { noParts } from "./car-parts.ts";
 import { sponsorPay } from "./sponsors.ts";
 import { createOffers, type DriverOffer, type Offers } from "./offers.ts";
 
 export type Seat = 0 | 1;
 
 /** The player's choices so far. The offers themselves come from the seed. */
-export interface Opening {
+export interface Opening extends Choices {
   seed: number;
   teamName: string;
-  sponsor: string | null;
-  engine: EngineSupplier | null;
-  director: string | null;
-  drivers: [string | null, string | null];
-  /** The seat promised number one status, if any. */
-  numberOne: Seat | null;
 }
 
 export const PLAYER_TEAM_ID = "player";
@@ -66,13 +62,13 @@ export function teamNameProblem(name: string): string | null {
 }
 
 /** What the player has picked, looked up in the offers. */
-export function chosen(opening: Opening, offers: Offers) {
+export function chosen(choices: Choices, offers: Offers) {
   const driver = (seat: Seat) =>
-    offers.drivers[seat].find((o) => o.driver.id === opening.drivers[seat]);
+    offers.drivers[seat].find((o) => o.driver.id === choices.drivers[seat]);
   return {
-    sponsor: offers.sponsors.find((o) => o.id === opening.sponsor),
-    engine: offers.engines.find((o) => o.supplier === opening.engine),
-    director: offers.directors.find((o) => o.name === opening.director),
+    sponsor: offers.sponsors.find((o) => o.id === choices.sponsor),
+    engine: offers.engines.find((o) => o.supplier === choices.engine),
+    director: offers.directors.find((o) => o.name === choices.director),
     drivers: [driver(0), driver(1)] as const,
   };
 }
@@ -86,7 +82,7 @@ export function driverCost(offer: DriverOffer, isNumberOne: boolean): number {
 }
 
 export interface Budget {
-  lines: { label: string; amount: number }[];
+  lines: MoneyLine[];
   balance: number;
   /** Races the money covers with no prize money and no new sponsor. */
   racesFunded: number;
@@ -109,9 +105,15 @@ export function racesFunded(
   return races;
 }
 
-export function budget(opening: Opening, offers: Offers): Budget {
-  const { sponsor, engine, director, drivers } = chosen(opening, offers);
-  const lines = [{ label: "Financiers", amount: STARTING_BUDGET }];
+export function budget(
+  choices: Choices,
+  offers: Offers,
+  /** What there is to spend. */
+  funds: MoneyLine[] = [{ label: "Financiers", amount: STARTING_BUDGET }],
+  costPerRace?: number,
+): Budget {
+  const { sponsor, engine, director, drivers } = chosen(choices, offers);
+  const lines = [...funds];
   if (sponsor) {
     lines.push({
       label: `${sponsor.id} signing fee`,
@@ -124,7 +126,7 @@ export function budget(opening: Opening, offers: Offers): Budget {
   if (director) lines.push({ label: director.name, amount: -director.salary });
   drivers.forEach((offer, seat) => {
     if (!offer) return;
-    const cost = driverCost(offer, opening.numberOne === seat);
+    const cost = driverCost(offer, choices.numberOne === seat);
     lines.push({ label: offer.driver.name, amount: -cost });
   });
 
@@ -132,7 +134,12 @@ export function budget(opening: Opening, offers: Offers): Budget {
   return {
     lines,
     balance,
-    racesFunded: racesFunded(balance, sponsor ? [sponsor.contract] : []),
+    racesFunded: racesFunded(
+      balance,
+      sponsor ? [sponsor.contract] : [],
+      undefined,
+      costPerRace,
+    ),
   };
 }
 
@@ -156,8 +163,8 @@ export function choose(
   return { ...opening, ...change };
 }
 
-export function isComplete(opening: Opening, offers: Offers): boolean {
-  const { sponsor, engine, director, drivers } = chosen(opening, offers);
+export function isComplete(choices: Choices, offers: Offers): boolean {
+  const { sponsor, engine, director, drivers } = chosen(choices, offers);
   return Boolean(sponsor && engine && director && drivers[0] && drivers[1]);
 }
 
@@ -235,6 +242,9 @@ export function createSaveGame(opening: Opening): SaveGame {
     research: 0,
     facilities: NO_FACILITIES,
     builds: [],
+    partBuilds: [],
+    parts: noParts(),
     races: [],
+    history: [],
   };
 }

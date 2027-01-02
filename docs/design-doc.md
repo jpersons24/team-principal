@@ -43,7 +43,30 @@ The season runs through the race calendar one race at a time. Between races the 
 3. **Race:** pick a strategy, then manage the race live
 4. **Settle up:** prize money and sponsor payments in, wages and repairs out; morale and reputation move
 
-After the last race, the financiers leave. The team continues only if sponsors and results can fund next season.
+After the last race, HQ reviews the season and the financiers leave. From then on, sponsors and results pay for everything.
+
+### Moving to a new season
+
+There is no last season. Each winter repeats the pre-season checklist, with what the team already has as the first choice:
+
+| What | In the winter |
+| --- | --- |
+| Money | Savings carry over, and the championship place pays out: $12M for 12th up to $60M for 1st |
+| Engine | New ratings and prices every year. The supplier can change |
+| Technical director | Stays for another year, or makes way for one of five others |
+| Drivers | Stay while their contract lasts, and name a price to stay when it ends. Each can be replaced by one of five others |
+| Primary sponsor | Five new offers that follow reputation and results |
+| Research, facilities, reputation | Carry over. Upgrades and training that are not done yet continue |
+| Car | Keeps half of its gains. Engine gains are lost with a new supplier |
+
+- **Letting a driver go** who still has a contract costs half their pay for each season left. For a driver who brings money, the team pays back half of it.
+- **Rivals** keep their drivers, who get older: young ones improve and veterans slip. Their cars move up or down a little.
+- **Debt** is written off, which costs 20 reputation.
+- **League support** tops up a team that cannot pay for the cheapest line-up, so a save never gets stuck.
+
+### Later: a changing calendar
+
+Every season has the same tracks for now. Later, more tracks such as Portimão can be added, and the calendar can change at random from season to season: some tracks are in one year and out the next. Each season then needs its own list of tracks in the save, as race dates, results and reports all refer to it.
 
 ## Systems
 
@@ -52,7 +75,7 @@ Version one is a full season with every system in its simplest form.
 | System | Version one | Later |
 | --- | --- | --- |
 | Money | Budget, wages, small sponsors | Bigger sponsor tiers, new investors |
-| Car | Aero, engine and reliability ratings, paid upgrades | Designing next season’s car |
+| Car | Aero, engine and reliability ratings, parts to develop | Designing next season’s car, rushing a part |
 | People | Two drivers, key staff, pit crew, morale | Commercial director, reserve driver, driver market |
 | Events | About 10 written events | Chains of events with lasting effects |
 | Race | 2D track view, strategy, live decisions, incidents | Playable practice and qualifying, sprint races |
@@ -115,7 +138,7 @@ The player chooses from five real drivers per seat, drawn from the pool below. E
 | Midfield regular | Solid at everything | Average salary, little upside |
 | Fallen star | Very quick | Expensive, easily unhappy |
 
-Contracts run in seasons, with a salary, a results bonus, and number one or equal status. Number one status makes a driver cheaper to sign but lowers their teammate’s morale. A driver can be replaced mid-season for a fee.
+Contracts run in seasons, with a salary, a results bonus, and number one or equal status. Number one status makes a driver cheaper to sign but lowers their teammate’s morale. A driver can be replaced in the winter, for a fee if their contract has not ended. Replacing one mid-season comes later.
 
 ### Driver pool
 
@@ -208,11 +231,19 @@ The car has three ratings from 0 to 100: aero, engine and reliability. The playe
 
 ### Choosing and building
 
-The development team works on one part at a time, or two once the design office is built. The player can rush a part to save a race, which raises the cost, the chance of failing and the team’s workload.
+The development team works on one part at a time, or two once the design office is built. Parts cost money and research points: $0.7M and 10 points for a front wing, $2.1M and 30 points for a floor.
+
+- **Good cars** gain less from a part and pay more for it, so a rich team cannot run away.
+- **The same part again** costs 30% more each time and gains 15% less. This starts over every season.
+- **Later:** rushing a part to save a race, which raises the cost, the chance of failing and the team’s workload.
 
 ### When a part fails
 
 A failed part adds nothing, and the money is gone. The team learns from it, so trying the same part again is cheaper and safer. The technical director’s skill, the development team’s morale and the development building all lower the chance of failing.
+
+### The technical director
+
+A skilled director gets more out of every part, with less chance of failing. Their own skill grows with experience: a little after every race, more after a part that works, and somewhat after one that fails. The better they are, the slower it grows.
 
 ### Tracks and rivals
 
@@ -228,16 +259,16 @@ The player can upgrade three facilities as the team grows. Each starts at a basi
 | Upgrade | Development building | Pit crew practice center | Driver simulator |
 | --- | --- | --- | --- |
 | Start | Small workshop | Marked-out pit box in the car park | Basic desktop simulator |
-| 1 | Better machinery: faster builds | Practice car: quicker stops | Full cockpit: drivers learn faster |
+| 1 | Better machinery: big parts take a race less | Practice car: quicker stops | Full cockpit: drivers learn faster |
 | 2 | Design office: two projects at once | Gym and trainers: fewer errors | Motion platform: more consistency |
-| 3 | Wind tunnel: stronger aero upgrades | Video analysis: skill grows faster | Real track models: better race setups |
-| 4 | Advanced research lab: upgrades rarely fail | Full pit lane replica: holds up under pressure | Car-matched simulator: tests upgrades before they are built |
+| 3 | Wind tunnel: parts bring 20% more | Video analysis: skill grows faster | Real track models: better race setups |
+| 4 | Advanced research lab: parts fail half as often | Full pit lane replica: holds up under pressure | Car-matched simulator: tests upgrades before they are built |
 
 The practice center is a fifth building on the campus map. The simulator sits in the driver building.
 
-Until car parts, driver improvement and staff skill are in the game, each facility gives a simpler bonus that grows with every level:
+Each facility also gives a simpler bonus that grows with every level:
 
-- **Development building:** the car gains aero after every race, as the rivals' cars do
+- **Development building:** the car gains a little aero after every race, on top of its parts
 - **Driver simulator:** more consistent drivers and better race engineers
 - **Pit crew practice center:** a more skilled pit crew
 
@@ -251,7 +282,7 @@ Research points unlock an upgrade, and money builds it. The team earns points in
 | Beating the place expected of the car | 2 for each place, up to 10 for each car that finishes |
 | Technical director | Adds half their skill as a percentage, so a skill of 80 adds 40% |
 
-The expected place comes from the car's ratings, so a slow car can still earn well. Car parts will use the same points once they are in the game, so facilities and parts compete for them.
+The expected place comes from the car's ratings, so a slow car can still earn well. Car parts and training use the same points, so they compete with facilities.
 
 ### How upgrades work
 
@@ -494,12 +525,12 @@ The work runs in nine phases, from an empty project to the live site. Each phase
 
 ### Phase 6: Management depth
 
-- [ ] Car development
+- [x] Car development
 - [ ] Staff hiring, skill and chemistry
 - [ ] Morale and between-race events
 - [x] Facility upgrades
 - [ ] Sponsor renewals, secondary sponsors and the rescue deal
-- [ ] Driver improvement and the move to a new season
+- [x] Driver improvement and the move to a new season
 
 **Done when:** every version one system in this doc is playable.
 

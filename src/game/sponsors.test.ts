@@ -156,7 +156,7 @@ describe("offers for the next contract", () => {
     const target = (s: SaveGame) =>
       primaryTalks(s)!.offers.at(-1)!.contract.renewalCondition.position;
     expect(target(save)).toBe(10);
-    expect(target(faster)).toBe(7);
+    expect(target(faster)).toBe(6);
   });
 });
 

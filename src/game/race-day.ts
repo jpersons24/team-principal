@@ -18,7 +18,7 @@ import {
   plansFor,
 } from "../sim/race.ts";
 import { expectTrack, readTrack } from "../sim/forecast.ts";
-import { createEntries, raceSeed } from "../sim/season.ts";
+import { createEntries, raceSeed, yearSeed } from "../sim/season.ts";
 import {
   ALL_COMPOUNDS,
   bestCompoundClass,
@@ -45,7 +45,7 @@ export function nextRace(save: SaveGame): RaceSetup | null {
   if (save.racesCompleted >= CALENDAR_2026.length) return null;
   const team = save.teams.find((t) => t.id === save.playerTeamId)!;
   return {
-    seed: raceSeed(save.seed, save.racesCompleted + 1),
+    seed: raceSeed(yearSeed(save.seed, save.season), save.racesCompleted + 1),
     track: CALENDAR_2026[save.racesCompleted],
     entries: createEntries(save.teams, save.drivers).map((entry) =>
       entry.teamId === team.id

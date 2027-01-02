@@ -833,6 +833,10 @@
   color: var(--muted);
 }
 
+.program .partPlan {
+  color: var(--text);
+}
+
 .program p strong {
   color: var(--warning);
   font-weight: 500;
