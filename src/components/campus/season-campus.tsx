@@ -4,7 +4,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { DRIVER_TYPES, DRIVER_POOL_TYPES } from "@/data/economy";
 import { CALENDAR_2026 } from "@/data/tracks";
 import { formatMoney } from "@/game/money";
-import { moodFor } from "@/game/mood";
+import { moodFor, moodMeans } from "@/game/mood";
 import {
   costPerRace,
   directorBoost,
@@ -22,12 +22,15 @@ import type {
   DriverForm,
   FacilityId,
   LearnedRating,
+  MoraleChange,
+  MoraleGroup,
   Rating,
   SaveGame,
   TrainedRating,
 } from "@/sim/types";
 import styles from "../game.module.css";
 import { MoneyLines } from "../money-lines";
+import { MoraleReasons } from "../morale-changes";
 import { Ratings } from "../opening/option-card";
 import { ratingList } from "../opening/steps";
 import type { BuildingId } from "./buildings";
@@ -44,15 +47,34 @@ import { TrainingPanel } from "./training-panel";
 import { Standings } from "../standings";
 import { WinterWarning } from "./winter-warning";
 
-/** A score with a bar, and what it says about how people feel. */
-function MoodMeter({ label, score }: { label: string; score: Rating }) {
+/** A mood as it is shown in a building. */
+interface MoodInfo {
+  label: string;
+  score: Rating;
+  /** What it does now, or null if it does nothing. */
+  effect: string | null;
+  /** What the last race did to it. */
+  change?: MoraleChange;
+}
+
+/** A score with a bar, what it says about how people feel, and why. */
+function MoodMeter({ label, score, effect, change }: MoodInfo) {
   const { word, meaning } = moodFor(score);
   return (
     <div className={styles.mood} data-low={score < 40 || undefined}>
       <Ratings items={[[label, score]]} />
       <p>
-        <strong>{word}.</strong> {meaning}
+        <strong>{word}.</strong> {meaning} {effect}
       </p>
+      {change && (
+        <div className={styles.lastMood}>
+          <h4>
+            After the last race:{" "}
+            {change.by === 0 ? "no change" : signed(change.by)}
+          </h4>
+          <MoraleReasons change={change} />
+        </div>
+      )}
     </div>
   );
 }
@@ -66,7 +88,7 @@ function Rows({
   title?: string;
   ratings?: [string, number][];
   rows?: [string, string][];
-  mood?: [label: string, score: Rating];
+  mood?: MoodInfo;
 }) {
   return (
     <section className={styles.rows}>
@@ -82,7 +104,7 @@ function Rows({
           ))}
         </dl>
       )}
-      {mood && <MoodMeter label={mood[0]} score={mood[1]} />}
+      {mood && <MoodMeter {...mood} />}
     </section>
   );
 }
@@ -223,7 +245,7 @@ export function SeasonCampus({
   save: SaveGame;
   onUpgrade: (id: FacilityId) => void;
   onTrain: (driverId: string, rating: TrainedRating) => void;
-  onDevelop: (part: CarPart) => void;
+  onDevelop: (part: CarPart, rushed: boolean) => void;
   /** Leaves the finished season behind. */
   onContinue: () => void;
   onSign: (talksId: string, offerId: string) => void;
@@ -255,6 +277,22 @@ export function SeasonCampus({
   const facility = (id: FacilityId) => (
     <FacilityPanel id={id} save={save} onUpgrade={onUpgrade} />
   );
+  const mood = (
+    group: MoraleGroup,
+    label = "Mood",
+    driverId?: string,
+  ): MoodInfo => {
+    const score =
+      group === "driver" ? save.morale.drivers[driverId!] : save.morale[group];
+    return {
+      label,
+      score,
+      effect: moodMeans(group, score),
+      change: last?.moraleChanges?.find(
+        (c) => c.group === group && c.driverId === driverId,
+      ),
+    };
+  };
   /** Where each facility is, for the dock and the cranes on the map. */
   const sites: Partial<Record<BuildingId, FacilityId>> = {
     development: "development",
@@ -373,7 +411,7 @@ export function SeasonCampus({
                     .join(" and ") || "None",
                 ],
               ]}
-              mood={["Workshop mood", save.morale.development]}
+              mood={mood("development", "Workshop mood")}
             />
           )}
           {carPage === "parts" && (
@@ -416,9 +454,9 @@ export function SeasonCampus({
                 trainedEngineer(team.staff.raceEngineers[1], simulator),
               ],
             ]}
-            mood={["Mood", save.morale.raceTeam]}
+            mood={mood("raceTeam")}
           />
-          <Rows title="Office" mood={["Mood", save.morale.office]} />
+          <Rows title="Office" mood={mood("office")} />
         </>
       ),
     },
@@ -460,7 +498,7 @@ export function SeasonCampus({
                     ["Contract", seasons(contract.seasonsLeft)],
                     ...formRows(driver, save.driverForm[id]),
                   ]}
-                  mood={["Mood", save.morale.drivers[id]]}
+                  mood={mood("driver", "Mood", id)}
                 />
               );
             })}
@@ -484,7 +522,7 @@ export function SeasonCampus({
         <>
           <Rows
             ratings={[["Skill", practicedCrew(team.staff.pitCrew, practice)]]}
-            mood={["Mood", save.morale.pitCrew]}
+            mood={mood("pitCrew")}
           />
           {facility("practice")}
         </>

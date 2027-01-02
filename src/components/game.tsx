@@ -14,6 +14,7 @@ import {
 } from "@/game/opening";
 import { nextRace } from "@/game/race-day";
 import { NEWER_SAVE, type SaveProblem } from "@/game/save-upgrades";
+import type { Calls } from "@/game/morale";
 import { settleRace } from "@/game/settle";
 import { signSponsor } from "@/game/sponsors";
 import { chooseForWinter, startNextSeason, startWinter } from "@/game/winter";
@@ -74,11 +75,11 @@ function Season({ opening }: { opening: Opening }) {
   // Kept here so a trip back to the campus does not end the race.
   const [store, setStore] = useState<RaceStore | null>(null);
   const finish = useCallback(
-    (round: number, report: RaceReport, record: RaceRecord) => {
+    (round: number, report: RaceReport, record: RaceRecord, calls: Calls) => {
       // Read again, as another tab may have finished this race already.
       const now = current(readSave(), opening, start);
       if (now?.racesCompleted === round - 1) {
-        writeSave(settleRace(now, report, record));
+        writeSave(settleRace(now, report, record, calls));
       }
     },
     [opening, start],
@@ -93,7 +94,8 @@ function Season({ opening }: { opening: Opening }) {
   const train = (driverId: string, rating: TrainedRating) =>
     spend((now) => startTraining(now, driverId, rating));
 
-  const develop = (part: CarPart) => spend((now) => startPart(now, part));
+  const develop = (part: CarPart, rushed: boolean) =>
+    spend((now) => startPart(now, part, rushed));
   const sign = (talks: string, offer: string) =>
     spend((now) => signSponsor(now, talks, offer));
 

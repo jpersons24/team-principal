@@ -1,4 +1,5 @@
 import { STARTING_REPUTATION } from "../data/economy.ts";
+import { OFFICE_MOOD } from "../data/morale.ts";
 import {
   CURRENT_SPONSOR,
   FASTER_CAR,
@@ -25,6 +26,7 @@ import type {
   SponsorSlot,
 } from "../sim/types.ts";
 import { expectedPlace } from "./facilities.ts";
+import { moodEffect } from "./morale.ts";
 import { prices } from "./prices.ts";
 import { between, roundTo, shuffle } from "./random.ts";
 
@@ -128,12 +130,17 @@ export interface Appeal {
   /** Places added to every target because of a faster car. */
   harder: number;
   fasterCar: number;
+  /** From the mood in the office, where the deals are made. */
+  office: number;
   /** All of it together, to multiply the pay with. */
   pay: number;
 }
 
 export function appeal(
-  save: Pick<SaveGame, "races" | "teams" | "playerTeamId" | "reputation">,
+  save: Pick<
+    SaveGame,
+    "races" | "teams" | "playerTeamId" | "reputation" | "morale"
+  >,
 ): Appeal {
   const recent = save.races.slice(-FORM.races);
   const gains = recent.flatMap(({ results, research }) =>
@@ -159,6 +166,7 @@ export function appeal(
     FASTER_CAR.most,
   );
   const fasterCar = harder * FASTER_CAR.pay;
+  const office = moodEffect(save.morale.office, OFFICE_MOOD);
   return {
     places,
     races: recent.length,
@@ -166,7 +174,8 @@ export function appeal(
     reputation,
     harder,
     fasterCar,
-    pay: 1 + form + reputation + fasterCar,
+    office,
+    pay: 1 + form + reputation + fasterCar + office,
   };
 }
 

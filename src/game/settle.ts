@@ -24,6 +24,7 @@ import {
   researchFrom,
   researchTotal,
 } from "./facilities.ts";
+import { moraleAfterRace, type Calls } from "./morale.ts";
 import { prices, runningCost } from "./prices.ts";
 import { finishesWithin, sponsorsAfterRace } from "./sponsors.ts";
 import { trainOn } from "./training.ts";
@@ -52,6 +53,8 @@ export function settleRace(
   report: RaceReport,
   /** Kept with the results, to see the whole race again later. */
   record?: RaceRecord,
+  /** How the player took the advice they got during the race. */
+  calls?: Calls,
 ): SaveGame {
   if (isSeasonOver(save)) throw new Error("The season is over.");
   const round = save.racesCompleted + 1;
@@ -112,6 +115,17 @@ export function settleRace(
     ...save,
     ...learned,
   });
+  const { morale, moraleChanges } = moraleAfterRace(save, {
+    report,
+    record,
+    calls,
+    expected: research.expected,
+    money,
+    balance,
+    sponsors: sponsored.sponsors,
+    partResults,
+    finished,
+  });
   const race: CompletedRace = {
     trackId: report.trackId,
     results: report.results,
@@ -125,6 +139,7 @@ export function settleRace(
     }),
     ratingChanges: [...ratingChanges, ...fromTraining],
     partResults,
+    moraleChanges,
     ...(record && { record }),
   };
   return {
@@ -132,6 +147,7 @@ export function settleRace(
     ...trained,
     ...sponsored,
     ...developed,
+    morale,
     version: save.version + 1,
     racesCompleted: round,
     balance,

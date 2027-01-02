@@ -2,6 +2,7 @@ import { useState } from "react";
 import { CURRENT_SPONSOR, FORM, SECONDARY_UNLOCKS } from "@/data/sponsors";
 import { CALENDAR_2026 } from "@/data/tracks";
 import { formatMoney } from "@/game/money";
+import { moodFor } from "@/game/mood";
 import {
   appeal,
   secondarySlots,
@@ -28,6 +29,7 @@ function Appeal({ save }: { save: SaveGame }) {
     reputation,
     harder,
     fasterCar,
+    office,
     pay,
   } = appeal(save);
   const by = Math.abs(places).toFixed(1);
@@ -45,6 +47,12 @@ function Appeal({ save }: { save: SaveGame }) {
   ];
   if (harder > 0) {
     rows.push(["Faster car", `Higher targets, ${percent(fasterCar)}`]);
+  }
+  if (office !== 0) {
+    rows.push([
+      "Office mood",
+      `${moodFor(save.morale.office).word}, ${percent(office)}`,
+    ]);
   }
   rows.push(["Pay from new sponsors", percent(pay - 1)]);
   return (

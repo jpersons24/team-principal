@@ -187,7 +187,8 @@ Every race moves the ratings of the player's two drivers towards the next point 
 - **Age** matters: young drivers gain more and lose less, and veterans the other way around.
 - **Potential** caps the overall rating.
 - **Limit:** bad results take a rating at most 3 points below where it began the season.
-- **Later:** morale that changes the rate, and ratings that change for rivals too.
+- **Morale** changes how fast drivers learn from good races: 15% faster when the driver is happy, 25% slower when unhappy, and a little more for the race team’s mood.
+- **Later:** ratings that change for rivals too.
 
 ### Training
 
@@ -240,7 +241,7 @@ The development team works on one part at a time, or two once the design office 
 
 - **Good cars** gain less from a part and pay more for it, so a rich team cannot run away.
 - **The same part again** costs 30% more each time and gains 15% less. This starts over every season.
-- **Later:** rushing a part to save a race, which raises the cost, the chance of failing and the team’s workload.
+- **Rushing** a part takes half the races, rounded up. It costs 50% more, adds 15 points to the chance of failing, and tires the development team after every race it takes. A part that takes one race cannot be rushed.
 
 ### When a part fails
 
@@ -313,11 +314,19 @@ Every score runs from 0 to 100, and the player sees both the number and its colo
 
 | Morale | What moves it | What it affects |
 | --- | --- | --- |
-| Each driver | Results, car quality, treatment against their teammate | Pace, mistakes, willingness to stay |
+| Each driver | Results, car quality, treatment against their teammate | Pace, mistakes, how fast they learn, willingness to stay |
 | Development team, with the technical director | Budget, workload, upgrades that work | Speed and quality of upgrades |
 | Race team: strategist and race engineers | Results, whether the player backs their calls | Strategy quality, driver improvement |
 | Pit crew | Workload, staffing, blame after errors | Pit stop time and errors |
 | Office staff | Job security, wages | Sponsor deals |
+
+Every score moves after each race, and the race summary and the buildings say by how much and why:
+
+- **Results** count against what the car should manage, so a slow team can be happy and a fast one unhappy. Podiums and wins lift everyone who was at the track.
+- **Treatment:** a driver minds being told to let their teammate past, being quicker than the number one driver, and being the only one without training.
+- **Advice:** the race team likes a player who follows it, and minds one who mostly does not.
+- **Feelings fade:** each score moves back towards 60 after every race, faster from below, and halfway over the winter. A losing streak has a floor because of it, and a few normal races end it.
+- **Later:** wages, staffing and blame after errors, with staff hiring and events. People quitting comes with those too.
 
 ## Race day
 

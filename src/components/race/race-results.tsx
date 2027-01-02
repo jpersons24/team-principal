@@ -7,6 +7,7 @@ import type { ResultRow, SaveGame } from "@/sim/types";
 import { championship } from "@/game/settle";
 import { partNews } from "../campus/parts-panel";
 import { MoneyLines } from "../money-lines";
+import { MoraleChanges } from "../morale-changes";
 import { ordinal } from "../ordinal";
 import { RatingChanges } from "../rating-changes";
 import { ResearchLines } from "../research-lines";
@@ -121,6 +122,16 @@ export function RaceResults({
             )}
           </div>
         </section>
+      )}
+      {race && latest && race.moraleChanges && (
+        <>
+          <h2 className={styles.resultHead}>Morale</h2>
+          <MoraleChanges
+            changes={race.moraleChanges}
+            morale={save.morale}
+            drivers={save.drivers}
+          />
+        </>
       )}
       <h2 className={styles.resultHead}>Race result</h2>
       <div className={styles.tableScroll}>

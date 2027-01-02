@@ -2,11 +2,11 @@
 
 import { useEffect, useState } from "react";
 import type { PlanChoice } from "@/game/race-day";
-import type { RaceReport, RaceSetup } from "@/sim/race-types";
-import type { RaceRecord, SaveGame } from "@/sim/types";
+import type { RaceSetup } from "@/sim/race-types";
+import type { SaveGame } from "@/sim/types";
 import styles from "./race.module.css";
 import { RaceScreen } from "./race-screen";
-import { RaceStore } from "./race-store";
+import { RaceStore, type FinishRace } from "./race-store";
 import { StrategyScreen } from "./strategy-screen";
 
 /** Milliseconds the way to the grid covers the screen, and then clears it. */
@@ -27,7 +27,7 @@ export function RaceDay({
   /** The race under way, if there is one. */
   store: RaceStore | null;
   onChange: (store: RaceStore | null) => void;
-  onFinish: (round: number, report: RaceReport, record: RaceRecord) => void;
+  onFinish: FinishRace;
 }) {
   /** The race that is about to appear from behind the curtain. */
   const [next, setNext] = useState<RaceStore | null>(null);

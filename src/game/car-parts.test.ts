@@ -3,6 +3,7 @@ import { CAR_PARTS } from "@/data/car-parts";
 import type { CarPart, SaveGame } from "@/sim/types";
 import {
   addParts,
+  canRush,
   developParts,
   partBlock,
   planPart,
@@ -103,6 +104,40 @@ describe("starting on a part", () => {
     expect(partBlock({ ...START, racesCompleted: 21 }, "floor")).toBe(
       "season-over",
     );
+  });
+});
+
+describe("rushing a part", () => {
+  it("is quicker, but dearer and riskier", () => {
+    for (const { id, races } of CAR_PARTS) {
+      const calm = planPart(START, id);
+      const rushed = planPart(START, id, true);
+      expect(rushed.cost).toBeGreaterThan(calm.cost);
+      expect(rushed.risk).toBeGreaterThan(calm.risk);
+      expect(rushed.gain).toBe(calm.gain);
+      expect(canRush(START, id)).toBe(races > 1);
+      if (races > 1) expect(rushed.races).toBeLessThan(calm.races);
+      else expect(partBlock(START, id, true)).toBe("quick");
+    }
+  });
+
+  it("pays the rushed price, and remembers it was rushed", () => {
+    const { cost, races, risk } = planPart(START, "floor", true);
+    const after = startPart(START, "floor", true);
+    expect(after.balance).toBe(START.balance - cost);
+    expect(after.partBuilds).toEqual([
+      expect.objectContaining({ races, racesLeft: races, risk, rushed: true }),
+    ]);
+    expect(startPart(START, "floor").partBuilds[0]).not.toHaveProperty(
+      "rushed",
+    );
+    expect(startPart(START, "front-wing", true)).toBe(START);
+  });
+
+  it("gets a part to the track that would come too late", () => {
+    const late = { ...START, racesCompleted: 20 };
+    expect(partBlock(late, "floor")).toBe("season-over");
+    expect(partBlock(late, "floor", true)).toBeNull();
   });
 });
 

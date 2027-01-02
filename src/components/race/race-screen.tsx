@@ -2,15 +2,14 @@
 
 import { useEffect, useSyncExternalStore } from "react";
 import { surname } from "@/game/race-messages";
-import type { RaceReport } from "@/sim/race-types";
-import type { RaceRecord, SaveGame } from "@/sim/types";
+import type { SaveGame } from "@/sim/types";
 import { ConditionsBar } from "./conditions";
 import { Decision } from "./decision";
 import { PitWallCard } from "./pit-wall";
 import styles from "./race.module.css";
 import { RaceResults } from "./race-results";
 import { RaceTimeline } from "./race-timeline";
-import { SPEEDS, type RaceStore } from "./race-store";
+import { SPEEDS, type FinishRace, type RaceStore } from "./race-store";
 import { StartLightsPanel } from "./start-lights";
 import { TeamMark } from "./team-mark";
 import { Tire } from "./tire";
@@ -32,7 +31,7 @@ export function RaceScreen({
   store: RaceStore;
   save: SaveGame;
   /** Called when the race is over, to make it count. */
-  onFinish: (round: number, report: RaceReport, record: RaceRecord) => void;
+  onFinish: FinishRace;
   onLeave: () => void;
 }) {
   const view = useSyncExternalStore(
@@ -47,7 +46,9 @@ export function RaceScreen({
 
   const over = view.results !== null;
   useEffect(() => {
-    if (over) onFinish(store.round, store.report(), store.record());
+    if (over) {
+      onFinish(store.round, store.report(), store.record(), store.calls());
+    }
   }, [over, store, onFinish]);
 
   const { track } = store.setup;

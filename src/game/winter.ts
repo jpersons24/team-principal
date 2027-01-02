@@ -62,6 +62,7 @@ import {
 import { prices, salaryAt } from "./prices.ts";
 import { between, roundTo, shuffle } from "./random.ts";
 import { championship, isSeasonOver, racesToGo, total } from "./settle.ts";
+import { rested } from "./morale.ts";
 import { appeal, primaryOffers } from "./sponsors.ts";
 
 // Between two seasons the player reviews the last one and signs everyone for
@@ -517,7 +518,7 @@ export function startNextSeason(save: SaveGame): SaveGame {
     );
   const moods = signed.map(({ driver: { id } }, seat): [string, number] => {
     const isNumberTwo = winter.numberOne !== null && winter.numberOne !== seat;
-    const mood = save.morale.drivers[id] ?? STARTING_MORALE;
+    const mood = rested(save.morale.drivers[id] ?? STARTING_MORALE);
     const isNews = !(id in save.driverContracts) || !wasNumberTwo(id);
     return [
       id,
@@ -542,7 +543,13 @@ export function startNextSeason(save: SaveGame): SaveGame {
     ),
     technicalDirector: director!,
     driverContracts: Object.fromEntries(contracts),
-    morale: { ...save.morale, drivers: Object.fromEntries(moods) },
+    morale: {
+      drivers: Object.fromEntries(moods),
+      development: rested(save.morale.development),
+      raceTeam: rested(save.morale.raceTeam),
+      pitCrew: rested(save.morale.pitCrew),
+      office: rested(save.morale.office),
+    },
     sponsors: [sponsor!.contract],
     driverForm: Object.fromEntries(driverIds.map((id) => [id, newForm()])),
     training: save.training.filter((t) => driverIds.includes(t.driverId)),
