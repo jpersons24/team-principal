@@ -1,4 +1,3 @@
-import { RUNNING_COST_PER_RACE } from "../data/economy.ts";
 import {
   AERO_PER_RACE,
   BUILD_RACES,
@@ -13,6 +12,7 @@ import {
   SIMULATOR_BONUS,
 } from "../data/facilities.ts";
 import { roomLeft } from "./car-parts.ts";
+import { prices, runningCost } from "./prices.ts";
 import { CALENDAR_2026 } from "../data/tracks.ts";
 import type {
   CompletedRace,
@@ -93,7 +93,7 @@ export function nextUpgrade({ facilities }: SaveGame, id: FacilityId) {
   return {
     level: level + 1,
     research: RESEARCH_COST[level],
-    cost: FACILITIES[id].cost[level],
+    cost: FACILITIES[id].cost[level] * prices.facilities,
     races: BUILD_RACES[level],
   };
 }
@@ -163,7 +163,7 @@ export const facilityUpkeep = (facilities: Record<FacilityId, number>) =>
   FACILITY_LIST.reduce((sum, f) => sum + f.upkeep * facilities[f.id], 0);
 
 export const costPerRace = (facilities: Record<FacilityId, number>) =>
-  RUNNING_COST_PER_RACE + facilityUpkeep(facilities);
+  runningCost() + facilityUpkeep(facilities);
 
 /** The workshop makes the car a little better after every race. */
 export function developCar(team: Team, level: number): Team {

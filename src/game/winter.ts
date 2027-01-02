@@ -46,6 +46,7 @@ import {
   directorOffers,
   directorSalary,
   guessPotential,
+  priced,
   type DriverOffer,
   type Offers,
 } from "./offers.ts";
@@ -58,6 +59,7 @@ import {
   type Budget,
   type Seat,
 } from "./opening.ts";
+import { prices, salaryAt } from "./prices.ts";
 import { between, roundTo, shuffle } from "./random.ts";
 import { championship, isSeasonOver } from "./settle.ts";
 import { appeal, primaryOffers } from "./sponsors.ts";
@@ -95,7 +97,7 @@ function aged(driver: Driver, season: number, rng: Rng): Driver {
 
 /** What the team gets for its place, once the season is over. */
 export const placeMoney = (place: number) =>
-  PLACE_MONEY[place - 1] ?? PLACE_MONEY.at(-1)!;
+  (PLACE_MONEY[place - 1] ?? PLACE_MONEY.at(-1)!) * prices.placeMoney;
 
 /** Seasons left on a contract once the season that just ended is taken off. */
 const seasonsToCome = (contract: DriverContract) => contract.seasonsLeft - 1;
@@ -181,7 +183,7 @@ function salaryOf(driver: Driver, type: DriverType, rng: Rng): number {
   const share = type === "rookie" ? YOUNG.share : 1;
   return Math.max(
     400_000,
-    roundTo(usual * share * between(rng, 0.92, 1.08), 100_000),
+    roundTo(salaryAt(usual * share * between(rng, 0.92, 1.08)), 100_000),
   );
 }
 
@@ -267,7 +269,7 @@ export function winterOffers(save: SaveGame): Offers {
   const { name } = save.technicalDirector;
   return {
     sponsors: primaryOffers(rngFor(seed, 200), appeal(save)),
-    engines: engineOffers(save.seed, save.season + 1),
+    engines: engineOffers(save.seed, save.season + 1).map(priced),
     directors: [
       // Skill learned on the job costs more next season.
       {
