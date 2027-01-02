@@ -280,6 +280,11 @@
   opacity: 0;
 }
 
+/* In 3D the flight to the building can be seen before the room takes over. */
+.shell[data-inside] .stage:has([data-ready]) {
+  transition: opacity 380ms 420ms;
+}
+
 /* The room, once the camera has reached the building. */
 .inside {
   position: fixed;

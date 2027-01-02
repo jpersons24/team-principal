@@ -630,6 +630,7 @@ export function SeasonCampus({
       sky={skyAfter(save.racesCompleted)}
       levels={levelsOf(save)}
       moods={moods}
+      trackId={race?.id}
       building={(Object.keys(FACILITY_IN) as BuildingId[]).filter((place) =>
         save.builds.some((b) => b.facility === FACILITY_IN[place]),
       )}

@@ -281,7 +281,7 @@ function scatter(
 }
 
 /** A tree of three rough, faceted tiers or one rough crown. */
-function treeTop(random: () => number, pointed: boolean) {
+export function treeTop(random: () => number, pointed: boolean) {
   const parts = pointed
     ? [0, 1, 2, 3, 4, 5, 6].map((i) => {
         const cone = new THREE.ConeGeometry(0.3 * (1 - i / 8.5), 0.26, 16, 1);

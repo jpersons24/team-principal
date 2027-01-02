@@ -131,7 +131,7 @@
   max-width: 17rem;
 }
 
-.choice {
+button.choice {
   cursor: pointer;
 }
 
@@ -139,7 +139,14 @@
   border-color: var(--text);
 }
 
-.choice[aria-pressed="true"] {
+a.choice {
+  display: inline-flex;
+  align-items: center;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.choice:is([aria-pressed="true"], [aria-current]) {
   border-color: var(--accent);
   background: var(--accent);
   color: var(--on-accent);

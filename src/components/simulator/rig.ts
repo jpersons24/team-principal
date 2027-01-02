@@ -236,18 +236,211 @@ function rod(top: number, bottom: number, sides = 20) {
   return geometry;
 }
 
+type Light = Screen["light"];
+
+const put = (
+  parent: THREE.Object3D,
+  geometry: THREE.BufferGeometry,
+  material: THREE.Material,
+  at: Triple = [0, 0, 0],
+  turn: Triple = [0, 0, 0],
+) => {
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.position.set(...at);
+  mesh.rotation.set(...turn);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  parent.add(mesh);
+  return mesh;
+};
+
+const box = (w: number, h: number, d: number, round = 0.02) =>
+  new RoundedBoxGeometry(w, h, d, 4, round);
+
+/** A helmet with its visor, around the middle of the head. */
+function buildHead(accent: string, light: Light, matte: THREE.Material) {
+  const head = new THREE.Group();
+  put(
+    head,
+    surface(
+      (u, v) => helmetAt((u - 0.5) * Math.PI * 2, (v - 0.5) * Math.PI),
+      72,
+      48,
+    ),
+    light(
+      new THREE.MeshPhysicalMaterial({
+        map: helmetPaint(accent),
+        roughness: 0.28,
+        clearcoat: 1,
+        clearcoatRoughness: 0.05,
+        side: THREE.DoubleSide,
+      }),
+      { blur: 1.5, shine: 0.9 },
+    ),
+  );
+  const visorPart = (from: number, to: number, wide: number, grow: number) =>
+    surface(
+      (u, v) =>
+        helmetAt((u - 0.5) * wide, from + v * (to - from), grow) as Triple,
+      48,
+      16,
+    );
+  put(
+    head,
+    visorPart(-0.24, 0.52, 2.55, 1.012),
+    light(
+      new THREE.MeshPhysicalMaterial({
+        color: "#07090d",
+        roughness: 0.08,
+        metalness: 0.4,
+        clearcoat: 1,
+        clearcoatRoughness: 0.02,
+        side: THREE.DoubleSide,
+      }),
+      { blur: 0.3, shine: 3.2, soft: 0.2 },
+    ),
+  );
+  put(head, visorPart(0.4, 0.56, 2.6, 1.02), matte);
+  for (const side of [-1, 1]) {
+    put(
+      head,
+      new THREE.CylinderGeometry(0.02, 0.022, 0.014, 20),
+      matte,
+      [side * 0.124, 0.02, -0.035],
+      [0, 0, Math.PI / 2],
+    );
+  }
+  // A small wing at the back of the helmet.
+  put(
+    head,
+    box(0.09, 0.012, 0.05, 0.005),
+    matte,
+    [0, 0.07, 0.148],
+    [0.3, 0, 0],
+  );
+  return head;
+}
+
+function dispose(group: THREE.Group) {
+  group.traverse((item) => {
+    if (!(item instanceof THREE.Mesh)) return;
+    item.geometry.dispose();
+    const material = item.material as THREE.MeshStandardMaterial;
+    material.map?.dispose();
+    material.dispose();
+  });
+}
+
+export interface Teammate {
+  group: THREE.Group;
+  head: THREE.Object3D;
+  /** Turns the head toward a place in the room. */
+  watch: (at: THREE.Vector3, clock: number) => void;
+  dispose: () => void;
+}
+
+/** The other driver, who stands and watches with folded arms. */
+export function buildTeammate(accent: string, light: Light): Teammate {
+  const group = new THREE.Group();
+  const cloth = (color: string) =>
+    light(new THREE.MeshStandardMaterial({ color, roughness: 0.78 }), {
+      shine: 0.1,
+      blur: 6,
+    });
+  const matte = cloth("#1a1e25");
+  const white = cloth("#eef1f5");
+  const color = cloth(accent);
+  const limb = (
+    material: THREE.Material,
+    from: Triple,
+    to: Triple,
+    thick: number,
+    thin: number,
+  ) => {
+    const part = put(group, rod(thin, thick), material);
+    stretch(part, new THREE.Vector3(...from), new THREE.Vector3(...to));
+    put(group, new THREE.SphereGeometry(thin, 20, 14), material, to);
+  };
+  for (const side of [-1, 1]) {
+    put(group, box(0.1, 0.09, 0.27, 0.035), matte, [side * 0.12, 0.045, -0.04]);
+    limb(
+      white,
+      [side * 0.12, 0.07, 0],
+      [side * 0.11, 0.5, -0.015],
+      0.055,
+      0.068,
+    );
+    limb(
+      white,
+      [side * 0.11, 0.5, -0.015],
+      [side * 0.09, 0.93, 0],
+      0.07,
+      0.092,
+    );
+    // A stripe in the team's color down the leg.
+    put(group, box(0.012, 0.74, 0.05, 0.005), color, [side * 0.187, 0.52, 0]);
+    put(group, new THREE.SphereGeometry(0.083, 24, 18), color, [
+      side * 0.185,
+      1.4,
+      0,
+    ]);
+    const elbow: Triple = [side * 0.27, 1.14, -0.06];
+    limb(color, [side * 0.195, 1.39, 0], elbow, 0.066, 0.052);
+    limb(white, elbow, [side * -0.07, 1.17 + side * 0.03, -0.21], 0.05, 0.036);
+    put(group, box(0.1, 0.05, 0.06, 0.022), matte, [
+      side * -0.13,
+      1.18 + side * 0.03,
+      -0.2,
+    ]);
+  }
+  put(
+    group,
+    new THREE.CapsuleGeometry(0.15, 0.24, 10, 28),
+    color,
+    [0, 1.24, 0],
+  ).scale.set(1.2, 1, 0.82);
+  put(
+    group,
+    new THREE.CapsuleGeometry(0.14, 0.08, 10, 28),
+    white,
+    [0, 0.98, 0],
+  ).scale.set(1.16, 1, 0.84);
+  put(
+    group,
+    new THREE.CylinderGeometry(0.168, 0.168, 0.045, 32),
+    matte,
+    [0, 1.03, 0],
+  ).scale.z = 0.74;
+  put(group, rod(0.07, 0.09), matte, [0, 1.42, 0]).scale.y = 0.12;
+  const head = buildHead(accent, light, matte);
+  head.position.set(0, 1.64, 0);
+  group.add(head);
+  return {
+    group,
+    head,
+    watch: (at, clock) => {
+      const way = group.worldToLocal(at.clone()).sub(head.position);
+      head.rotation.set(
+        Math.sin(clock * 0.7) * 0.05 - 0.05,
+        THREE.MathUtils.clamp(Math.atan2(-way.x, -way.z), -1.1, 1.1) +
+          Math.sin(clock * 0.43) * 0.12,
+        0,
+        "YXZ",
+      );
+    },
+    dispose: () => dispose(group),
+  };
+}
+
 export interface Rig {
   group: THREE.Group;
+  head: THREE.Object3D;
   /** Moves everything to a moment, or eases toward it over some seconds. */
   move: (moment: Moment, seconds: number, clock: number) => void;
   dispose: () => void;
 }
 
-export function buildRig(
-  accent: string,
-  light: Screen["light"],
-  detail = 1,
-): Rig {
+export function buildRig(accent: string, light: Light, detail = 1): Rig {
   const group = new THREE.Group();
   const body = new THREE.Group();
   group.add(body);
@@ -304,23 +497,6 @@ export function buildRig(
     { shine: 0.1, blur: 6 },
   );
 
-  const put = (
-    parent: THREE.Object3D,
-    geometry: THREE.BufferGeometry,
-    material: THREE.Material,
-    at: Triple = [0, 0, 0],
-    turn: Triple = [0, 0, 0],
-  ) => {
-    const mesh = new THREE.Mesh(geometry, material);
-    mesh.position.set(...at);
-    mesh.rotation.set(...turn);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    parent.add(mesh);
-    return mesh;
-  };
-  const box = (w: number, h: number, d: number, round = 0.02) =>
-    new RoundedBoxGeometry(w, h, d, 4, round);
   const tube = (points: Triple[], radius: number, closed = false) =>
     new THREE.TubeGeometry(
       new THREE.CatmullRomCurve3(
@@ -599,67 +775,9 @@ export function buildRig(
   );
   put(driver, rod(0.078, 0.1), matte, [0, 0.57, 0.22]).scale.y = 0.14;
 
-  const head = new THREE.Group();
+  const head = buildHead(accent, light, matte);
   head.position.set(0, 0.78, 0.2);
   driver.add(head);
-  put(
-    head,
-    surface(
-      (u, v) => helmetAt((u - 0.5) * Math.PI * 2, (v - 0.5) * Math.PI),
-      72,
-      48,
-    ),
-    light(
-      new THREE.MeshPhysicalMaterial({
-        map: helmetPaint(accent),
-        roughness: 0.28,
-        clearcoat: 1,
-        clearcoatRoughness: 0.05,
-        side: THREE.DoubleSide,
-      }),
-      { blur: 1.5, shine: 0.9 },
-    ),
-  );
-  const visorPart = (from: number, to: number, wide: number, grow: number) =>
-    surface(
-      (u, v) =>
-        helmetAt((u - 0.5) * wide, from + v * (to - from), grow) as Triple,
-      48,
-      16,
-    );
-  put(
-    head,
-    visorPart(-0.24, 0.52, 2.55, 1.012),
-    light(
-      new THREE.MeshPhysicalMaterial({
-        color: "#07090d",
-        roughness: 0.08,
-        metalness: 0.4,
-        clearcoat: 1,
-        clearcoatRoughness: 0.02,
-        side: THREE.DoubleSide,
-      }),
-      { blur: 0.3, shine: 3.2, soft: 0.2 },
-    ),
-  );
-  put(head, visorPart(0.4, 0.56, 2.6, 1.02), matte);
-  for (const side of [-1, 1]) {
-    put(
-      head,
-      new THREE.CylinderGeometry(0.02, 0.022, 0.014, 20),
-      matte,
-      [side * 0.124, 0.02, -0.035],
-      [0, 0, Math.PI / 2],
-    );
-  }
-  // A small wing at the back of the helmet.
-  put(
-    head,
-    box(0.09, 0.012, 0.05, 0.005),
-    matte,
-    [0, 0.07, 0.148],
-    [0.3, 0, 0],
-  );
 
   // The steering wheel, with its own small screen.
   const column = new THREE.Group();
@@ -925,17 +1043,5 @@ export function buildRig(
     }
   };
 
-  return {
-    group,
-    move,
-    dispose: () => {
-      group.traverse((item) => {
-        if (!(item instanceof THREE.Mesh)) return;
-        item.geometry.dispose();
-        const material = item.material as THREE.MeshStandardMaterial;
-        material.map?.dispose();
-        material.dispose();
-      });
-    },
-  };
+  return { group, head, move, dispose: () => dispose(group) };
 }

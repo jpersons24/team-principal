@@ -5,9 +5,10 @@ import { CALENDAR_2026 } from "@/data/tracks";
 import { formatMoney } from "@/game/money";
 import type { Rating } from "@/sim/types";
 import styles from "../game.module.css";
+import { DriverRoom } from "../simulator/driver-room";
 import { BUILDINGS, buildingById, type BuildingId } from "./buildings";
+import { CampusView } from "../campus-3d/campus-view";
 import { Backdrop, type Sky } from "./backdrop";
-import { CampusMap } from "./campus-map";
 import { DockIcon } from "./dock-icon";
 import { RoomView } from "./rooms";
 import { useBuilding } from "./use-building";
@@ -48,6 +49,7 @@ export function CampusLayout({
   sky,
   levels,
   moods,
+  trackId = CALENDAR_2026[0].id,
   corner,
   renderBuilding,
 }: {
@@ -71,6 +73,8 @@ export function CampusLayout({
   levels?: Partial<Record<BuildingId, number>>;
   /** How the people in each building feel. */
   moods?: Partial<Record<BuildingId, Rating[]>>;
+  /** The next circuit, which the drivers practice in the simulator. */
+  trackId?: string;
   /** Something rarely needed, kept out of the way at the bottom left. */
   corner?: ReactNode;
   renderBuilding: (id: BuildingId) => {
@@ -152,18 +156,22 @@ export function CampusLayout({
 
       {/* Zoomed in, the map gives way to the room; the dock does the moving. */}
       <div className={styles.stage} inert={current !== null}>
-        <CampusMap
+        <CampusView
+          sky={sky}
           status={status}
           building={building}
           focus={current}
           levels={levels}
           teamName={teamName}
-          winter={sky === "snow"}
         />
       </div>
       {current && (
         <div key={`${current}-room`} className={styles.inside}>
-          <RoomView id={current} moods={moods?.[current]} />
+          {current === "drivers" ? (
+            <DriverRoom trackId={trackId} moods={moods?.drivers} />
+          ) : (
+            <RoomView id={current} moods={moods?.[current]} />
+          )}
         </div>
       )}
 

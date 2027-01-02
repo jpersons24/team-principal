@@ -5,23 +5,15 @@ import {
   Lightformer,
   MeshReflectorMaterial,
   OrbitControls,
-  PerformanceMonitor,
 } from "@react-three/drei";
-import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import {
-  Bloom,
-  EffectComposer,
-  Noise,
-  ToneMapping,
-  Vignette,
-} from "@react-three/postprocessing";
-import { ToneMappingMode } from "postprocessing";
-import { useEffect, useMemo, useRef } from "react";
+import { useFrame, useThree } from "@react-three/fiber";
+import { useEffect, useMemo, useRef, type RefObject } from "react";
 import * as THREE from "three";
 import { CIRCUITS } from "@/data/circuits";
 import { CALENDAR_2026 } from "@/data/tracks";
 import { buildLap, momentAt, type Moment } from "./lap";
-import { buildRig } from "./rig";
+import { Stage } from "../three/stage";
+import { buildRig, buildTeammate } from "./rig";
 import { buildRoom } from "./room";
 import { buildScreen } from "./screen";
 import { buildWorld } from "./world";
@@ -110,6 +102,10 @@ export interface SceneProps {
   color: string;
   view?: View;
   playing?: boolean;
+  /** Puts the other driver in the room too. */
+  teammate?: boolean;
+  /** What floats over the heads: the one in the rig, then the teammate. */
+  over?: RefObject<(HTMLElement | null)[]>;
   /** Where in the lap to begin, in seconds. */
   startAt?: number;
   onMoment?: (moment: Moment, lapSeconds: number) => void;
@@ -118,12 +114,32 @@ export interface SceneProps {
   onReady?: () => void;
 }
 
+/** Keeps something on the page over a head, or hides it out of sight. */
+function floatOver(
+  item: HTMLElement,
+  head: THREE.Object3D,
+  camera: THREE.Camera,
+  { width, height }: { width: number; height: number },
+) {
+  const at = head.getWorldPosition(new THREE.Vector3());
+  at.y += 0.26;
+  const away = at.distanceTo(camera.position);
+  at.project(camera);
+  const seen = at.z < 1 && Math.abs(at.x) < 0.92 && at.y > -0.9 && at.y < 0.98;
+  item.style.opacity = seen && away > 1 ? "1" : "0";
+  const left = ((at.x + 1) / 2) * width;
+  const top = ((1 - at.y) / 2) * height;
+  item.style.transform = `translate(${left.toFixed(1)}px, ${top.toFixed(1)}px) translate(-50%, -100%)`;
+}
+
 function Hall({
   trackId,
   color,
   view = "tour",
   playing = true,
   startAt = 0,
+  teammate = false,
+  over,
   onMoment,
   onReady,
   panelPixels,
@@ -140,13 +156,19 @@ function Hall({
     const screen = buildScreen(world, color, panelPixels);
     const rig = buildRig(color, screen.light);
     const room = buildRoom(lap, color, screen.light);
-    return { lap, world, screen, rig, room };
-  }, [trackId, color, panelPixels]);
+    const other = teammate ? buildTeammate(color, screen.light) : null;
+    if (other) {
+      other.group.position.set(1.25, 0, -2.5);
+      other.group.rotation.y = 2.3;
+    }
+    return { lap, world, screen, rig, room, other };
+  }, [trackId, color, panelPixels, teammate]);
 
   useEffect(
     () => () => {
-      for (const part of [parts.world, parts.screen, parts.rig, parts.room]) {
-        part.dispose();
+      const { world, screen, rig, room, other } = parts;
+      for (const part of [world, screen, rig, room, other]) {
+        part?.dispose();
       }
     },
     [parts],
@@ -156,7 +178,7 @@ function Hall({
   useEffect(() => invalidate());
 
   // Before the floor's reflection and the room are drawn.
-  useFrame(({ camera }, passed) => {
+  useFrame(({ camera, size }, passed) => {
     const step = playing ? Math.min(passed, 0.1) : 0;
     clock.current += step;
     const seconds = startAt + clock.current;
@@ -169,6 +191,15 @@ function Hall({
     );
     parts.screen.draw(gl, moment);
     aim(camera as THREE.PerspectiveCamera, view, clock.current);
+    parts.other?.watch(
+      parts.rig.head.getWorldPosition(new THREE.Vector3()),
+      clock.current,
+    );
+    camera.updateMatrixWorld();
+    [parts.rig.head, parts.other?.head].forEach((head, i) => {
+      const item = over?.current[i];
+      if (item && head) floatOver(item, head, camera, size);
+    });
     onMoment?.(moment, seconds % parts.lap.duration);
     if (!ready.current) {
       ready.current = true;
@@ -181,6 +212,7 @@ function Hall({
       <primitive object={parts.screen.mesh} />
       <primitive object={parts.rig.group} />
       <primitive object={parts.room.group} />
+      {parts.other && <primitive object={parts.other.group} />}
       <mesh rotation-x={-Math.PI / 2} receiveShadow>
         <planeGeometry args={[15, 15]} />
         <MeshReflectorMaterial
@@ -211,98 +243,78 @@ function Hall({
 }
 
 export default function SimulatorScene(props: SceneProps) {
-  const { color, onSlow } = props;
-  const small =
-    typeof window !== "undefined" &&
-    Math.min(window.screen.width, window.screen.height) < 700;
+  const { color, onSlow, playing = true } = props;
   return (
-    <Canvas
-      shadows="percentage"
-      dpr={[1, small ? 1.5 : 2]}
+    <Stage
+      moving={playing}
+      onSlow={onSlow}
       camera={{ position: [1.95, 2.5, 4.5], fov: 50, near: 0.1, far: 40 }}
-      gl={{ antialias: false, powerPreference: "high-performance" }}
-      frameloop={props.playing === false ? "demand" : "always"}
     >
-      <color attach="background" args={["#090b0f"]} />
-      <PerformanceMonitor
-        ms={500}
-        iterations={6}
-        bounds={() => [24, 50]}
-        flipflops={2}
-        onDecline={onSlow}
-      />
-      <ambientLight intensity={0.8} color="#9fb6d6" />
-      <spotLight
-        position={[0.4, 4.9, 1.2]}
-        angle={0.62}
-        penumbra={0.85}
-        intensity={70}
-        color="#e6f0ff"
-        castShadow
-        shadow-mapSize={[2048, 2048]}
-        shadow-bias={-0.0004}
-        shadow-normalBias={0.02}
-      />
-      <spotLight
-        position={[-3.6, 3.4, 3.6]}
-        angle={0.6}
-        penumbra={1}
-        intensity={45}
-        color={color}
-      />
-      <spotLight
-        position={[4.2, 3.6, 2.6]}
-        angle={0.6}
-        penumbra={1}
-        intensity={32}
-        color="#8fc4ff"
-      />
-      <pointLight position={[0, 3.6, 5]} intensity={26} color="#b9d3f5" />
-      <Environment resolution={256} frames={1}>
-        <color attach="background" args={["#05070a"]} />
-        <Lightformer
-          form="ring"
-          intensity={5}
-          color="#e6f1ff"
-          position={[0, 4, 0.4]}
-          rotation-x={Math.PI / 2}
-          scale={3.4}
-        />
-        <Lightformer
-          intensity={2.4}
-          color={color}
-          position={[-6, 2, 3]}
-          rotation-y={Math.PI / 2}
-          scale={[0.3, 4, 1]}
-        />
-        <Lightformer
-          intensity={2}
-          color="#cfe4ff"
-          position={[6, 2, 2]}
-          rotation-y={-Math.PI / 2}
-          scale={[0.3, 4, 1]}
-        />
-        <Lightformer
-          intensity={1.6}
-          color="#cfe4ff"
-          position={[1.5, 2, 6]}
-          rotation-y={Math.PI}
-          scale={[0.3, 4, 1]}
-        />
-      </Environment>
-      <Hall {...props} panelPixels={small ? 640 : 1280} />
-      <EffectComposer multisampling={4}>
-        <Bloom
-          mipmapBlur
-          intensity={0.55}
-          luminanceThreshold={1}
-          luminanceSmoothing={0.3}
-          radius={0.7}
-        />
-        <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
-        <Vignette offset={0.25} darkness={0.55} />
-        <Noise premultiply opacity={0.1} />
-      </EffectComposer>
-    </Canvas>
+      {(small) => (
+        <>
+          <color attach="background" args={["#090b0f"]} />
+          <ambientLight intensity={0.8} color="#9fb6d6" />
+          <spotLight
+            position={[0.4, 4.9, 1.2]}
+            angle={0.62}
+            penumbra={0.85}
+            intensity={70}
+            color="#e6f0ff"
+            castShadow
+            shadow-mapSize={[2048, 2048]}
+            shadow-bias={-0.0004}
+            shadow-normalBias={0.02}
+          />
+          <spotLight
+            position={[-3.6, 3.4, 3.6]}
+            angle={0.6}
+            penumbra={1}
+            intensity={45}
+            color={color}
+          />
+          <spotLight
+            position={[4.2, 3.6, 2.6]}
+            angle={0.6}
+            penumbra={1}
+            intensity={32}
+            color="#8fc4ff"
+          />
+          <pointLight position={[0, 3.6, 5]} intensity={26} color="#b9d3f5" />
+          <Environment resolution={256} frames={1}>
+            <color attach="background" args={["#05070a"]} />
+            <Lightformer
+              form="ring"
+              intensity={5}
+              color="#e6f1ff"
+              position={[0, 4, 0.4]}
+              rotation-x={Math.PI / 2}
+              scale={3.4}
+            />
+            <Lightformer
+              intensity={2.4}
+              color={color}
+              position={[-6, 2, 3]}
+              rotation-y={Math.PI / 2}
+              scale={[0.3, 4, 1]}
+            />
+            <Lightformer
+              intensity={2}
+              color="#cfe4ff"
+              position={[6, 2, 2]}
+              rotation-y={-Math.PI / 2}
+              scale={[0.3, 4, 1]}
+            />
+            <Lightformer
+              intensity={1.6}
+              color="#cfe4ff"
+              position={[1.5, 2, 6]}
+              rotation-y={Math.PI}
+              scale={[0.3, 4, 1]}
+            />
+          </Environment>
+          <Hall {...props} panelPixels={small ? 640 : 1280} />
+        </>
+      )}
+    </Stage>
   );
 }

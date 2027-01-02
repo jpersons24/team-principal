@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 import { HIGHEST_LEVEL } from "@/data/facilities";
-import { BUILDINGS, type BuildingId } from "./buildings";
+import { buildingById, type BuildingId } from "./buildings";
 import styles from "./campus-map.module.css";
 import {
   Box,
@@ -659,6 +659,20 @@ const SITES: Record<BuildingId, Site> = {
   },
 };
 
+/** What a screen reader says for a building on the map. */
+export function buildingLabel(
+  id: BuildingId,
+  status: "todo" | "done" | undefined,
+  works: boolean,
+): string {
+  const suffix = { todo: ", task waiting", done: ", task done" };
+  return (
+    buildingById(id).name +
+    (status ? suffix[status] : "") +
+    (works ? ", upgrade under way" : "")
+  );
+}
+
 function BuildingLink({
   id,
   status,
@@ -674,18 +688,12 @@ function BuildingLink({
 }) {
   const { Art, label, roof, plot } = SITES[id];
   const [x, y] = project(roof);
-  const { name } = BUILDINGS.find((b) => b.id === id)!;
-  const suffix = { todo: ", task waiting", done: ", task done" };
   return (
     <a
       href={`#${id}`}
       className={styles.site}
       data-status={status}
-      aria-label={
-        name +
-        (status ? suffix[status] : "") +
-        (works ? ", upgrade under way" : "")
-      }
+      aria-label={buildingLabel(id, status, works)}
     >
       <Flat {...plot} fill="transparent" />
       <rect

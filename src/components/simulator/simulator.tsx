@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import Image from "next/image";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CALENDAR_2026 } from "@/data/tracks";
+import { canDraw, strongEnough } from "../three/support";
 import type { Moment } from "./lap";
 import type { View } from "./simulator-scene";
 import styles from "./simulator.module.css";
@@ -30,23 +31,6 @@ const VIEWS: [view: View, name: string][] = [
   ["free", "Look around"],
 ];
 
-const canDraw = () =>
-  document.createElement("canvas").getContext("webgl2") !== null;
-
-/** Whether to start in 3D. Everyone else gets a picture and a button. */
-function strongEnough(): boolean {
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return false;
-  const device = navigator as Navigator & {
-    deviceMemory?: number;
-    connection?: { saveData?: boolean };
-  };
-  if (device.connection?.saveData) return false;
-  if ((device.deviceMemory ?? 8) < 4 || device.hardwareConcurrency < 4) {
-    return false;
-  }
-  return true;
-}
-
 const clockText = (seconds: number) =>
   `${Math.floor(seconds / 60)}:${(seconds % 60).toFixed(1).padStart(4, "0")}`;
 
@@ -68,7 +52,8 @@ export function Simulator() {
     const check = requestAnimationFrame(() => {
       if (!canDraw()) return;
       setSupported(true);
-      if (strongEnough()) setMode("moving");
+      const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (!still && strongEnough()) setMode("moving");
     });
     return () => cancelAnimationFrame(check);
   }, []);

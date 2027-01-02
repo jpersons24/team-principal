@@ -2,5 +2,16 @@
 
 Interface pieces shared between screens: campus map, race day and reports.
 
-`simulator` is a prototype of the drivers' simulator in 3D, shown at `/simulator`
-everywhere but the live site. It loads Three.js only when it is shown.
+`three` holds what the 3D scenes share: whether the device can show them
+(`support.ts`), the canvas with its effects (`stage.tsx`) and a kit that merges
+small shapes (`kit.ts`). The 3D code is loaded only on devices that show it.
+The drawings in `campus` stay as the stand-in while it loads, on slow devices and
+without a graphics card. Reduced motion gets a still 3D picture.
+
+`campus-3d` is the campus in 3D. `layout.ts` says where everything stands. The
+page `/campus` has every sky and level within reach.
+
+`simulator` is the drivers' room in 3D, shown in their building. The page
+`/simulator` has every circuit within reach.
+
+Neither page exists on the live site.

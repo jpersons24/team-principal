@@ -1,0 +1,57 @@
+.room,
+.drawn,
+.hall {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.hall {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  border-radius: 12px;
+  box-shadow: 0 20px 50px #0008;
+  opacity: 0;
+  transition: opacity 600ms;
+}
+
+.hall canvas {
+  display: block;
+}
+
+.room[data-ready] .hall {
+  opacity: 1;
+}
+
+.drawn {
+  transition: opacity 400ms;
+}
+
+.room[data-ready] .drawn {
+  opacity: 0;
+}
+
+/* A face over each driver. The scene keeps it in place. */
+.mood {
+  position: absolute;
+  top: 0;
+  left: 0;
+  opacity: 0;
+  filter: drop-shadow(0 2px 6px #000a);
+  transition: opacity 200ms;
+}
+
+.mood svg {
+  display: block;
+  width: 2.5rem;
+  height: 2.5rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hall,
+  .drawn,
+  .mood {
+    transition: none;
+  }
+}
