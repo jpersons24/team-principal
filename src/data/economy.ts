@@ -3,7 +3,7 @@ import type { EngineSupplier } from "../sim/types.ts";
 // Every starting price in the game, in dollars. All invented for balance:
 // change them here and run the tests to see whether the opening still works.
 
-const MILLION = 1_000_000;
+export const MILLION = 1_000_000;
 
 /** What the financiers put in for their last year. */
 export const STARTING_BUDGET = 45 * MILLION;

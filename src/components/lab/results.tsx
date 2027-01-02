@@ -7,16 +7,23 @@ import {
   PLAYER_ID,
   sameBatch,
   TEAMS,
+  type Batch,
 } from "@/lab/settings";
 import {
   compareMeasures,
   comparePairs,
   METRICS,
   type Difference,
+  type Metric,
   type Sample,
+  type Summary,
   type Tally,
 } from "@/lab/stats";
+import { MILLION } from "@/data/economy";
+import { formatMoney } from "@/game/money";
 import { FinishesChart } from "./finishes-chart";
+import { LineChart } from "./line-chart";
+import { MoneyTables } from "./money-tables";
 import styles from "./lab.module.css";
 
 /** The metrics of every sample, for the runs made since the page opened. */
@@ -30,7 +37,7 @@ interface ResultsProps {
   onCompare: (id: string | null) => void;
 }
 
-const digits = (value: number) => {
+export const digits = (value: number) => {
   const size = Math.abs(value);
   return value.toFixed(size >= 100 ? 0 : size >= 10 ? 1 : 2);
 };
@@ -40,8 +47,12 @@ const signed = (value: number, show = digits) => {
   return `${value > 0 ? "+" : "−"}${text}`;
 };
 
-const nounFor = (run: LabRun, count: number) =>
-  `${count.toLocaleString("en-US")} ${count === 1 ? run.batch.mode.slice(0, -1) : run.batch.mode}`;
+/** Such as "25 seasons" or "1 game of 5 seasons". */
+export function sizeOf({ mode, count, seasons }: Batch): string {
+  const noun = count === 1 ? mode.slice(0, -1) : mode;
+  const length = `of ${seasons} ${seasons === 1 ? "season" : "seasons"}`;
+  return `${count.toLocaleString("en-US")} ${noun}${mode === "games" ? ` ${length}` : ""}`;
+}
 
 function Change({
   difference: { by, margin, clear },
@@ -86,7 +97,7 @@ function Measures({
   const a = kept[run.id];
   const b = other && kept[other.id];
   const paired = other && a && b && sameBatch(run.batch, other.batch);
-  const rows = (group: "team" | "race") =>
+  const rows = (group: Metric["group"]) =>
     METRICS.filter((m) => m.group === group).flatMap((metric) => {
       const { id, label } = metric;
       const percent = "percent" in metric;
@@ -139,6 +150,7 @@ function Measures({
             )}
           </tr>
         </thead>
+        {run.batch.mode === "games" && <tbody>{rows("money")}</tbody>}
         <tbody>{rows("team")}</tbody>
         <tbody>{rows("race")}</tbody>
       </table>
@@ -155,11 +167,12 @@ function Tallies({
   run: LabRun;
   other: LabRun | null;
 }) {
-  const seasons = run.batch.mode === "seasons";
+  const seasons = run.summary.seasons > 0;
   const all = run.summary[kind];
   const before = other?.batch.mode === run.batch.mode ? other.summary : null;
   /** Points per season or per race. */
-  const points = (t: Tally, samples: number) => t.points / samples;
+  const points = (t: Tally, { seasons, samples }: Summary) =>
+    t.points / (seasons || samples);
   const list = (kind === "teams" ? TEAMS : DRIVERS)
     .filter(({ id }) => all[id])
     .sort((a, b) => all[b.id].points - all[a.id].points);
@@ -188,7 +201,7 @@ function Tallies({
           {list.map(({ id, name }) => {
             const t = all[id];
             const old = before?.[kind][id];
-            const now = points(t, run.summary.samples);
+            const now = points(t, run.summary);
             return (
               <tr key={id} data-own={id === PLAYER_ID || undefined}>
                 <th scope="row">{name}</th>
@@ -196,9 +209,7 @@ function Tallies({
                   <b>{digits(now)}</b>
                 </td>
                 {before && (
-                  <td>
-                    {old ? signed(now - points(old, before.samples)) : "New"}
-                  </td>
+                  <td>{old ? signed(now - points(old, before)) : "New"}</td>
                 )}
                 <td>{digits(t.places / t.starts)}</td>
                 {before && (
@@ -212,7 +223,7 @@ function Tallies({
                 <td>{t.podiums}</td>
                 <td>{((t.retirements / t.starts) * 100).toFixed(1)}%</td>
                 {seasons && <td>{t.titles}</td>}
-                {seasons && <td>{digits(t.standing / run.summary.samples)}</td>}
+                {seasons && <td>{digits(t.standing / run.summary.seasons)}</td>}
               </tr>
             );
           })}
@@ -245,14 +256,14 @@ export function Results({ run, other, runs, kept, onCompare }: ResultsProps) {
   const [kind, setKind] = useState<"teams" | "drivers">("teams");
   const changes = describeChanges(run.settings);
   const team = TEAMS.find((t) => t.id === teamId)!;
-  const { races, samples } = run.summary;
+  const { races, bySeason } = run.summary;
 
   return (
     <section aria-labelledby="run-name" className={styles.results}>
       <header>
         <h2 id="run-name">{run.name}</h2>
         <p className={styles.note}>
-          {run.batch.mode === "seasons" && `${nounFor(run, samples)}, `}
+          {run.batch.mode !== "races" && `${sizeOf(run.batch)}, `}
           {races.toLocaleString("en-US")} {races === 1 ? "race" : "races"}, seed{" "}
           {run.batch.seed}, in {run.seconds.toFixed(1)} s
         </p>
@@ -277,7 +288,7 @@ export function Results({ run, other, runs, kept, onCompare }: ResultsProps) {
               .filter((r) => r.id !== run.id)
               .map((r) => (
                 <option key={r.id} value={r.id}>
-                  {r.name} ({nounFor(r, r.batch.count)})
+                  {r.name} ({sizeOf(r.batch)})
                 </option>
               ))}
           </select>
@@ -316,6 +327,38 @@ export function Results({ run, other, runs, kept, onCompare }: ResultsProps) {
           A real change is larger than luck explains, 19 times out of 20. Run
           more {run.batch.mode} to see smaller ones.
         </p>
+      )}
+
+      {bySeason && (
+        <>
+          <LineChart
+            title="Money after each season"
+            note="The median of the teams that raced that season, before the winter."
+            xName="Season"
+            series={[
+              { key: "now" as const, label: "This run", stats: bySeason },
+              ...(other?.summary.bySeason
+                ? [
+                    {
+                      key: "other" as const,
+                      label: other.name,
+                      stats: other.summary.bySeason,
+                    },
+                  ]
+                : []),
+            ].map(({ stats, ...rest }) => ({
+              ...rest,
+              points: stats.map((s) => ({
+                x: s.season,
+                y: s.balance.median / MILLION,
+              })),
+            }))}
+            format={(value) =>
+              value === 0 ? "$0" : formatMoney(value * MILLION)
+            }
+          />
+          <MoneyTables stats={bySeason} />
+        </>
       )}
 
       <FinishesChart

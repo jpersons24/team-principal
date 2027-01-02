@@ -130,10 +130,10 @@ describe("averages", () => {
       flows: season.flows,
     });
     const games: GameResult[] = [
-      { seed: 1, seasons: [result(-4, 12)] },
-      { seed: 2, seasons: [result(2, 9), result(7, 8)] },
-      { seed: 3, seasons: [result(10, 6), result(9, 5)] },
-      { seed: 4, seasons: [result(4, 9)] },
+      { seed: 1, seasons: [result(-4, 12)], ended: false },
+      { seed: 2, seasons: [result(2, 9), result(7, 8)], ended: false },
+      { seed: 3, seasons: [result(10, 6), result(9, 5)], ended: false },
+      { seed: 4, seasons: [result(4, 9)], ended: false },
     ];
     const [first, second] = gameStats(games);
     expect(first).toMatchObject({

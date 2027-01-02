@@ -10,6 +10,7 @@ import {
 } from "../data/economy.ts";
 import { rngFor, type Rng } from "../sim/rng.ts";
 import type { Driver, TechnicalDirector } from "../sim/types.ts";
+import { prices, salaryAt } from "./prices.ts";
 import { between, roundTo, shuffle } from "./random.ts";
 import { primaryOffers, type SponsorOffer } from "./sponsors.ts";
 
@@ -35,9 +36,15 @@ export interface Offers {
   drivers: [DriverOffer[], DriverOffer[]];
 }
 
+/** An engine at today's prices. */
+export const priced = (offer: EngineOffer): EngineOffer => ({
+  ...offer,
+  cost: offer.cost * prices.engines,
+});
+
 /** Talent gets expensive quickly: about $1.3M at 42 and $8M at 80. */
 export const directorSalary = (skill: number) =>
-  8_000_000 * (skill / 80) ** 2.8;
+  8_000_000 * (skill / 80) ** 2.8 * prices.salaries;
 
 export function directorOffers(rng: Rng): TechnicalDirector[] {
   const names = shuffle(DIRECTOR_NAMES, rng);
@@ -72,7 +79,7 @@ function driverOffers(rng: Rng): [DriverOffer[], DriverOffer[]] {
       offers.push({
         driver,
         type,
-        salary: roundTo(between(rng, ...salary), 100_000),
+        salary: roundTo(salaryAt(between(rng, ...salary)), 100_000),
         seasons,
         pointsBonus: roundTo(between(rng, 100_000, 300_000), 50_000),
         potential: guessPotential(driver, rng),
@@ -86,7 +93,7 @@ function driverOffers(rng: Rng): [DriverOffer[], DriverOffer[]] {
 export function createOffers(seed: number): Offers {
   return {
     sponsors: primaryOffers(rngFor(seed, 200)),
-    engines: ENGINE_OFFERS,
+    engines: ENGINE_OFFERS.map(priced),
     directors: directorOffers(rngFor(seed, 201)),
     drivers: driverOffers(rngFor(seed, 202)),
   };

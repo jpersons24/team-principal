@@ -27,7 +27,7 @@ export function toCsv(
   name: string,
   batch: Batch,
   changes: string[],
-  { metrics, teams, drivers, races, samples }: Summary,
+  { metrics, teams, drivers, races, seasons, bySeason }: Summary,
 ): string {
   const tallyRow = (title: string, t: Tally): Cell[] => [
     title,
@@ -39,7 +39,7 @@ export function toCsv(
     t.podiums,
     t.retirements,
     t.titles,
-    batch.mode === "seasons" ? t.standing / samples : "",
+    seasons > 0 ? t.standing / seasons : "",
   ];
   const table = (list: { id: string; name: string }[], of: typeof teams) =>
     list
@@ -49,7 +49,7 @@ export function toCsv(
   const rows: Cell[][] = [
     ["run", name],
     ["races", races],
-    ["seasons", batch.mode === "seasons" ? samples : ""],
+    ["seasons", seasons || ""],
     ["seed", batch.seed],
     ["circuit", batch.trackId ?? "all"],
     ...changes.map((text): Cell[] => ["changed", text]),
@@ -60,6 +60,35 @@ export function toCsv(
       return m ? [[label, m.mean, m.spread, m.samples]] : [];
     }),
     [],
+    ...(bySeason
+      ? [
+          [
+            "season",
+            "games",
+            "average place",
+            "points",
+            "median money",
+            "lowest money",
+            "highest money",
+            "share in debt",
+            "reputation",
+            ...Object.keys(bySeason[0].flows),
+          ],
+          ...bySeason.map((s): Cell[] => [
+            s.season,
+            s.games,
+            s.place,
+            s.points,
+            s.balance.median,
+            s.balance.low,
+            s.balance.high,
+            s.inDebt,
+            s.reputation,
+            ...Object.values(s.flows),
+          ]),
+          [],
+        ]
+      : []),
     ["team", ...TALLY_HEAD],
     ...table(TEAMS, teams),
     [],

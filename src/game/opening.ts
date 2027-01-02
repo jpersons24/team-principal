@@ -2,8 +2,6 @@ import { DRIVER_POOL, RACE_DRIVERS } from "../data/drivers.ts";
 import {
   NUMBER_ONE_DISCOUNT,
   NUMBER_ONE_TEAMMATE_MORALE,
-  RUNNING_COST_PER_RACE,
-  STARTING_BUDGET,
   STARTING_MORALE,
   STARTING_REPUTATION,
 } from "../data/economy.ts";
@@ -22,6 +20,7 @@ import type {
 import { newForm } from "./driver-form.ts";
 import { noParts } from "./car-parts.ts";
 import { sponsorPay } from "./sponsors.ts";
+import { runningCost, startingBudget } from "./prices.ts";
 import { createOffers, type DriverOffer, type Offers } from "./offers.ts";
 
 export type Seat = 0 | 1;
@@ -93,7 +92,7 @@ export function racesFunded(
   balance: number,
   sponsors: SponsorContract[],
   racesToGo = CALENDAR_2026.length,
-  costPerRace = RUNNING_COST_PER_RACE,
+  costPerRace = runningCost(),
 ): number {
   let left = balance;
   let races = 0;
@@ -109,7 +108,7 @@ export function budget(
   choices: Choices,
   offers: Offers,
   /** What there is to spend. */
-  funds: MoneyLine[] = [{ label: "Financiers", amount: STARTING_BUDGET }],
+  funds: MoneyLine[] = [{ label: "Financiers", amount: startingBudget() }],
   costPerRace?: number,
 ): Budget {
   const { sponsor, engine, director, drivers } = chosen(choices, offers);

@@ -25,6 +25,7 @@ import type {
   SponsorSlot,
 } from "../sim/types.ts";
 import { expectedPlace } from "./facilities.ts";
+import { prices } from "./prices.ts";
 import { between, roundTo, shuffle } from "./random.ts";
 
 export interface SponsorOffer {
@@ -74,7 +75,7 @@ function makeOffer(
 ): SponsorOffer {
   const base = slot === "primary" ? PRIMARY_SPONSOR_PAY : SECONDARY_SPONSOR_PAY;
   const payPerRace = roundTo(
-    base * style.pay * terms.pay * between(rng, 0.97, 1.03),
+    base * prices.sponsorPay * style.pay * terms.pay * between(rng, 0.97, 1.03),
     10_000,
   );
   const lengthInRaces = dealLength(style, available);
