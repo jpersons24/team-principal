@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { CREW_TRAINING, MOST_SKILL, STAFF_ROLES, TRAITS } from "@/data/staff";
-import { practicedCrew, trainedEngineer } from "@/game/facilities";
+import { costPerRace, practicedCrew, trainedEngineer } from "@/game/facilities";
 import { formatMoney } from "@/game/money";
+import { racesFunded } from "@/game/opening";
 import {
   bondBonus,
   bondIn,
@@ -70,8 +71,15 @@ function CandidateRow({
   onHire: () => void;
 }) {
   const { name, skill, wage, trait, signingFee } = person;
+  const toGo = racesToGo(save);
   const more = skill - skillOf(save, role);
   const block = hireBlock(save, signingFee);
+  const lasts = racesFunded(
+    save.balance - signingFee,
+    save.sponsors,
+    toGo,
+    costPerRace(save) + wage - save.people[role].wage,
+  );
   return (
     <li>
       <div>
@@ -86,8 +94,9 @@ function CandidateRow({
         </p>
         <p className={styles.note}>
           Signing fee {formatMoney(signingFee)}
-          {block === "money" &&
-            `, ${formatMoney(signingFee - save.balance)} more than you have`}
+          {block === "money"
+            ? `, ${formatMoney(signingFee - save.balance)} more than you have.`
+            : `. Your money would then last ${lasts} of the ${races(toGo)} left.`}
         </p>
       </div>
       <button
