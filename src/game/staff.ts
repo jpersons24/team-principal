@@ -356,4 +356,5 @@ export const addStaff = (save: SaveGame): SaveGame =>
         people: startingPeople(),
         bonds: [null, null],
         crewTraining: 0,
+        inbox: [],
       };

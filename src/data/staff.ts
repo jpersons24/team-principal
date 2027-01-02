@@ -39,8 +39,8 @@ export const STAFF_ROLES: Record<
 
 export const ROLE_LIST = Object.keys(STAFF_ROLES) as StaffRole[];
 
-/** Wages go up with skill to this power: 84 costs nearly three times 60. */
-export const WAGE_GROWTH = 3;
+/** Wages go up with skill to this power: 84 costs about twice as much as 60. */
+export const WAGE_GROWTH = 2.6;
 
 /** Who a new team begins with. Together they earn $0.3M a race. */
 export const STARTING_STAFF: Record<
@@ -93,12 +93,12 @@ export const CANDIDATES = { skills: [50, 59, 67, 75, 84], spread: 4 };
 /** New people are looking for a job after this many races. */
 export const MARKET_RACES = 4;
 /** Paid once to sign someone, in races of their wage. */
-export const SIGNING_RACES = 6;
+export const SIGNING_RACES = 4;
 /** What it does to the mood when a colleague has to go. */
 export const LET_GO_MORALE = -3;
 
 /** Skill gained in a race, less so the better they are. */
-export const STAFF_EXPERIENCE = 0.1;
+export const STAFF_EXPERIENCE = 0.07;
 export const MOST_SKILL = 95;
 
 /** What an engineer and a driver gain from knowing each other. */
@@ -106,7 +106,7 @@ export const BOND = {
   /** For each race together, out of 100. */
   perRace: 4,
   /** Engineer skill at a bond of 100. */
-  most: 10,
+  most: 6,
 };
 
 /** An extra practice program for the pit crew. */

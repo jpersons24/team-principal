@@ -1,4 +1,7 @@
 import { CAR_PARTS } from "../data/car-parts.ts";
+import { STARTING_MORALE } from "../data/economy.ts";
+import { PAID_BACK, RESCUE, TOP_UP } from "../data/rescue.ts";
+import { ROLE_LIST } from "../data/staff.ts";
 import { FACILITY_LIST } from "../data/facilities.ts";
 import { CALENDAR_2026 } from "../data/tracks.ts";
 import { paceDeficit } from "../sim/race-pace.ts";
@@ -8,8 +11,11 @@ import type {
   CarPart,
   CarRatings,
   Choices,
+  EventChoice,
+  EventEffects,
   MoneyLine,
   SaveGame,
+  StaffRole,
   Team,
   Track,
 } from "../sim/types.ts";
@@ -26,6 +32,17 @@ import {
   type Budget,
 } from "./opening.ts";
 import { nextRace } from "./race-day.ts";
+import { answerMessage, canAnswer, openMessage } from "./events.ts";
+import { acceptRescue, needsRescue } from "./rescue.ts";
+import {
+  candidates,
+  crewTrainingCost,
+  hire,
+  hireBlock,
+  skillOf,
+  trainCrew,
+  type Candidate,
+} from "./staff.ts";
 import { championship, isSeasonOver, settleRace, total } from "./settle.ts";
 import { signSponsor, sponsorTalks } from "./sponsors.ts";
 import {
@@ -59,6 +76,8 @@ export interface Policy {
   /** Leaves car parts alone that are more likely to fail than this. */
   mostRisk: number;
   highestFacility: number;
+  /** Hires nobody with more skill than this, as they get expensive. */
+  highestSkill: number;
   /** Rushes every part that can be rushed, when there is money for it. */
   rushes?: boolean;
   /** Kinds of sponsor deals, the favorite first. */
@@ -71,6 +90,7 @@ export const POLICIES = {
     reserve: 15 * MILLION,
     mostRisk: 0.2,
     highestFacility: 1,
+    highestSkill: 65,
     sponsors: ["Safe"],
   },
   balanced: {
@@ -78,6 +98,7 @@ export const POLICIES = {
     reserve: 6 * MILLION,
     mostRisk: 0.35,
     highestFacility: 3,
+    highestSkill: 78,
     sponsors: ["Balanced", "Safe"],
   },
   spender: {
@@ -85,6 +106,7 @@ export const POLICIES = {
     reserve: 0,
     mostRisk: 1,
     highestFacility: 4,
+    highestSkill: 99,
     sponsors: ["Balanced", "Safe"],
   },
 } satisfies Record<string, Policy>;
@@ -96,14 +118,21 @@ export const POLICY_NAMES = Object.keys(POLICIES) as PolicyName[];
 export interface Flows {
   sponsors: number;
   prizes: number;
-  /** For the place in the championship, paid in the winter after. */
+  /** For the place in the championship, paid in the winter after, less what an
+   * investor gets back. */
   payout: number;
   /** Engine, technical director and drivers, signed before the season. */
   lineUp: number;
   parts: number;
   facilities: number;
   training: number;
-  /** Running costs, upkeep, repairs and points bonuses. */
+  /** Signing staff, and extra practice for the pit crew. Wages are below. */
+  staff: number;
+  /** What came of the events between races. */
+  events: number;
+  /** An investor's money. It is paid back out of the payout. */
+  rescue: number;
+  /** Running costs, wages, upkeep, repairs and points bonuses. */
   races: number;
 }
 
@@ -113,6 +142,8 @@ export interface SeasonResult {
   points: number;
   /** After the last race, before the winter changes anything. */
   balance: number;
+  /** An investor had to keep the team going. */
+  rescued: boolean;
   reputation: number;
   /** How much faster the car is than the average rival, in rating points. */
   carAtStart: number;
@@ -271,6 +302,9 @@ function signingFlows(choices: Choices, { budgetFor }: Market): Flows {
     parts: 0,
     facilities: 0,
     training: 0,
+    staff: 0,
+    events: 0,
+    rescue: 0,
     races: 0,
   };
 }
@@ -389,6 +423,82 @@ function train(save: SaveGame, policy: Policy): SaveGame {
   }, save);
 }
 
+/** What a point of skill is worth in each job, roughly in lap time. */
+const SKILL_WORTH: Record<StaffRole, number> = {
+  strategist: 1,
+  "engineer-1": 1.2,
+  "engineer-2": 1.2,
+  "pit-crew": 0.8,
+};
+
+/** Hires the best value there is, if the wages can be paid all season. */
+function hirePeople(save: SaveGame, policy: Policy): SaveGame {
+  const toGo = CALENDAR_2026.length - save.racesCompleted;
+  const price = (role: StaffRole, { signingFee, wage }: Candidate) =>
+    signingFee + Math.max(0, wage - save.people[role].wage) * toGo;
+  const value = (role: StaffRole, person: Candidate) =>
+    ((person.skill - skillOf(save, role)) * SKILL_WORTH[role]) /
+    price(role, person);
+  const [best] = ROLE_LIST.flatMap((role) =>
+    candidates(save, role)
+      .filter(
+        (person) =>
+          person.skill <= policy.highestSkill &&
+          person.skill >= skillOf(save, role) + 5 &&
+          !hireBlock(save, person.signingFee) &&
+          save.balance - price(role, person) >= policy.reserve,
+      )
+      .map((person) => ({ role, person })),
+  ).sort((a, b) => value(b.role, b.person) - value(a.role, a.person));
+  const hired = best ? hire(save, best.role, best.person.name) : save;
+  const canTrain =
+    hired.morale.pitCrew >= STARTING_MORALE - 5 &&
+    skillOf(hired, "pit-crew") < policy.highestSkill &&
+    hired.balance - crewTrainingCost() >= policy.reserve;
+  return canTrain ? trainCrew(hired) : hired;
+}
+
+/** Roughly what an answer is worth, in dollars. */
+function answerValue(effects: EventEffects): number {
+  const sum = (values: Record<string, number> = {}) =>
+    Object.values(values).reduce((total, by) => total + by, 0);
+  const { staff } = effects;
+  return (
+    (effects.money ?? 0) +
+    MILLION *
+      (0.04 * (sum(effects.mood) + sum(effects.drivers)) +
+        0.15 * (effects.reputation ?? 0) +
+        0.03 * (effects.research ?? 0) -
+        0.3 * (effects.delay ?? 0) +
+        0.1 * (staff?.skill ?? 0) -
+        (staff?.leaves ? 1 : 0) -
+        2 * Math.max(0, (staff?.wage ?? 1) - 1))
+  );
+}
+
+/** Gives the answer that looks best on average. */
+function answerInbox(save: SaveGame, policy: Policy): SaveGame {
+  const message = openMessage(save);
+  if (!message) return save;
+  const value = ({ effects, risk }: EventChoice) =>
+    answerValue(effects) * (1 - (risk?.chance ?? 0)) +
+    (risk ? answerValue(risk.effects) * risk.chance : 0);
+  const [best] = message.choices
+    .map((choice, index) => ({ index, choice }))
+    .filter(
+      ({ index, choice }) =>
+        canAnswer(save, index) &&
+        (!choice.effects.money ||
+          save.balance + choice.effects.money >= policy.reserve),
+    )
+    .sort((a, b) => value(b.choice) - value(a.choice));
+  return best ? answerMessage(save, best.index) : save;
+}
+
+/** Takes an investor's money once there is no other way. */
+const getRescued = (save: SaveGame): SaveGame =>
+  needsRescue(save) ? acceptRescue(save, "share") : save;
+
 const signSponsors = (save: SaveGame, policy: Policy): SaveGame =>
   sponsorTalks(save).reduce(
     (now, { id, offers }) => signSponsor(now, id, favorite(offers, policy).id),
@@ -423,11 +533,20 @@ function playSeason(
     action: (save: SaveGame, policy: Policy) => SaveGame,
   ) => {
     const before = save.balance;
-    save = action(save, policy);
+    // Nobody goes shopping with an investor's money.
+    const reserve = save.rescue
+      ? Math.max(policy.reserve, RESCUE.float)
+      : policy.reserve;
+    save = action(save, { ...policy, reserve });
     flows[flow] += save.balance - before;
   };
+  let rescued = false;
   while (!isSeasonOver(save)) {
+    act("rescue", getRescued);
+    rescued ||= save.rescue !== undefined;
+    act("events", answerInbox);
     act("sponsors", signSponsors);
+    act("staff", hirePeople);
     act("facilities", buyUpgrade);
     act("parts", buyPart);
     act("training", train);
@@ -438,13 +557,18 @@ function playSeason(
       total(money.filter(test));
     const isPrize = (line: MoneyLine) => line.label === "Prize money";
     flows.prizes += sum(isPrize);
-    flows.sponsors += sum((line) => line.amount > 0 && !isPrize(line));
-    flows.races += sum((line) => line.amount < 0);
+    const isTopUp = ({ label }: MoneyLine) =>
+      label === TOP_UP || label === PAID_BACK;
+    flows.rescue += sum(isTopUp);
+    flows.sponsors += sum(
+      (line) => line.amount > 0 && !isPrize(line) && !isTopUp(line),
+    );
+    flows.races += sum((line) => line.amount < 0 && !isTopUp(line));
   }
 
   const { teams, place } = championship(save);
   const winter = startWinter(save);
-  flows.payout = placeMoney(place);
+  flows.payout = placeMoney(place) - (save.rescue?.owed ?? 0);
   return {
     save: winter,
     result: {
@@ -452,6 +576,7 @@ function playSeason(
       place,
       points: teams[place - 1].points,
       balance: save.balance,
+      rescued,
       reputation: save.reputation,
       carAtStart: carGap(start),
       carAtEnd: carGap(save),
@@ -540,7 +665,7 @@ export function gameStats(games: GameResult[]): SeasonStats[] {
         low: Math.min(...balances),
         high: Math.max(...balances),
       },
-      inDebt: mean((r) => Number(r.balance < 0)),
+      inDebt: mean((r) => Number(r.balance < 0 || r.rescued)),
       reputation: mean((r) => r.reputation),
       carAtStart: mean((r) => r.carAtStart),
       carAtEnd: mean((r) => r.carAtEnd),

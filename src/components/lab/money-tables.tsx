@@ -10,7 +10,13 @@ const FLOWS: { key: keyof Flows; label: string }[] = [
   { key: "parts", label: "Car parts" },
   { key: "facilities", label: "Facilities" },
   { key: "training", label: "Training" },
-  { key: "races", label: "Running costs, upkeep, repairs and bonuses" },
+  { key: "staff", label: "Signing staff and crew practice" },
+  { key: "events", label: "Events between races" },
+  { key: "rescue", label: "Investor, paid back from the payout" },
+  {
+    key: "races",
+    label: "Running costs, wages, upkeep, repairs and bonuses",
+  },
 ];
 
 const signed = (value: number) =>

@@ -1,3 +1,4 @@
+import { TOP_UP } from "../data/rescue.ts";
 import { CALENDAR_2026 } from "../data/tracks.ts";
 import type { CompletedRace, ResultRow, SaveGame } from "../sim/types.ts";
 import { formatMoney } from "./money.ts";
@@ -120,7 +121,8 @@ function spending(save: SaveGame): [string, number][] {
   const all: [string, number][] = [
     ["Going racing", spent("Running costs")],
     [`${team.engineSupplier} engines`, engine?.cost ?? 0],
-    ["Parts, buildings and training", between],
+    ["Parts, people and buildings", between],
+    ["Wages", spent("Staff wages")],
     ["Drivers", drivers],
     [save.technicalDirector.name, save.technicalDirector.salary],
     ["Repairs", spent("Repairs")],
@@ -153,7 +155,10 @@ export function seasonWrap(save: SaveGame): SeasonWrap {
   const sponsors = new Set(
     save.races.flatMap(({ money }) =>
       money
-        .filter(({ label, amount }) => amount > 0 && label !== "Prize money")
+        .filter(
+          ({ label, amount }) =>
+            amount > 0 && label !== "Prize money" && label !== TOP_UP,
+        )
         .map(({ label }) => label.replace(/ bonus$/, "")),
     ),
   );
@@ -209,6 +214,13 @@ export function seasonWrap(save: SaveGame): SeasonWrap {
           ? `Prize money brought in ${formatMoney(prizes)}. You may see the problem.`
           : `Prize money brought in ${formatMoney(prizes)}. It nearly worked.`,
     },
+    save.rescue
+      ? {
+          role: "Additional funding",
+          lines: [save.rescue.investor],
+          aside: `Who got ${formatMoney(save.rescue.owed)} back, and a seat at the premiere.`,
+        }
+      : null,
     seasons > 1
       ? {
           role: "Previously",

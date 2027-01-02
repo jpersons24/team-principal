@@ -179,6 +179,76 @@ export interface DriverContract {
   status: "equal" | "number-one";
 }
 
+// Running out of money
+
+/** The string attached to an investor's money, until it is paid back. */
+export type RescueTerms =
+  | { kind: "share"; /** Of the prize money, from 0 to 1. */ share: number }
+  | { kind: "target"; target: SponsorTarget }
+  | { kind: "driver"; driverId: string; /** Who has to go. */ instead: string };
+
+export interface Rescue {
+  investor: string;
+  terms: RescueTerms;
+  /** Finishes that count towards a target so far. */
+  hits: number;
+  /** What is left after the last race comes out of the payout. */
+  owed: number;
+  /** The target was missed, which made it more. */
+  missed?: true;
+}
+
+// Events between races
+
+/** What a choice does. Everything in here happens at once. */
+export interface EventEffects {
+  money?: number;
+  reputation?: number;
+  research?: number;
+  /** Moods that move, by group. */
+  mood?: Partial<Record<Exclude<MoraleGroup, "driver">, number>>;
+  /** The moods of single drivers, by id. */
+  drivers?: Record<string, number>;
+  /** What happens to one of the people. */
+  staff?: {
+    role: StaffRole;
+    skill?: number;
+    /** What is left of or added to the wage, 1 being no change. */
+    wage?: number;
+    /** They leave, and someone with a lower skill stands in. */
+    leaves?: true;
+  };
+  /** Races that the parts under way take longer. */
+  delay?: number;
+}
+
+export interface EventChoice {
+  label: string;
+  effects: EventEffects;
+  /** What came of it, told afterwards. */
+  result: string;
+  /** With a chance from 0 to 1, this happens instead. */
+  risk?: { chance: number; effects: EventEffects; result: string };
+}
+
+/** Something that happened between two races, waiting for an answer or not. */
+export interface InboxMessage {
+  /** Which event it is, so that it does not come back too soon. */
+  event: string;
+  season: number;
+  /** Races completed when it came in. */
+  round: number;
+  from: string;
+  title: string;
+  text: string;
+  /** The last one is what happens if the player does not answer. */
+  choices: EventChoice[];
+  /** What was done about it, and what came of that. */
+  answer?: { choice: number; effects: EventEffects; result: string };
+  /** The race came first, so the last choice was made for the player. */
+  ignored?: true;
+}
+
 // Season
 
 export interface MoneyLine {
@@ -418,6 +488,10 @@ export interface SaveGame {
   partBuilds: PartBuild[];
   /** How each part went this season. */
   parts: Record<CarPart, PartRecord>;
+  /** Newest first. Only the first can still wait for an answer. */
+  inbox: InboxMessage[];
+  /** The investor who keeps the team going until they are paid back. */
+  rescue?: Rescue;
   /** This season so far, first race first. */
   races: CompletedRace[];
   /** Seasons before this one, first season first. */

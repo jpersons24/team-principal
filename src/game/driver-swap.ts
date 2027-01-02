@@ -50,6 +50,10 @@ export function swapBlock(
   if (CALENDAR_2026.length - save.racesCompleted < SWAP.races) {
     return "too-late";
   }
+  const { rescue } = save;
+  if (rescue?.terms.kind === "driver" && rescue.terms.driverId === driverId) {
+    return "investor";
+  }
   const cost = payOff(save, driverId) + offer.salary;
   return save.balance < cost ? "money" : null;
 }

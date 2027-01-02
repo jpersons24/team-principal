@@ -262,6 +262,7 @@ export function createSaveGame(opening: Opening): SaveGame {
     people: startingPeople(),
     bonds: [null, null],
     crewTraining: 0,
+    inbox: [],
     driverContracts: {
       [first.driver.id]: contract(first, 0),
       [second.driver.id]: contract(second, 1),

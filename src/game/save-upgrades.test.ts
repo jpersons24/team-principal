@@ -48,6 +48,7 @@ const added = {
   people: startingPeople(),
   bonds: [null, null],
   crewTraining: 0,
+  inbox: [],
 };
 
 describe("upgrading a save", () => {
@@ -110,7 +111,7 @@ describe("upgrading a save", () => {
     const added = new Set([
       ...["facilities", "builds", "research", "driverForm", "training"],
       ...["trained", "parts", "partBuilds", "history"],
-      ...["people", "bonds", "crewTraining"],
+      ...["people", "bonds", "crewTraining", "inbox"],
     ]);
     const first = Object.fromEntries(
       Object.entries(save).filter(([key]) => !added.has(key)),

@@ -114,7 +114,7 @@ export const SIMULATOR_BONUS = { consistency: 4, raceEngineer: 5 };
 /** What the simulator does on top of that, from the level that brings it. */
 export const SIMULATOR = {
   /** Added to how fast drivers learn from good races. */
-  learning: { level: 1, by: 0.15 },
+  learning: { level: 1, by: 0.05 },
   motion: { level: 2, consistency: 4 },
   setups: { level: 3, raceEngineer: 10 },
   /** New parts are tried out first, so fewer of them fail. */

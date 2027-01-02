@@ -345,6 +345,11 @@ function officeReasons(
   const funded = racesFunded(balance, sponsors, toGo, costPerRace(save));
   if (balance < 0) {
     reasons.push({ by: OFFICE_MORALE.debt, reason: "The team is in debt" });
+  } else if (save.rescue) {
+    reasons.push({
+      by: OFFICE_MORALE.debt,
+      reason: `Lives on money from ${save.rescue.investor}`,
+    });
   } else if (funded < Math.min(OFFICE_MORALE.races, toGo)) {
     reasons.push({
       by: OFFICE_MORALE.shortOfMoney,

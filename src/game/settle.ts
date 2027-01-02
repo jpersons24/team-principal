@@ -24,8 +24,10 @@ import {
   researchFrom,
   researchTotal,
 } from "./facilities.ts";
+import { happen, ignoreMessage } from "./events.ts";
 import { moraleAfterRace, type Calls } from "./morale.ts";
 import { prices, runningCost } from "./prices.ts";
+import { rescueAfterRace } from "./rescue.ts";
 import { finishesWithin, sponsorsAfterRace } from "./sponsors.ts";
 import { staffAfterRace, wageBill } from "./staff.ts";
 import { trainOn } from "./training.ts";
@@ -50,27 +52,26 @@ function repairs(own: ResultRow[], report: RaceReport): number {
 
 /** Makes a race count: money in and out, sponsors, and the rivals’ progress. */
 export function settleRace(
-  save: SaveGame,
+  before: SaveGame,
   report: RaceReport,
   /** Kept with the results, to see the whole race again later. */
   record?: RaceRecord,
   /** How the player took the advice they got during the race. */
   calls?: Calls,
 ): SaveGame {
+  const save = ignoreMessage(before);
   if (isSeasonOver(save)) throw new Error("The season is over.");
   const round = save.racesCompleted + 1;
   const nameOf = new Map(save.drivers.map((d) => [d.id, d.name]));
   const own = report.results.filter((r) => r.teamId === save.playerTeamId);
   const money: MoneyLine[] = [];
 
-  money.push({
-    label: "Prize money",
-    amount: own.reduce(
-      (sum, r) =>
-        sum + (r.retired ? 0 : PRIZE_MONEY[r.position - 1] * prices.prizeMoney),
-      0,
-    ),
-  });
+  const prizeMoney = own.reduce(
+    (sum, r) =>
+      sum + (r.retired ? 0 : PRIZE_MONEY[r.position - 1] * prices.prizeMoney),
+    0,
+  );
+  money.push({ label: "Prize money", amount: prizeMoney });
   for (const { sponsor, payPerRace, bonus } of save.sponsors) {
     money.push({ label: sponsor, amount: payPerRace });
     if (finishesWithin(own, bonus.target.position) >= bonus.target.times) {
@@ -92,11 +93,21 @@ export function settleRace(
     });
   }
 
+  const deal = rescueAfterRace(
+    save,
+    own,
+    prizeMoney,
+    save.balance + total(money),
+  );
+  if (deal) money.push(...deal.lines);
+
   const { news: sponsorNews, ...sponsored } = sponsorsAfterRace(save, own);
   const track = CALENDAR_2026[round - 1];
   const research = researchFrom(save, report.results, track);
   const { facilities, builds, finished } = buildOn(save);
-  const balance = save.balance + total(money);
+  const left = save.balance + total(money);
+  // An investor pays to the cent, but sums of fractions do not add up to it.
+  const balance = deal && Math.abs(left) < 1 ? 0 : left;
   const { car, partResults, ...developed } = developParts(
     save,
     save.teams.find((t) => t.id === save.playerTeamId)!.car,
@@ -146,12 +157,13 @@ export function settleRace(
     moraleChanges,
     ...(record && { record }),
   };
-  return {
+  const after: SaveGame = {
     ...save,
     ...trained,
     ...sponsored,
     ...developed,
     ...staffed,
+    ...(deal && { rescue: deal.rescue }),
     morale,
     version: save.version + 1,
     racesCompleted: round,
@@ -170,6 +182,7 @@ export function settleRace(
         : staffed.teams,
     races: [...save.races, race],
   };
+  return happen(after);
 }
 
 export const total = (money: MoneyLine[]) =>
