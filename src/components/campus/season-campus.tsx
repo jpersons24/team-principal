@@ -8,9 +8,7 @@ import { moodFor, moodMeans } from "@/game/mood";
 import {
   costPerRace,
   directorBoost,
-  practicedCrew,
   trainedConsistency,
-  trainedEngineer,
 } from "@/game/facilities";
 import {
   LEARNED_RATINGS,
@@ -20,6 +18,8 @@ import {
 } from "@/game/driver-form";
 import { racesFunded } from "@/game/opening";
 import { championship, racesToGo } from "@/game/settle";
+import { openMessage } from "@/game/events";
+import { needsRescue } from "@/game/rescue";
 import { sponsorTalks } from "@/game/sponsors";
 import type {
   CarPart,
@@ -30,7 +30,9 @@ import type {
   MoraleChange,
   MoraleGroup,
   Rating,
+  RescueTerms,
   SaveGame,
+  StaffRole,
   TrainedRating,
 } from "@/sim/types";
 import styles from "../game.module.css";
@@ -49,6 +51,10 @@ import { SeasonArt, SeasonReview } from "./season-review";
 import { Schedule } from "./schedule";
 import { ordinal } from "../ordinal";
 import { signed } from "../rating-changes";
+import { DriverSwap } from "./driver-swap";
+import { Inbox, InboxNews } from "./inbox";
+import { RescueDeal, RescueStatus } from "./rescue-deal";
+import { CrewTraining, StaffPanel } from "./staff-panel";
 import { SponsorNews, SponsorPanel } from "./sponsor-panel";
 import { TrainingPanel } from "./training-panel";
 import { Standings } from "../standings";
@@ -102,6 +108,7 @@ function Rows({
   ratings,
   rows = [],
   mood,
+  children,
 }: {
   title?: string;
   /** A picture of the person this is about. */
@@ -112,6 +119,7 @@ function Rows({
   ratings?: [string, number][];
   rows?: [string, string][];
   mood?: MoodInfo;
+  children?: ReactNode;
 }) {
   const body = (
     <>
@@ -127,6 +135,7 @@ function Rows({
         </dl>
       )}
       {mood && <MoodMeter {...mood} />}
+      {children}
     </>
   );
   return (
@@ -170,13 +179,18 @@ function Tabs<T extends string>({
   );
 }
 
-type HqPage = "money" | "sponsors" | "standings" | "schedule";
+type HqPage = "money" | "inbox" | "sponsors" | "standings" | "schedule";
 
 const HQ_PAGES: Record<HqPage, { tab: string; title: string; text: string }> = {
   money: {
     tab: "Money",
     title: "Money",
     text: "After the last race, your championship place pays out. That and your savings have to cover next season. If they cannot, your team is over.",
+  },
+  inbox: {
+    tab: "Inbox",
+    title: "Your inbox",
+    text: "People write to you between races. What you answer has a price, one way or another.",
   },
   sponsors: {
     tab: "Sponsors",
@@ -271,6 +285,11 @@ export function SeasonCampus({
   onTrain,
   onDevelop,
   onSign,
+  onHire,
+  onTrainCrew,
+  onSwap,
+  onRescue,
+  onAnswer,
   onContinue,
   start,
   corner,
@@ -279,6 +298,12 @@ export function SeasonCampus({
   onUpgrade: (id: FacilityId) => void;
   onTrain: (driverId: string, rating: TrainedRating) => void;
   onDevelop: (part: CarPart, rushed: boolean) => void;
+  onHire: (role: StaffRole, name: string) => void;
+  onTrainCrew: () => void;
+  onSwap: (oldId: string, newId: string) => void;
+  onRescue: (kind: RescueTerms["kind"]) => void;
+  /** Answers the message that waits in the inbox. */
+  onAnswer: (choice: number) => void;
   /** Leaves the finished season behind. */
   onContinue: () => void;
   onSign: (talksId: string, offerId: string) => void;
@@ -299,7 +324,7 @@ export function SeasonCampus({
     [save, toGo],
   );
   const talks = useMemo(() => sponsorTalks(save), [save]);
-  const { simulator, practice } = save.facilities;
+  const { simulator } = save.facilities;
   const boost = directorBoost(save.technicalDirector.skill);
   const facility = (id: FacilityId) => (
     <FacilityPanel id={id} save={save} onUpgrade={onUpgrade} />
@@ -358,12 +383,13 @@ export function SeasonCampus({
           <BalanceChart save={save} />
         </Card>
       </div>
-      {save.balance < 0 && toGo > 0 && (
+      {needsRescue(save) && (
         <p className={styles.debt}>
-          You are in debt. It comes out of your championship payout after the
-          last race.
+          You are in debt. Before you can race again, an investor has to step
+          in. <a href="#campus">See their offers</a>
         </p>
       )}
+      {save.rescue && <RescueStatus save={save} rescue={save.rescue} />}
       <WinterWarning save={save} />
       {last && (
         <div className={styles.rows}>
@@ -413,6 +439,7 @@ export function SeasonCampus({
           )}
           {hqPage === "schedule" && <Schedule save={save} />}
           {hqPage === "money" && money}
+          {hqPage === "inbox" && <Inbox save={save} onAnswer={onAnswer} />}
           {hqPage === "sponsors" && (
             <SponsorPanel save={save} talks={talks} onSign={onSign} />
           )}
@@ -482,21 +509,12 @@ export function SeasonCampus({
               ],
             ]}
           />
-          <Rows
-            title="Race team"
-            ratings={[
-              ["Strategist", team.staff.strategist],
-              [
-                "Race engineer 1",
-                trainedEngineer(team.staff.raceEngineers[0], simulator),
-              ],
-              [
-                "Race engineer 2",
-                trainedEngineer(team.staff.raceEngineers[1], simulator),
-              ],
-            ]}
-            mood={mood("raceTeam")}
+          <StaffPanel
+            save={save}
+            roles={["strategist", "engineer-1", "engineer-2"]}
+            onHire={onHire}
           />
+          <Rows title="Race team" mood={mood("raceTeam")} />
           <Rows title="Office" mood={mood("office")} />
         </>
       ),
@@ -542,7 +560,9 @@ export function SeasonCampus({
                     ...formRows(driver, save.driverForm[id]),
                   ]}
                   mood={mood("driver", "Mood", id)}
-                />
+                >
+                  <DriverSwap save={save} driverId={id} onSwap={onSwap} />
+                </Rows>
               );
             })}
           {driverPage === "training" && (
@@ -563,10 +583,9 @@ export function SeasonCampus({
       text: "Skilled crews are quicker and make fewer mistakes.",
       body: (
         <>
-          <Rows
-            ratings={[["Skill", practicedCrew(team.staff.pitCrew, practice)]]}
-            mood={mood("pitCrew")}
-          />
+          <StaffPanel save={save} roles={["pit-crew"]} onHire={onHire} />
+          <Rows title="How they feel" mood={mood("pitCrew")} />
+          <CrewTraining save={save} onTrain={onTrainCrew} />
           {facility("practice")}
         </>
       ),
@@ -590,7 +609,9 @@ export function SeasonCampus({
           };
         }
         if (id) return { ...item, detail: facilityStatus(save, id) };
-        return item.building === "hq" && talks.length > 0
+        if (item.building !== "hq") return item;
+        if (openMessage(save)) return { ...item, detail: "New message" };
+        return talks.length > 0
           ? { ...item, detail: "Sponsor offers waiting" }
           : item;
       })}
@@ -620,20 +641,30 @@ export function SeasonCampus({
       mapExtra={
         race ? (
           <>
-            {start}
+            {needsRescue(save) ? (
+              <RescueDeal save={save} onAccept={onRescue} />
+            ) : (
+              start
+            )}
             <NextRace
               save={save}
               place={table.place}
-              sponsors={
-                <SponsorNews
-                  talks={talks}
-                  onOpen={() => setHqPage("sponsors")}
-                />
+              news={
+                <>
+                  <InboxNews save={save} onOpen={() => setHqPage("inbox")} />
+                  <SponsorNews
+                    talks={talks}
+                    onOpen={() => setHqPage("sponsors")}
+                  />
+                </>
               }
             />
           </>
         ) : (
-          <SeasonReview save={save} table={table} onContinue={onContinue} />
+          <>
+            <SeasonReview save={save} table={table} onContinue={onContinue} />
+            {save.rescue && <RescueStatus save={save} rescue={save.rescue} />}
+          </>
         )
       }
       corner={corner}

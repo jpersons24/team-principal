@@ -116,7 +116,7 @@ export const SIMULATOR = {
   /** Added to how fast drivers learn from good races. */
   learning: { level: 1, by: 0.05 },
   motion: { level: 2, consistency: 4 },
-  setups: { level: 3, raceEngineer: 10 },
+  setups: { level: 3, raceEngineer: 6 },
   /** New parts are tried out first, so fewer of them fail. */
   parts: { level: 4, risk: 0.7 },
 };

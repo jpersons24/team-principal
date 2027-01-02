@@ -9,7 +9,8 @@ import { partNews } from "../campus/parts-panel";
 import { MoneyLines } from "../money-lines";
 import { MoraleChanges } from "../morale-changes";
 import { ordinal } from "../ordinal";
-import { RatingChanges } from "../rating-changes";
+import { RatingChanges, signed } from "../rating-changes";
+import { STAFF_ROLES } from "@/data/staff";
 import { ResearchLines } from "../research-lines";
 import { Standings } from "../standings";
 import { Backdrop, skyAfter } from "../campus/backdrop";
@@ -129,6 +130,15 @@ export function RaceResults({
                   <p key={news}>{news}</p>
                 ))}
               </Card>
+              {race.staffChanges && race.staffChanges.length > 0 && (
+                <Card title="Your people" tone="good">
+                  {race.staffChanges.map(({ role, by }) => (
+                    <p key={role}>
+                      {STAFF_ROLES[role].name}: {signed(by)} skill
+                    </p>
+                  ))}
+                </Card>
+              )}
               {race.partResults && race.partResults.length > 0 && (
                 <Card
                   title="Car parts"

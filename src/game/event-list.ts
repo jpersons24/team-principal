@@ -523,12 +523,9 @@ export const EVENTS: GameEvent[] = [
   {
     id: "office-heating",
     weight: 2,
-    write: ({ save, rng }) => ({
+    write: ({ save }) => ({
       from: "The office",
-      title: pick(
-        ["The heating has given up", "The coffee machine is dead"],
-        rng,
-      ),
+      title: "The heating has given up",
       text: "Morale has survived a lot this season, but it may not survive this. People are working in their coats and looking at other jobs.",
       choices: [
         {

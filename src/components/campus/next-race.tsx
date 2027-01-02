@@ -77,18 +77,18 @@ function SeasonStrip({ save }: { save: SaveGame }) {
 export function NextRace({
   save,
   place,
-  sponsors,
+  news,
 }: {
   save: SaveGame;
   place: number;
-  /** Sponsor offers that are waiting, if any. */
-  sponsors: ReactNode;
+  /** Messages and offers that are waiting, if any. */
+  news: ReactNode;
 }) {
   return (
     <div className={styles.briefing}>
       <SeasonStrip save={save} />
       <WinterWarning save={save} />
-      {sponsors}
+      {news}
       <LastRace save={save} place={place} />
       <DriverNews save={save} />
       <Training save={save} />

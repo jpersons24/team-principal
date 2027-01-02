@@ -4,7 +4,9 @@ import {
   FACILITIES,
   HIGHEST_LEVEL,
   MOST_BUILDS,
+  PRACTICE,
   PRACTICE_BONUS,
+  SIMULATOR,
   SIMULATOR_BONUS,
 } from "@/data/facilities";
 import {
@@ -31,6 +33,22 @@ const WORKSHOP_PERKS = [
   "Parts fail half as often.",
 ];
 
+/** And the simulator. Like the workshop's, each stays once it is built. */
+const SIMULATOR_PERKS = [
+  "Drivers learn a little faster from good races.",
+  `Another +${SIMULATOR.motion.consistency} consistency.`,
+  `Another +${SIMULATOR.setups.raceEngineer} race engineer skill.`,
+  `New parts fail ${Math.round((1 - SIMULATOR.parts.risk) * 100)}% less often.`,
+];
+
+/** And the practice center. */
+const PRACTICE_PERKS = [
+  `Every stop is ${PRACTICE.quicker.seconds} s quicker.`,
+  `${Math.round((1 - PRACTICE.cleaner.errors) * 100)}% fewer botched stops.`,
+  "The crew learns twice as fast from every race.",
+  "A bad mood no longer shows in the stops.",
+];
+
 /** What a facility does at a level, all levels before it included. */
 export function effect(id: FacilityId, level: number): string {
   if (level === 0) return "No bonus yet";
@@ -38,9 +56,9 @@ export function effect(id: FacilityId, level: number): string {
     case "development":
       return `Up to +${AERO_PER_RACE[level]} aero after every race. ${WORKSHOP_PERKS[level - 1]}`;
     case "simulator":
-      return `+${level * SIMULATOR_BONUS.consistency} driver consistency, +${level * SIMULATOR_BONUS.raceEngineer} race engineer skill`;
+      return `+${level * SIMULATOR_BONUS.consistency} driver consistency, +${level * SIMULATOR_BONUS.raceEngineer} race engineer skill. ${SIMULATOR_PERKS[level - 1]}`;
     case "practice":
-      return `+${level * PRACTICE_BONUS} pit crew skill`;
+      return `+${level * PRACTICE_BONUS} pit crew skill. ${PRACTICE_PERKS[level - 1]}`;
   }
 }
 

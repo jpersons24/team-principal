@@ -39,8 +39,8 @@ export const STAFF_ROLES: Record<
 
 export const ROLE_LIST = Object.keys(STAFF_ROLES) as StaffRole[];
 
-/** Wages go up with skill to this power: 84 costs about twice as much as 60. */
-export const WAGE_GROWTH = 2.6;
+/** Wages go up with skill to this power: 84 costs a bit over twice as much as 60. */
+export const WAGE_GROWTH = 2.3;
 
 /** Who a new team begins with. Together they earn $0.3M a race. */
 export const STARTING_STAFF: Record<

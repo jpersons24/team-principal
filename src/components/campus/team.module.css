@@ -1,0 +1,99 @@
+/* Staff, driver swaps, the inbox and the investor. */
+
+.stack {
+  display: grid;
+  gap: 1rem;
+  margin-top: 1.5rem;
+}
+
+.note {
+  color: var(--muted);
+}
+
+.note strong {
+  color: var(--text);
+}
+
+.list {
+  display: grid;
+  gap: 1rem;
+  padding: 0;
+  list-style: none;
+}
+
+.list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.75rem 1rem;
+  align-items: center;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+
+.list strong {
+  font-weight: 680;
+}
+
+.wide {
+  grid-column: 1 / -1;
+}
+
+.action {
+  padding: 0.55rem 1rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--surface-raised);
+  color: var(--text);
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.action:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+.action:disabled {
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+.effects {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  padding: 0;
+  color: var(--muted);
+  font-size: 0.9375rem;
+  list-style: none;
+}
+
+.list .effects li {
+  display: list-item;
+  padding: 0;
+  border: 0;
+}
+
+.effects [data-good="true"] {
+  color: var(--good);
+}
+
+.effects [data-good="false"] {
+  color: var(--warning);
+}
+
+@media (max-width: 40rem) {
+  .list li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .action {
+    justify-self: start;
+  }
+}
+
+.link {
+  display: inline-block;
+  padding: 0.35rem 0;
+  color: var(--accent-text);
+  font-weight: 600;
+}

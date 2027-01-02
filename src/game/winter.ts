@@ -62,7 +62,7 @@ import {
 } from "./opening.ts";
 import { prices, salaryAt } from "./prices.ts";
 import { between, roundTo, shuffle } from "./random.ts";
-import { championship, isSeasonOver, racesToGo, total } from "./settle.ts";
+import { championship, isSeasonOver, racesToGo } from "./settle.ts";
 import { winterWages } from "./staff.ts";
 import { rested } from "./morale.ts";
 import { appeal, primaryOffers } from "./sponsors.ts";
