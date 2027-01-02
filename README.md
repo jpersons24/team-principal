@@ -20,7 +20,7 @@ Then open http://localhost:3000.
 | ------------------ | ------------------------------------------------- |
 | `npm run dev`      | Runs the game locally                             |
 | `npm test`         | Runs the tests                                    |
-| `npm run test:e2e` | Plays the opening in a real browser               |
+| `npm run test:e2e` | Plays the game in a real browser                  |
 | `npm run format`   | Formats the code                                  |
 | `npm run check`    | Runs formatting, lint, types, tests and the build |
 | `npm run season`   | Simulates a full season and prints the results    |
@@ -39,7 +39,8 @@ Then open http://localhost:3000.
 ## Browser test
 
 `npm run test:e2e` names a team, signs everyone, plays the first race to the end
-and checks that the result is saved. It takes less than a minute, as the test
+and checks that the result is saved. It also opens saves from older versions. It
+takes less than a minute, as the test
 moves the browser's clock itself.
 
 It plays the last build, on port 3210, so build first. The browser only has to
@@ -53,6 +54,16 @@ npm run test:e2e
 
 If it fails, `npx playwright show-report` shows what happened at every step.
 GitHub runs it on every pull request, and keeps that report when it fails.
+
+## Change what is saved
+
+Players have games under way, so a change must not break their saves:
+
+- **Shape of the save:** raise `SAVE_SCHEMA` in `src/game/save-upgrades.ts` and add
+  a step there. Put a save from the live version in `src/game/fixtures` first.
+- **Anything that makes the same race end differently:** a test fails. Raise
+  `RACE_RULES` in `src/sim/rules.ts` and update that test. Races from before can
+  then not be replayed, but their results stay.
 
 ## Put it online
 
@@ -103,4 +114,4 @@ If a release goes wrong, open the last good deployment in Vercel and choose
 | `src/game`       | Game rules: offers, budget and the opening checklist    |
 | `src/data`       | Teams, drivers, calendar and all prices                 |
 | `src/db`         | Supabase login and saves                                |
-| `e2e`            | The browser test                                        |
+| `e2e`            | The browser tests                                       |

@@ -1,4 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
+import { replayRace } from "../src/game/race-record";
+import type { SaveGame } from "../src/sim/types";
 
 const SEED = 2026;
 const TEAM = "Harbour Racing";
@@ -144,6 +146,15 @@ test("plays from naming a team to the end of the first race", async ({
 
   await page.reload();
   await test.step("the save is still there", expectSettled);
+
+  await test.step("the race can be replayed from its record", async () => {
+    const text = await page.evaluate(() =>
+      localStorage.getItem("team-principal:save"),
+    );
+    const { races } = JSON.parse(text!) as SaveGame;
+    expect(races[0].record!.orders).not.toHaveLength(0);
+    expect(replayRace(races[0])).not.toBeNull();
+  });
 
   expect(errors).toEqual([]);
 });
