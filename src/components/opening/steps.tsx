@@ -1,28 +1,35 @@
 import { DRIVER_TYPES, NUMBER_ONE_DISCOUNT } from "@/data/economy";
 import { formatMoney } from "@/game/money";
+import { overall } from "@/game/driver-form";
+import { releaseFee } from "@/game/winter";
 import type { DriverOffer, Offers } from "@/game/offers";
-import {
-  driverCost,
-  shortfall,
-  startingAero,
-  type Opening,
-  type Seat,
-} from "@/game/opening";
+import { driverCost, startingAero, type Seat } from "@/game/opening";
 import type {
   DriverRatings,
+  Choices,
   SponsorContract,
   SponsorTarget,
+  EngineSupplier,
 } from "@/sim/types";
 import styles from "../game.module.css";
 import { Facts, OptionCard, Ratings } from "./option-card";
 
 export interface StepProps {
-  opening: Opening;
+  choices: Choices;
   offers: Offers;
-  onChoose: (change: Partial<Opening>) => void;
+  /** The season to come. */
+  season: number;
+  /** How far over budget a change would go, or 0. */
+  shortBy: (change: Partial<Choices>) => number;
+  onChoose: (change: Partial<Choices>) => void;
+  /** What the team has now. Left out before the first season. */
+  now?: {
+    engine: EngineSupplier;
+    director: string;
+    /** Next season's aero, with a director of this skill. */
+    aero: (skill: number) => number;
+  };
 }
-
-const SEASON = 2026;
 
 export const ratingList = (r: DriverRatings): [string, number][] => [
   ["Pace", r.pace],
@@ -65,7 +72,7 @@ export function SponsorTerms({ contract }: { contract: SponsorContract }) {
   );
 }
 
-export function SponsorStep({ opening, offers, onChoose }: StepProps) {
+export function SponsorStep({ choices, offers, shortBy, onChoose }: StepProps) {
   return (
     <fieldset className={styles.options}>
       <legend>Primary sponsor</legend>
@@ -77,8 +84,8 @@ export function SponsorStep({ opening, offers, onChoose }: StepProps) {
           tag={style}
           price={formatMoney(contract.payPerRace)}
           priceNote="per race"
-          checked={opening.sponsor === id}
-          shortBy={shortfall(opening, { sponsor: id }, offers)}
+          checked={choices.sponsor === id}
+          shortBy={shortBy({ sponsor: id })}
           onSelect={() => onChoose({ sponsor: id })}
         >
           <SponsorTerms contract={contract} />
@@ -88,7 +95,13 @@ export function SponsorStep({ opening, offers, onChoose }: StepProps) {
   );
 }
 
-export function EngineStep({ opening, offers, onChoose }: StepProps) {
+export function EngineStep({
+  choices,
+  offers,
+  shortBy,
+  onChoose,
+  now,
+}: StepProps) {
   return (
     <fieldset className={styles.options}>
       <legend>Engine supplier</legend>
@@ -97,10 +110,11 @@ export function EngineStep({ opening, offers, onChoose }: StepProps) {
           key={offer.supplier}
           group="engine"
           title={offer.supplier}
+          tag={now?.engine === offer.supplier ? "Your supplier" : undefined}
           price={formatMoney(offer.cost)}
           priceNote="for the season"
-          checked={opening.engine === offer.supplier}
-          shortBy={shortfall(opening, { engine: offer.supplier }, offers)}
+          checked={choices.engine === offer.supplier}
+          shortBy={shortBy({ engine: offer.supplier })}
           onSelect={() => onChoose({ engine: offer.supplier })}
         >
           <span className={styles.note}>{offer.note}</span>
@@ -116,7 +130,13 @@ export function EngineStep({ opening, offers, onChoose }: StepProps) {
   );
 }
 
-export function DirectorStep({ opening, offers, onChoose }: StepProps) {
+export function DirectorStep({
+  choices,
+  offers,
+  shortBy,
+  onChoose,
+  now,
+}: StepProps) {
   return (
     <fieldset className={styles.options}>
       <legend>Technical director</legend>
@@ -125,17 +145,21 @@ export function DirectorStep({ opening, offers, onChoose }: StepProps) {
           key={person.name}
           group="director"
           title={person.name}
+          tag={now?.director === person.name ? "Your director" : undefined}
           price={formatMoney(person.salary)}
           priceNote="for the season"
-          checked={opening.director === person.name}
-          shortBy={shortfall(opening, { director: person.name }, offers)}
+          checked={choices.director === person.name}
+          shortBy={shortBy({ director: person.name })}
           onSelect={() => onChoose({ director: person.name })}
         >
           <span className={styles.note}>{person.temperament}</span>
           <Ratings
             items={[
               ["Skill", person.skill],
-              ["First car’s aero", startingAero(person.skill)],
+              [
+                now ? "Next car’s aero" : "First car’s aero",
+                now ? now.aero(person.skill) : startingAero(person.skill),
+              ],
             ]}
           />
         </OptionCard>
@@ -145,36 +169,42 @@ export function DirectorStep({ opening, offers, onChoose }: StepProps) {
 }
 
 function DriverOption({
-  opening,
-  offers,
+  choices,
+  season,
+  shortBy,
   onChoose,
   offer,
   seat,
 }: StepProps & { offer: DriverOffer; seat: Seat }) {
   const { driver } = offer;
   const type = DRIVER_TYPES[offer.type];
-  const cost = driverCost(offer, opening.numberOne === seat);
-  const drivers: Opening["drivers"] = [...opening.drivers];
+  const cost = driverCost(offer, choices.numberOne === seat);
+  const drivers: Choices["drivers"] = [...choices.drivers];
   drivers[seat] = driver.id;
   return (
     <OptionCard
       group={`driver-${seat}`}
       title={driver.name}
-      tag={type.label}
+      tag={offer.current ? "Your driver" : type.label}
       price={formatMoney(Math.abs(cost))}
       priceNote={cost < 0 ? "paid to you" : "for the season"}
-      checked={opening.drivers[seat] === driver.id}
-      shortBy={shortfall(opening, { drivers }, offers)}
+      checked={choices.drivers[seat] === driver.id}
+      shortBy={shortBy({ drivers })}
       onSelect={() => onChoose({ drivers })}
     >
       <span className={styles.note}>
-        {type.strength}. {type.drawback}.
+        {offer.current === "under-contract"
+          ? `Under contract. Letting them go costs ${formatMoney(releaseFee(offer))}.`
+          : offer.current
+            ? "Their contract has ended. This is what they ask to stay."
+            : `${type.strength}. ${type.drawback}.`}
       </span>
       <Ratings items={ratingList(driver.ratings)} />
       <Facts
         items={[
+          ["Overall", String(Math.round(overall(driver.ratings)))],
           ["Potential", offer.potential.join("–")],
-          ["Age", String(SEASON - driver.birthYear)],
+          ["Age", String(season - driver.birthYear)],
           [
             "Contract",
             offer.seasons === 1 ? "1 season" : `${offer.seasons} seasons`,
@@ -187,11 +217,11 @@ function DriverOption({
 }
 
 export function DriverStep(props: StepProps) {
-  const { opening, offers, onChoose } = props;
+  const { choices, offers, shortBy, onChoose } = props;
   const name = (seat: Seat) =>
-    offers.drivers[seat].find((o) => o.driver.id === opening.drivers[seat])
+    offers.drivers[seat].find((o) => o.driver.id === choices.drivers[seat])
       ?.driver.name ?? `Driver ${seat + 1}`;
-  const statuses: { value: Opening["numberOne"]; label: string }[] = [
+  const statuses: { value: Choices["numberOne"]; label: string }[] = [
     { value: null, label: "Equal" },
     { value: 0, label: name(0) },
     { value: 1, label: name(1) },
@@ -223,10 +253,10 @@ export function DriverStep(props: StepProps) {
               <input
                 type="radio"
                 name="number-one"
-                checked={opening.numberOne === value}
+                checked={choices.numberOne === value}
                 disabled={
-                  opening.numberOne !== value &&
-                  shortfall(opening, { numberOne: value }, offers) > 0
+                  choices.numberOne !== value &&
+                  shortBy({ numberOne: value }) > 0
                 }
                 onChange={() => onChoose({ numberOne: value })}
               />

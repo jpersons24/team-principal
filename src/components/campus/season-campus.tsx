@@ -17,6 +17,7 @@ import { racesFunded } from "@/game/opening";
 import { championship, racesToGo } from "@/game/settle";
 import { sponsorTalks } from "@/game/sponsors";
 import type {
+  CarPart,
   Driver,
   DriverForm,
   FacilityId,
@@ -33,6 +34,8 @@ import type { BuildingId } from "./buildings";
 import { CampusLayout, DEPARTMENTS } from "./campus-layout";
 import { FacilityPanel, facilityStatus } from "./facility-panel";
 import { NextRace } from "./next-race";
+import { partName, PartsPanel } from "./parts-panel";
+import { SeasonReview } from "./season-review";
 import { Schedule } from "./schedule";
 import { ordinal } from "../ordinal";
 import { signed } from "../rating-changes";
@@ -117,7 +120,7 @@ const HQ_PAGES: Record<HqPage, { tab: string; title: string; text: string }> = {
   money: {
     tab: "Money",
     title: "Money",
-    text: "Your financiers leave after the last race. By then, sponsors and results have to pay for everything.",
+    text: "After the last race, your championship place pays out. That and your savings have to cover next season.",
   },
   sponsors: {
     tab: "Sponsors",
@@ -132,7 +135,7 @@ const HQ_PAGES: Record<HqPage, { tab: string; title: string; text: string }> = {
   schedule: {
     tab: "Schedule",
     title: "Race schedule",
-    text: "Every race of the 2026 season, and how you did so far.",
+    text: "Every race of the season, and how you did so far.",
   },
 };
 
@@ -158,6 +161,27 @@ function formRows(driver: Driver, form: DriverForm): [string, string][] {
   if (slipping.length > 0) rows.push(["Close to slipping", list(slipping)]);
   return rows;
 }
+
+type CarPage = "car" | "parts" | "workshop";
+
+const CAR_PAGES: Record<CarPage, { tab: string; title: string; text: string }> =
+  {
+    car: {
+      tab: "Car",
+      title: "The car",
+      text: "Rivals improve their cars all season. New parts and a better workshop let you do the same.",
+    },
+    parts: {
+      tab: "Parts",
+      title: "Car parts",
+      text: "Spend research points and money to make the car better. The better it is, the less there is left to find.",
+    },
+    workshop: {
+      tab: "Workshop",
+      title: "The workshop",
+      text: "A better workshop develops parts faster, bigger and with fewer failures.",
+    },
+  };
 
 type DriverPage = "drivers" | "training" | "simulator";
 
@@ -189,13 +213,18 @@ export function SeasonCampus({
   save,
   onUpgrade,
   onTrain,
+  onDevelop,
   onSign,
+  onContinue,
   start,
   corner,
 }: {
   save: SaveGame;
   onUpgrade: (id: FacilityId) => void;
   onTrain: (driverId: string, rating: TrainedRating) => void;
+  onDevelop: (part: CarPart) => void;
+  /** Leaves the finished season behind. */
+  onContinue: () => void;
   onSign: (talksId: string, offerId: string) => void;
   /** The way to the next race. */
   start: ReactNode;
@@ -203,6 +232,7 @@ export function SeasonCampus({
 }) {
   const team = save.teams.find((t) => t.id === save.playerTeamId)!;
   const [hqPage, setHqPage] = useState<HqPage>("money");
+  const [carPage, setCarPage] = useState<CarPage>("car");
   const [driverPage, setDriverPage] = useState<DriverPage>("drivers");
   const toGo = racesToGo(save);
   const race = CALENDAR_2026.at(save.racesCompleted);
@@ -254,8 +284,8 @@ export function SeasonCampus({
       />
       {save.balance < 0 && toGo > 0 && (
         <p className={styles.debt}>
-          You are in debt. Your financiers will cover it, but only until the
-          last race.
+          You are in debt. It is written off after the last race, but that costs
+          you reputation.
         </p>
       )}
       {last && (
@@ -289,7 +319,20 @@ export function SeasonCampus({
             value={hqPage}
             onChange={setHqPage}
           />
-          {hqPage === "standings" && <Standings save={save} table={table} />}
+          {hqPage === "standings" && (
+            <>
+              <Standings save={save} table={table} />
+              {save.history.length > 0 && (
+                <Rows
+                  title="Past seasons"
+                  rows={save.history.map(({ season, place, points }) => [
+                    String(season),
+                    `${ordinal(place)}, ${points} ${points === 1 ? "point" : "points"}`,
+                  ])}
+                />
+              )}
+            </>
+          )}
           {hqPage === "schedule" && <Schedule save={save} />}
           {hqPage === "money" && money}
           {hqPage === "sponsors" && (
@@ -299,20 +342,42 @@ export function SeasonCampus({
       ),
     },
     development: {
-      title: "The car",
-      text: "Rivals improve their cars all season. A better workshop lets you do the same.",
+      title: CAR_PAGES[carPage].title,
+      text: CAR_PAGES[carPage].text,
       body: (
         <>
-          <Rows
-            ratings={[
-              ["Aero", Math.round(team.car.aero)],
-              ["Engine", team.car.engine],
-              ["Reliability", team.car.reliability],
-            ]}
-            rows={[["Engine supplier", team.engineSupplier]]}
-            mood={["Workshop mood", save.morale.development]}
+          <Tabs
+            label="Development building pages"
+            pages={(Object.keys(CAR_PAGES) as CarPage[]).map((page) => [
+              page,
+              CAR_PAGES[page].tab,
+            ])}
+            value={carPage}
+            onChange={setCarPage}
           />
-          {facility("development")}
+          {carPage === "car" && (
+            <Rows
+              ratings={[
+                ["Aero", Math.round(team.car.aero)],
+                ["Engine", Math.round(team.car.engine)],
+                ["Reliability", Math.round(team.car.reliability)],
+              ]}
+              rows={[
+                ["Engine supplier", team.engineSupplier],
+                [
+                  "Parts under way",
+                  save.partBuilds
+                    .map(({ part }) => partName(part))
+                    .join(" and ") || "None",
+                ],
+              ]}
+              mood={["Workshop mood", save.morale.development]}
+            />
+          )}
+          {carPage === "parts" && (
+            <PartsPanel save={save} onDevelop={onDevelop} />
+          )}
+          {carPage === "workshop" && facility("development")}
         </>
       ),
     },
@@ -329,6 +394,10 @@ export function SeasonCampus({
               [
                 "Research",
                 `+${Math.round(boost * 100)}% points from every race`,
+              ],
+              [
+                "Experience",
+                `${Math.round((save.technicalDirector.experience ?? 0) * 100)}% of the way to ${save.technicalDirector.skill + 1}`,
               ],
             ]}
           />
@@ -430,6 +499,13 @@ export function SeasonCampus({
       dockLabel="Campus"
       items={DEPARTMENTS.map((item) => {
         const id = sites[item.building];
+        if (id === "development" && save.partBuilds.length > 0) {
+          const [{ part, racesLeft }] = save.partBuilds;
+          return {
+            ...item,
+            detail: `${partName(part)} ready in ${racesLeft} ${racesLeft === 1 ? "race" : "races"}`,
+          };
+        }
         if (id) return { ...item, detail: facilityStatus(save, id) };
         return item.building === "hq" && talks.length > 0
           ? { ...item, detail: "Sponsor offers waiting" }
@@ -439,23 +515,29 @@ export function SeasonCampus({
       building={(Object.keys(sites) as BuildingId[]).filter((place) =>
         save.builds.some((b) => b.facility === sites[place]),
       )}
-      mapTitle={race ? `Next Race: ${race.grandPrix}` : "The season is over"}
-      mapText={
+      mapTitle={
         race
-          ? undefined
-          : `Your team finished ${ordinal(table.place)} of ${table.teams.length} with ${table.teams[table.place - 1].points} points. Next season is still being built, so this is as far as the game goes for now.`
+          ? `Next Race: ${race.grandPrix}`
+          : `The ${save.season} season is over`
       }
       mapExtra={
-        <>
-          <NextRace
-            save={save}
-            place={table.place}
-            sponsors={
-              <SponsorNews talks={talks} onOpen={() => setHqPage("sponsors")} />
-            }
-          />
-          {start}
-        </>
+        race ? (
+          <>
+            <NextRace
+              save={save}
+              place={table.place}
+              sponsors={
+                <SponsorNews
+                  talks={talks}
+                  onOpen={() => setHqPage("sponsors")}
+                />
+              }
+            />
+            {start}
+          </>
+        ) : (
+          <SeasonReview save={save} table={table} onContinue={onContinue} />
+        )
       }
       corner={corner}
       renderBuilding={(id) => places[id]}

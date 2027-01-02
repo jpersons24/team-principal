@@ -136,6 +136,8 @@ export interface TechnicalDirector {
   /** For a season. */
   salary: number;
   temperament: string;
+  /** From 0 to 1, on the way to the next point of skill. */
+  experience?: number;
 }
 
 export interface DriverContract {
@@ -219,6 +221,37 @@ export interface RatingChange {
   reason: string;
 }
 
+export type CarPart =
+  | "front-wing"
+  | "rear-wing"
+  | "sidepods"
+  | "floor"
+  | "engine"
+  | "cooling"
+  | "gearbox";
+
+/** A part under way, with the gain and risk from when it was started. */
+export interface PartBuild {
+  part: CarPart;
+  races: number;
+  racesLeft: number;
+  gain: number;
+  risk: number;
+}
+
+/** How a part went this season. */
+export interface PartRecord {
+  made: number;
+  /** Failed attempts since it last worked. */
+  failures: number;
+}
+
+/** A part that was finished. A gain of 0 means that it failed. */
+export interface PartResult {
+  part: CarPart;
+  gain: number;
+}
+
 /** What is kept of a race once it is over. */
 export interface CompletedRace {
   trackId: string;
@@ -233,6 +266,26 @@ export interface CompletedRace {
   facilityNews: string[];
   /** Ratings of the player's drivers that changed after the race. */
   ratingChanges: RatingChange[];
+  /** Car parts that were finished. Missing in races from older saves. */
+  partResults?: PartResult[];
+}
+
+/** One finished season, in short. */
+export interface SeasonSummary {
+  season: number;
+  place: number;
+  points: number;
+  wins: number;
+}
+
+/** Who the player picks before a season. Each refers to an offer. */
+export interface Choices {
+  sponsor: string | null;
+  engine: EngineSupplier | null;
+  director: string | null;
+  drivers: [string | null, string | null];
+  /** The seat promised number one status, if any. */
+  numberOne: 0 | 1 | null;
 }
 
 // Saves
@@ -274,6 +327,14 @@ export interface SaveGame {
   facilities: Record<FacilityId, number>;
   /** Upgrades under way. */
   builds: FacilityBuild[];
+  /** Car parts under way. */
+  partBuilds: PartBuild[];
+  /** How each part went this season. */
+  parts: Record<CarPart, PartRecord>;
   /** This season so far, first race first. */
   races: CompletedRace[];
+  /** Seasons before this one, first season first. */
+  history: SeasonSummary[];
+  /** The choices for next season, while the player is making them. */
+  winter?: Choices;
 }

@@ -1,4 +1,5 @@
 import { CALENDAR_2026 } from "@/data/tracks";
+import { raceDate } from "@/game/race-date";
 import { total } from "@/game/settle";
 import type { CompletedRace, SaveGame } from "@/sim/types";
 import styles from "../game.module.css";
@@ -13,8 +14,8 @@ function placesIn(race: CompletedRace, teamId: string): string {
     .join(" and ");
 }
 
-const dayOf = (date: string) =>
-  new Date(`${date}T12:00:00Z`).toLocaleDateString("en-US", {
+const dayOf = (date: string, season: number) =>
+  raceDate(date, season).toLocaleDateString("en-US", {
     month: "short",
     day: "numeric",
     timeZone: "UTC",
@@ -36,7 +37,7 @@ export function Schedule({ save }: { save: SaveGame }) {
               <span className={styles.scheduleNote}>{track.circuit}</span>
             </span>
             <span>
-              {dayOf(track.date)}
+              {dayOf(track.date, save.season)}
               <span className={styles.scheduleNote}>{track.laps} laps</span>
             </span>
             <span>

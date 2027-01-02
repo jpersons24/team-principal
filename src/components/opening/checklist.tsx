@@ -1,6 +1,8 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
+import type { Offers } from "@/game/offers";
+import type { Choices } from "@/sim/types";
 import { RUNNING_COST_PER_RACE } from "@/data/economy";
 import { formatMoney } from "@/game/money";
 import { createOffers } from "@/game/offers";
@@ -9,6 +11,8 @@ import {
   choose,
   chosen,
   isComplete,
+  shortfall,
+  type Budget,
   type Opening,
 } from "@/game/opening";
 import { buildingById, type BuildingId } from "../campus/buildings";
@@ -16,7 +20,13 @@ import { CampusLayout, type DockItem } from "../campus/campus-layout";
 import { leaveBuilding } from "../campus/use-building";
 import styles from "../game.module.css";
 import { RestartButton } from "./restart-button";
-import { DirectorStep, DriverStep, EngineStep, SponsorStep } from "./steps";
+import {
+  DirectorStep,
+  DriverStep,
+  EngineStep,
+  SponsorStep,
+  type StepProps,
+} from "./steps";
 
 const STEPS = [
   {
@@ -45,19 +55,39 @@ const STEPS = [
   },
 ] as const;
 
-export function Checklist({
-  opening,
-  onChange,
+/** The jobs before a season, each in its own building, and what they cost. */
+export function SigningChecklist({
+  teamName,
+  choices,
+  offers,
+  season,
+  now,
+  shortBy,
+  budget: { lines, balance, racesFunded },
+  costPerRace,
+  research,
+  help: otherHelp,
+  label,
+  welcome,
+  onChoose,
   onStart,
-  onRestart,
-}: {
-  opening: Opening;
-  onChange: (opening: Opening) => void;
+  corner,
+}: Pick<
+  StepProps,
+  "choices" | "offers" | "season" | "now" | "shortBy" | "onChoose"
+> & {
+  teamName: string;
+  budget: Budget;
+  costPerRace: number;
+  research?: number;
+  /** Text for some jobs, in place of the usual one. */
+  help?: Partial<Record<BuildingId, string>>;
+  label: string;
+  welcome: { title: string; text: string };
   onStart: () => void;
-  onRestart: () => void;
+  corner: ReactNode;
 }) {
-  const offers = useMemo(() => createOffers(opening.seed), [opening.seed]);
-  const picks = chosen(opening, offers);
+  const picks = chosen(choices, offers);
   const signed = picks.drivers.flatMap((o) => (o ? [o.driver.name] : []));
   const progress = [
     { done: Boolean(picks.sponsor), pick: picks.sponsor?.id },
@@ -72,19 +102,21 @@ export function Checklist({
     done: progress[i].done,
   }));
 
-  const { lines, balance, racesFunded } = budget(opening, offers);
-  const start = isComplete(opening, offers) && (
+  const broke = balance < 0 || racesFunded < 1;
+  const start = isComplete(choices, offers) && (
     <div className={styles.actions}>
-      {racesFunded < 1 && (
+      {broke && (
         <p className={styles.short}>
-          You cannot pay for the first race. Swap something for a cheaper
-          option.
+          {balance < 0
+            ? `You are ${formatMoney(-balance)} over budget.`
+            : "You cannot pay for the first race."}{" "}
+          Swap something for a cheaper option.
         </p>
       )}
       <button
         type="button"
         className={styles.primary}
-        disabled={racesFunded < 1}
+        disabled={broke}
         onClick={() => {
           leaveBuilding();
           onStart();
@@ -101,7 +133,9 @@ export function Checklist({
     if (index < 0) {
       return {
         title: "The pit crew",
-        text: "Your crew practices in a pit box marked out in the car park. There is nothing to sign here before the season starts.",
+        text: now
+          ? "Your crew stays with you. There is nothing to sign here before the season starts."
+          : "Your crew practices in a pit box marked out in the car park. There is nothing to sign here before the season starts.",
         body: null,
       };
     }
@@ -109,13 +143,16 @@ export function Checklist({
     const next = progress.findIndex((p, i) => !p.done && i !== index);
     return {
       title: task,
-      text: help,
+      text: otherHelp?.[id] ?? help,
       body: (
         <>
           <Step
-            opening={opening}
+            choices={choices}
             offers={offers}
-            onChoose={(change) => onChange(choose(opening, change, offers))}
+            season={season}
+            now={now}
+            shortBy={shortBy}
+            onChoose={onChoose}
           />
           {start ||
             (progress[index].done && (
@@ -132,16 +169,17 @@ export function Checklist({
 
   return (
     <CampusLayout
-      teamName={opening.teamName}
+      teamName={teamName}
       balance={balance}
       racesFunded={racesFunded}
-      dockLabel="Pre-season checklist"
+      research={research}
+      dockLabel={label}
       items={items}
-      mapTitle={start ? "Your team is ready" : "Welcome to your campus"}
+      mapTitle={start ? "Your team is ready" : welcome.title}
       mapText={
         start
           ? "Everyone is signed. You can still change your mind until the season starts."
-          : "Four jobs to do before the first race, each in its own building. Pick a building to go in."
+          : welcome.text
       }
       renderBuilding={renderBuilding}
       mapExtra={
@@ -157,12 +195,48 @@ export function Checklist({
               ))}
             </dl>
             <p>
-              Running the team costs {formatMoney(RUNNING_COST_PER_RACE)} a
-              race. The estimate leaves out prize money and new sponsors.
+              Running the team costs {formatMoney(costPerRace)} a race. The
+              estimate leaves out prize money and new sponsors.
             </p>
           </section>
         </>
       }
+      corner={corner}
+    />
+  );
+}
+
+export function Checklist({
+  opening,
+  onChange,
+  onStart,
+  onRestart,
+}: {
+  opening: Opening;
+  onChange: (opening: Opening) => void;
+  onStart: () => void;
+  onRestart: () => void;
+}) {
+  const offers: Offers = useMemo(
+    () => createOffers(opening.seed),
+    [opening.seed],
+  );
+  return (
+    <SigningChecklist
+      teamName={opening.teamName}
+      choices={opening}
+      offers={offers}
+      season={2026}
+      shortBy={(change: Partial<Choices>) => shortfall(opening, change, offers)}
+      budget={budget(opening, offers)}
+      costPerRace={RUNNING_COST_PER_RACE}
+      label="Pre-season checklist"
+      welcome={{
+        title: "Welcome to your campus",
+        text: "Four jobs to do before the first race, each in its own building. Pick a building to go in.",
+      }}
+      onChoose={(change) => onChange(choose(opening, change, offers))}
+      onStart={onStart}
       corner={<RestartButton onRestart={onRestart} />}
     />
   );

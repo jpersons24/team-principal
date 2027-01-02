@@ -3,6 +3,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { saveOpening, useOpening } from "@/db/local-opening";
 import { readSave, useSave, writeSave } from "@/db/local-save";
+import { startPart } from "@/game/car-parts";
 import { startUpgrade } from "@/game/facilities";
 import { createOffers } from "@/game/offers";
 import {
@@ -14,14 +15,16 @@ import {
 import { nextRace } from "@/game/race-day";
 import { settleRace } from "@/game/settle";
 import { signSponsor } from "@/game/sponsors";
+import { chooseForWinter, startNextSeason, startWinter } from "@/game/winter";
 import { startTraining } from "@/game/training";
 import type { RaceReport } from "@/sim/race-types";
-import type { FacilityId, SaveGame, TrainedRating } from "@/sim/types";
+import type { CarPart, FacilityId, SaveGame, TrainedRating } from "@/sim/types";
 import { SeasonCampus } from "./campus/season-campus";
 import { leaveBuilding, useAtRace } from "./campus/use-building";
 import styles from "./game.module.css";
 import { Checklist } from "./opening/checklist";
 import { RestartButton } from "./opening/restart-button";
+import { WinterChecklist } from "./opening/winter-checklist";
 import { TeamNameForm } from "./opening/team-name-form";
 import { RaceDay } from "./race/race-day";
 import type { RaceStore } from "./race/race-store";
@@ -68,6 +71,7 @@ function Season({ opening }: { opening: Opening }) {
   const train = (driverId: string, rating: TrainedRating) =>
     spend((now) => startTraining(now, driverId, rating));
 
+  const develop = (part: CarPart) => spend((now) => startPart(now, part));
   const sign = (talks: string, offer: string) =>
     spend((now) => signSponsor(now, talks, offer));
 
@@ -94,13 +98,32 @@ function Season({ opening }: { opening: Opening }) {
       />
     );
   }
+  if (save.winter) {
+    return (
+      <WinterChecklist
+        save={save}
+        onChoose={(change) => spend((now) => chooseForWinter(now, change))}
+        onStart={() => {
+          // The last race of the old season must not look like one under way.
+          setStore(null);
+          spend(startNextSeason);
+        }}
+        onRestart={restart}
+      />
+    );
+  }
   const underWay = store !== null && store.round > save.racesCompleted;
   return (
     <SeasonCampus
       save={save}
       onUpgrade={upgrade}
       onTrain={train}
+      onDevelop={develop}
       onSign={sign}
+      onContinue={() => {
+        spend(startWinter);
+        window.scrollTo({ top: 0 });
+      }}
       start={
         setup && (
           <div className={styles.actions}>

@@ -12,6 +12,7 @@ import {
   RESEARCH_COST,
   SIMULATOR_BONUS,
 } from "../data/facilities.ts";
+import { roomLeft } from "./car-parts.ts";
 import { CALENDAR_2026 } from "../data/tracks.ts";
 import type {
   CompletedRace,
@@ -166,7 +167,10 @@ export const costPerRace = (facilities: Record<FacilityId, number>) =>
 
 /** The workshop makes the car a little better after every race. */
 export function developCar(team: Team, level: number): Team {
-  const aero = raise(team.car.aero, AERO_PER_RACE[level]);
+  const aero = raise(
+    team.car.aero,
+    AERO_PER_RACE[level] * roomLeft("aero", team.car.aero),
+  );
   return { ...team, car: { ...team.car, aero } };
 }
 

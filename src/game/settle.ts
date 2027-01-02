@@ -6,13 +6,19 @@ import {
 import { FACILITIES } from "../data/facilities.ts";
 import { CALENDAR_2026 } from "../data/tracks.ts";
 import type { RaceReport } from "../sim/race-types.ts";
-import { developRivals, standings, type Standing } from "../sim/season.ts";
+import {
+  developRivals,
+  standings,
+  yearSeed,
+  type Standing,
+} from "../sim/season.ts";
 import type {
   CompletedRace,
   MoneyLine,
   ResultRow,
   SaveGame,
 } from "../sim/types.ts";
+import { developParts } from "./car-parts.ts";
 import { learnFromRace } from "./driver-form.ts";
 import {
   buildOn,
@@ -82,10 +88,14 @@ export function settleRace(save: SaveGame, report: RaceReport): SaveGame {
   const research = researchFrom(save, report.results, track);
   const { facilities, builds, finished } = buildOn(save);
   const balance = save.balance + total(money);
+  const { car, partResults, ...developed } = developParts(
+    save,
+    save.teams.find((t) => t.id === save.playerTeamId)!.car,
+  );
   // The workshop as it was during the race, not what has just opened.
   const teams = save.teams.map((team) =>
     team.id === save.playerTeamId
-      ? developCar(team, save.facilities.development)
+      ? developCar({ ...team, car }, save.facilities.development)
       : team,
   );
   const { ratingChanges, ...learned } = learnFromRace(
@@ -110,11 +120,13 @@ export function settleRace(save: SaveGame, report: RaceReport): SaveGame {
       return `${name}: ${levels[facilities[id]].name.toLowerCase()} is ready.`;
     }),
     ratingChanges: [...ratingChanges, ...fromTraining],
+    partResults,
   };
   return {
     ...save,
     ...trained,
     ...sponsored,
+    ...developed,
     version: save.version + 1,
     racesCompleted: round,
     balance,
@@ -123,7 +135,12 @@ export function settleRace(save: SaveGame, report: RaceReport): SaveGame {
     builds,
     teams:
       round < CALENDAR_2026.length
-        ? developRivals(teams, save.seed, round, save.playerTeamId)
+        ? developRivals(
+            teams,
+            yearSeed(save.seed, save.season),
+            round,
+            save.playerTeamId,
+          )
         : teams,
     races: [...save.races, race],
   };

@@ -28,6 +28,10 @@ export interface SeasonReport {
 /** Every score starts here; morale changes arrive with the management systems. */
 const STARTING_MORALE = 60;
 
+/** Gives every season its own luck. The first one keeps the seed as it is. */
+export const yearSeed = (seed: number, season: number): number =>
+  season === 2026 ? seed : Math.floor(rngFor(seed, 400, season)() * 2 ** 32);
+
 export function raceSeed(seasonSeed: number, round: number): number {
   return Math.floor(rngFor(seasonSeed, 100, round)() * 2 ** 32);
 }

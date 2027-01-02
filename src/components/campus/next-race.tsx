@@ -2,12 +2,14 @@ import type { ReactNode } from "react";
 import { RATING_NAMES } from "@/game/driver-form";
 import { FACILITIES, FACILITY_LIST } from "@/data/facilities";
 import { CALENDAR_2026 } from "@/data/tracks";
+import { raceDate } from "@/game/race-date";
 import { researchTotal } from "@/game/facilities";
 import type { FacilityId, SaveGame } from "@/sim/types";
 import styles from "../game.module.css";
 import { ordinal } from "../ordinal";
 import { RatingChanges } from "../rating-changes";
 import { effect, races } from "./facility-panel";
+import { partName, partNews } from "./parts-panel";
 
 const BUILDING_OF: Record<FacilityId, string> = {
   development: "Development Building",
@@ -15,8 +17,8 @@ const BUILDING_OF: Record<FacilityId, string> = {
   practice: "Pit Crew Practice Center",
 };
 
-const longDate = (date: string) =>
-  new Date(`${date}T12:00:00Z`).toLocaleDateString("en-US", {
+const longDate = (date: string, season: number) =>
+  raceDate(date, season).toLocaleDateString("en-US", {
     month: "long",
     day: "numeric",
     year: "numeric",
@@ -42,7 +44,7 @@ export function NextRace({
           <p>{race.circuit}</p>
           <p>
             Race {save.racesCompleted + 1} of {CALENDAR_2026.length} |{" "}
-            {longDate(race.date)}
+            {longDate(race.date, save.season)}
           </p>
         </section>
       )}
@@ -50,6 +52,7 @@ export function NextRace({
       {sponsors}
       <DriverNews save={save} />
       <Training save={save} />
+      <Parts save={save} />
       <Upgrades save={save} />
     </div>
   );
@@ -101,6 +104,25 @@ function Training({ save }: { save: SaveGame }) {
       {save.training.map(({ driverId, rating, racesLeft }) => (
         <p key={driverId}>
           {names.get(driverId)}: {RATING_NAMES[rating]}, {races(racesLeft)} left
+        </p>
+      ))}
+    </section>
+  );
+}
+
+/** Car parts that were just finished, and the ones under way. */
+function Parts({ save }: { save: SaveGame }) {
+  const done = save.races.at(-1)?.partResults ?? [];
+  if (done.length + save.partBuilds.length === 0) return null;
+  return (
+    <section>
+      <h3>Car Parts</h3>
+      {done.map((result) => (
+        <p key={result.part}>{partNews(result)}</p>
+      ))}
+      {save.partBuilds.map(({ part, racesLeft }) => (
+        <p key={`${part}-build`}>
+          {partName(part)}: ready in {races(racesLeft)}
         </p>
       ))}
     </section>

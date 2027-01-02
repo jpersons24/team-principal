@@ -3,6 +3,7 @@ import {
   CURRENT_SPONSOR,
   FASTER_CAR,
   FORM,
+  MOST_FOR_REPUTATION,
   NOTICE,
   PAY_PER_REPUTATION,
   PRIMARY_SPONSOR_PAY,
@@ -16,6 +17,7 @@ import {
 } from "../data/sponsors.ts";
 import { CALENDAR_2026 } from "../data/tracks.ts";
 import { rngFor, type Rng } from "../sim/rng.ts";
+import { yearSeed } from "../sim/season.ts";
 import type {
   ResultRow,
   SaveGame,
@@ -103,11 +105,14 @@ function makeOffer(
   };
 }
 
-/** The first five offers, before anyone has seen the team race. */
-export function firstSponsorOffers(rng: Rng): SponsorOffer[] {
+/** Five offers for a whole season. */
+export function primaryOffers(
+  rng: Rng,
+  terms?: { pay: number; harder: number },
+): SponsorOffer[] {
   const names = shuffle(SPONSOR_NAMES, rng);
   return SPONSOR_STYLES.primary.map((style, i) =>
-    makeOffer("primary", style, names[i], rng, CALENDAR_2026.length),
+    makeOffer("primary", style, names[i], rng, CALENDAR_2026.length, terms),
   );
 }
 
@@ -138,8 +143,10 @@ export function appeal(
   const places =
     gains.reduce((sum, gain) => sum + gain, 0) / Math.max(1, gains.length);
   const form = limit(places * FORM.perPlace, FORM.worst, FORM.best);
-  const reputation =
-    (save.reputation - STARTING_REPUTATION) * PAY_PER_REPUTATION;
+  const reputation = Math.min(
+    MOST_FOR_REPUTATION,
+    (save.reputation - STARTING_REPUTATION) * PAY_PER_REPUTATION,
+  );
   const expected =
     CALENDAR_2026.reduce(
       (sum, track) => sum + expectedPlace(save.teams, save.playerTeamId, track),
@@ -225,7 +232,8 @@ export const secondarySlots = (racesCompleted: number) =>
  * seed and the results, so they only change after a race.
  */
 export function sponsorTalks(save: SaveGame): SponsorTalks[] {
-  const { seed, racesCompleted, sponsors } = save;
+  const { racesCompleted, sponsors } = save;
+  const seed = yearSeed(save.seed, save.season);
   const toGo = CALENDAR_2026.length - racesCompleted;
   if (toGo <= 0) return [];
   const terms = appeal(save);

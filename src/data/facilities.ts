@@ -100,8 +100,11 @@ export const FACILITIES: Record<FacilityId, Facility> = {
 
 export const FACILITY_LIST = Object.values(FACILITIES);
 
-/** Aero the car gains after every race, by level. Rivals gain about 0.17. */
-export const AERO_PER_RACE = [0, 0.5, 0.8, 1.1, 1.4];
+/**
+ * Aero the car gains after every race, by level. Rivals gain about 0.17. Less
+ * for a car that is good already. Car parts bring most of the gains.
+ */
+export const AERO_PER_RACE = [0, 0.2, 0.3, 0.4, 0.5];
 
 /** Points each simulator level adds to both drivers and both engineers. */
 export const SIMULATOR_BONUS = { consistency: 5, raceEngineer: 8 };
