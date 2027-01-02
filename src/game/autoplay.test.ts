@@ -38,9 +38,8 @@ describe("playing a game", () => {
   });
 
   it("accounts for all the money", () => {
-    const inSeason = ({ payout, support, ...rest }: Flows) => {
+    const inSeason = ({ payout, ...rest }: Flows) => {
       expect(payout).toBeGreaterThan(0);
-      expect(support).toBeGreaterThanOrEqual(0);
       return sum(Object.values(rest));
     };
     const [first, second] = game.seasons;
@@ -48,9 +47,8 @@ describe("playing a game", () => {
       first.balance,
       0,
     );
-    const { payout, support } = first.flows;
     expect(
-      Math.max(0, first.balance) + payout + support + inSeason(second.flows),
+      first.balance + first.flows.payout + inSeason(second.flows),
     ).toBeCloseTo(second.balance, 0);
   });
 
@@ -80,7 +78,7 @@ describe("the winter", () => {
   const { races } = settleRace(first, simulateRace(nextRace(first)!));
 
   /** One race stands in for a season: only money and contracts matter here. */
-  function brokeTeam(seed: number): SaveGame {
+  function afterSeason(seed: number, balance: number): SaveGame {
     const save = newSave(seed);
     for (const contract of Object.values(save.driverContracts)) {
       contract.seasonsLeft = 3;
@@ -90,17 +88,27 @@ describe("the winter", () => {
       ...save,
       racesCompleted: CALENDAR_2026.length,
       races,
-      balance: -20_000_000,
+      balance,
     });
   }
 
-  it("can always be finished, however broke the team is", () => {
+  it("can always be finished by a team that is not over", () => {
+    let over = 0;
     for (let seed = 1; seed <= 10; seed++) {
-      for (const name of POLICY_NAMES) {
-        const { save } = playWinter(brokeTeam(seed), POLICIES[name]);
-        expect(save).toMatchObject({ season: 2027, racesCompleted: 0 });
+      for (let balance = -20; balance <= 20; balance += 5) {
+        const winter = afterSeason(seed, balance * 1_000_000);
+        if (winter.ended) {
+          over++;
+          continue;
+        }
+        for (const name of POLICY_NAMES) {
+          const { save } = playWinter(winter, POLICIES[name]);
+          expect(save).toMatchObject({ season: 2027, racesCompleted: 0 });
+        }
       }
     }
+    expect(over).toBeGreaterThan(0);
+    expect(over).toBeLessThan(90);
   });
 
   it("says which game got stuck instead of going on forever", () => {
@@ -115,14 +123,14 @@ describe("the winter", () => {
 describe("averages", () => {
   it("go by the games that got that far", () => {
     const [season] = game.seasons;
-    const result = (balance: number, place: number, support = 0) => ({
+    const result = (balance: number, place: number) => ({
       ...season,
       balance,
       place,
-      flows: { ...season.flows, support },
+      flows: season.flows,
     });
     const games: GameResult[] = [
-      { seed: 1, seasons: [result(-4, 12, 5)] },
+      { seed: 1, seasons: [result(-4, 12)] },
       { seed: 2, seasons: [result(2, 9), result(7, 8)] },
       { seed: 3, seasons: [result(10, 6), result(9, 5)] },
       { seed: 4, seasons: [result(4, 9)] },
@@ -133,7 +141,6 @@ describe("averages", () => {
       place: 9,
       balance: { median: 3, low: -4, high: 10 },
       inDebt: 0.25,
-      supported: 0.25,
     });
     expect(second).toMatchObject({ games: 2, place: 6.5, inDebt: 0 });
     expect(gameStats([])).toEqual([]);
