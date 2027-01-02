@@ -5,6 +5,7 @@ import { CALENDAR_2026 } from "@/data/tracks";
 import { createReport, DISQUALIFIED } from "@/sim/race";
 import type { Incident, Proposal, RaceSetup } from "@/sim/race-types";
 import { createEntries } from "@/sim/season";
+import { isUnsettled } from "./conditions";
 import {
   answer,
   callIn,
@@ -134,7 +135,11 @@ describe("strategy prompts", () => {
             for (const { option, strategy, advised } of card.choices) {
               if (option === "retire") continue;
               expect(strategy!.now).toMatch(/^New |stay on$/);
-              expect(strategy!.time).toMatch(/faster|slower|same time/);
+              expect(strategy!.time).toMatch(
+                /faster|slower|same time|close to call/,
+              );
+              // No exact promises while the track is changing.
+              if (isUnsettled(race)) expect(strategy!.time).not.toMatch(/\d/);
               if (advised) expect(strategy!.news).not.toBe("bad");
             }
           }

@@ -1,6 +1,7 @@
 import { planLeft, replan } from "../sim/race.ts";
 import { estimatePlan, isLegal } from "../sim/strategy.ts";
 import type { PlanStyle, Stint } from "../sim/types.ts";
+import { asSeen } from "./conditions.ts";
 import {
   carOf,
   comingStop,
@@ -29,7 +30,7 @@ export function checkPlan(
     : planStart(race, driverId).lap;
   const state = race.past.get(lap)?.before ?? race.state;
   const car = state.cars[carOf(race, driverId).index];
-  const { wetness } = raceForecast(race.state);
+  const { wetness } = raceForecast(asSeen(race));
   const now = { lap: lap - 1, wear: car.tireWear };
   const { wear } = estimatePlan(track, car.entry, stints, wetness, now);
   const compounds = stints.map((stint) => stint.compound);

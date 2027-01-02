@@ -9,6 +9,8 @@ interface Segment {
   label: string;
   /** It may not happen. */
   maybe?: boolean;
+  /** What it turns into on one of these laps, nobody knows which. */
+  into?: string;
   endLap: number;
 }
 
@@ -27,7 +29,7 @@ function Row({
     <li>
       <span className={styles.rowName}>{name}</span>
       <span className={styles.rowBar}>
-        {segments.map(({ look, label, maybe, endLap }, i) => {
+        {segments.map(({ look, label, maybe, into, endLap }, i) => {
           const from = segments[i - 1]?.endLap ?? 0;
           const range = `${label}, laps ${from + 1} to ${endLap}`;
           return (
@@ -35,13 +37,14 @@ function Row({
               key={endLap}
               data-look={look}
               data-maybe={maybe || undefined}
+              data-into={into}
               title={range}
               style={{
                 left: `${(from / laps) * 100}%`,
                 width: `${((endLap - from) / laps) * 100}%`,
               }}
             >
-              <span aria-hidden>{label}</span>
+              {!into && <span aria-hidden>{label}</span>}
               <span className={styles.hidden}>{range}</span>
             </span>
           );
@@ -58,12 +61,17 @@ const SKY_LOOKS = {
   "Heavy rain": "storm",
 };
 
-const skySegment = ({ sky, chance, endLap }: SkyPhase): Segment => ({
-  look: SKY_LOOKS[sky],
-  label: chance === null ? sky : `${sky} ${chance}%`,
-  maybe: chance !== null,
-  endLap,
-});
+const skySegment = ({ sky, chance, edge, endLap }: SkyPhase): Segment => {
+  const rain = chance === null ? sky : `${sky} ${chance}%`;
+  const look = SKY_LOOKS[sky];
+  if (edge === "starts") {
+    return { look: "clear", into: look, label: `${rain} may start`, endLap };
+  }
+  if (edge === "stops") {
+    return { look, into: "clear", label: `${rain} may stop`, endLap };
+  }
+  return { look, label: rain, maybe: chance !== null, endLap };
+};
 
 /** The expected weather and each driver's tires, lined up lap by lap. */
 export function RaceTimeline({
@@ -100,9 +108,12 @@ export function RaceTimeline({
         <Row
           name="Track"
           laps={laps}
-          segments={forecast.track.map(({ tires, endLap }) => ({
+          segments={forecast.track.map(({ tires, orTires, endLap }) => ({
             look: tires,
-            label: TRACK_LABELS[tires],
+            into: orTires,
+            label: orTires
+              ? `${TRACK_LABELS[tires]} or ${TRACK_LABELS[orTires].toLowerCase()}`
+              : TRACK_LABELS[tires],
             endLap,
           }))}
         />

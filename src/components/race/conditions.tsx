@@ -1,4 +1,4 @@
-import type { Conditions } from "@/game/race-view";
+import type { Conditions, TirePace } from "@/game/conditions";
 import styles from "./race.module.css";
 
 const TRENDS = {
@@ -7,47 +7,78 @@ const TRENDS = {
   steady: "",
 };
 
-const BEST = {
+const TIRES = {
   slicks: "Slicks",
   intermediate: "Intermediates",
   wet: "Wets",
 };
 
-/** The sky, how dry the track is, and when the best tires will change. */
+function judgment({ suits, soon }: Conditions): string {
+  const names = suits.map((tires, i) =>
+    i === 0 ? TIRES[tires] : TIRES[tires].toLowerCase(),
+  );
+  const now =
+    names.length === 1
+      ? `It looks like a track for ${names[0].toLowerCase()}.`
+      : `${names.join(" or ")}? It is too close to call.`;
+  return soon ? `${now} It could soon suit ${TIRES[soon].toLowerCase()}.` : now;
+}
+
+const lapTime = (time: number) =>
+  `${Math.floor(time / 60)}:${(time % 60).toFixed(1).padStart(4, "0")}`;
+
+function Pace({ tires, cars, time, change }: TirePace) {
+  const moved = change !== null && Math.abs(change) >= 0.05;
+  return (
+    <li>
+      <span>{TIRES[tires]}</span> <strong>{lapTime(time)}</strong>{" "}
+      <span className={styles.muted}>
+        {moved &&
+          `${Math.abs(change).toFixed(1)} s ${change > 0 ? "slower" : "quicker"} than last lap, `}
+        {cars} {cars === 1 ? "car" : "cars"}
+      </span>
+    </li>
+  );
+}
+
+/** The sky, how the track looks, and how quick each kind of tires is on it. */
 export function ConditionsBar({ conditions }: { conditions: Conditions }) {
-  const { sky, dryness, trend, best, change } = conditions;
+  const { sky, look, trend, range, suits, pace } = conditions;
+  const [from, to] = range;
   return (
     <section className={styles.conditions} aria-label="Weather and track">
       <div>
         <p className={styles.sky}>{sky}</p>
         <p>
-          Track <strong>{dryness}% dry</strong> {TRENDS[trend]}
+          Track <strong>{look.toLowerCase()}</strong> {TRENDS[trend]}
         </p>
       </div>
-      <div className={styles.dryness} aria-hidden>
+      <div aria-hidden>
         <div className={styles.zones}>
           {conditions.zones.map(({ tires, share }) => (
             <span
               key={tires}
               data-tires={tires}
-              data-on={tires === best || undefined}
+              data-on={suits.includes(tires) || undefined}
               style={{ flexGrow: share }}
             >
-              {BEST[tires]}
+              {TIRES[tires]}
             </span>
           ))}
-          <span className={styles.now} style={{ left: `${dryness}%` }} />
+          <span
+            className={styles.now}
+            style={{ left: `${from}%`, right: `${100 - to}%` }}
+          />
         </div>
       </div>
-      <p className={styles.outlook}>
-        <strong>{BEST[best]} are quickest now.</strong>{" "}
-        {change
-          ? `${BEST[change.to]} should be quicker from about lap ${change.lap}.`
-          : best !== "slicks" &&
-            (sky === "No rain"
-              ? "It will not dry enough to change that before the end."
-              : "That stays so while this rain keeps up.")}
-      </p>
+      <p className={styles.outlook}>{judgment(conditions)}</p>
+      {pace.length > 0 && (
+        <ul className={styles.tirePace} aria-label="Typical lap times by tires">
+          {pace.map((row) => (
+            <Pace key={row.tires} {...row} />
+          ))}
+        </ul>
+      )}
     </section>
   );
 }

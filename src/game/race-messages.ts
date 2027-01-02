@@ -6,8 +6,11 @@ import type {
 } from "../sim/race-types.ts";
 import { lossAfter, repairSeconds, type DamagedPart } from "../sim/repairs.ts";
 import { isDisqualified } from "../sim/race.ts";
-import { isDry } from "../sim/tires.ts";
+import { gaussian, rngFor } from "../sim/rng.ts";
+import { bestCompoundClass, isDry } from "../sim/tires.ts";
+import { rainNow } from "../sim/weather.ts";
 import type { Compound, RacePlan } from "../sim/types.ts";
+import { asSeen, isUnsettled } from "./conditions.ts";
 import {
   canCallIn,
   comingStop,
@@ -18,7 +21,7 @@ import {
   type LiveRace,
 } from "./race-day.ts";
 import {
-  CLEARLY,
+  closeCall,
   quickest,
   weighAnswers,
   weighCall,
@@ -124,6 +127,58 @@ function whySafetyCar({ state }: LiveRace, lap: number): string {
   }
 }
 
+/** What a driver says about tires that no longer seem to suit the track. */
+const FEELS = {
+  slicks: "I am sliding around on these slicks. It is getting too wet.",
+  dry: "These tires are overheating. It feels close to slicks out here.",
+  flooded: "There is a lot of standing water. I am barely holding on.",
+  calmer: "The water is going down. These wets are starting to move around.",
+};
+
+/**
+ * Drivers report what they feel once per set of tires. It is a hunch, a little
+ * early or late, and some drivers are better at it than others.
+ */
+function driverFeel(race: LiveRace): RaceMessage[] {
+  const { state } = race;
+  const messages: RaceMessage[] = [];
+  for (const { entry, index, isPlayer } of state.cars) {
+    if (!isPlayer) continue;
+    const { id, name, ratings } = entry.driver;
+    let told = "";
+    for (const row of state.laps) {
+      if (row.driverId !== id || row.tireAge === 0) continue;
+      const { wetness } = state.weather[row.lap];
+      if (wetness === 0 && isDry(row.compound)) continue;
+      if (!hasShown(race, id, row.lap)) break;
+      const rng = rngFor(state.setup.seed, 320, index, row.lap);
+      const off = gaussian(rng) * (0.02 + (100 - ratings.wetWeather) * 0.0008);
+      const kind = bestCompoundClass(Math.max(0, wetness + off));
+      const feel =
+        kind === (isDry(row.compound) ? "dry" : row.compound)
+          ? null
+          : isDry(row.compound)
+            ? "slicks"
+            : row.compound === "wet"
+              ? "calmer"
+              : kind === "wet"
+                ? "flooded"
+                : "dry";
+      // The set of tires, by the lap it went on.
+      const key = `${row.lap - row.tireAge} ${feel}`;
+      if (!feel || told === key) continue;
+      told = key;
+      messages.push({
+        id: `f${index}-${row.lap}`,
+        lap: row.lap,
+        text: `${surname(name)}: “${FEELS[feel]}”`,
+        own: true,
+      });
+    }
+  }
+  return messages;
+}
+
 /** Everything heard on the radio so far, newest first. */
 export function raceMessages(race: LiveRace): RaceMessage[] {
   const { state } = race;
@@ -173,6 +228,7 @@ export function raceMessages(race: LiveRace): RaceMessage[] {
       messages.push({ id: `q${car.index}`, lap, text, own: true });
     }
   }
+  const seen = asSeen(race).lap;
   // The flags and the sky are plain to see, so these need no waiting.
   state.conditions.forEach((now, i) => {
     const before = state.conditions[i - 1];
@@ -183,10 +239,16 @@ export function raceMessages(race: LiveRace): RaceMessage[] {
       say("s", `Safety car. ${why} Everyone closes up, and stops cost less.`);
     }
     if (!now.safetyCar && before?.safetyCar) say("g", "Racing again.");
-    if (now.rain > 0 && !before?.rain) say("r", "It is raining.");
-    if (now.rain === 0 && before?.rain)
-      say("d", "The rain has stopped. The track starts to dry.");
+    // Rain can start or stop partway around a lap, and is news only then.
+    if (now.lap > seen) return;
+    const rains = rainNow(now) > 0;
+    const rained = before ? rainNow(before) > 0 : state.weather[0].rain > 0;
+    if (rains && (!rained || i === 0)) {
+      say("r", rained ? "It is raining." : "The first drops of rain.");
+    }
+    if (!rains && rained) say("d", "The rain has stopped for now.");
   });
+  messages.push(...driverFeel(race));
   return messages
     .map((message, order) => ({ message, order }))
     .sort((a, b) => b.message.lap - a.message.lap || b.order - a.order)
@@ -231,6 +293,9 @@ const seconds = (count: number) => {
   return `${n} ${n === 1 ? "second" : "seconds"}`;
 };
 
+/** Seconds by which a plan is expected to win even if the track surprises. */
+const CLEAR_IN_RAIN = 20;
+
 function strategyNote(
   race: LiveRace,
   driverId: string,
@@ -241,7 +306,14 @@ function strategyNote(
   const stop = plan[0].endLap;
   const when =
     stop === currentLap(race, driverId) ? "this lap" : `on lap ${stop}`;
-  const close = Math.abs(gain) < CLEARLY;
+  const unsure = isUnsettled(race);
+  const close = Math.abs(gain) < closeCall(race);
+  // Seconds would say more than anyone knows while the track is changing.
+  const size = !unsure
+    ? `About ${seconds(gain)}`
+    : Math.abs(gain) < CLEAR_IN_RAIN
+      ? "Could be"
+      : "Looks";
   return {
     tires: first.compound,
     now: fits ? `New ${TIRE_NAMES[first.compound]} ${when}` : `${name} stay on`,
@@ -250,8 +322,10 @@ function strategyNote(
         ? "To the finish"
         : `Until lap ${first.endLap}, then ${TIRE_NAMES[rest[0].compound]}`,
     time: close
-      ? "About the same time"
-      : `About ${seconds(gain)} ${gain > 0 ? "faster" : "slower"}`,
+      ? unsure
+        ? "Too close to call"
+        : "About the same time"
+      : `${size} ${gain > 0 ? "faster" : "slower"}`,
     news: close ? null : gain > 0 ? "good" : "bad",
   };
 }
@@ -289,7 +363,7 @@ export function describeCall(
 
   const view = () => {
     if (best === wanted) {
-      return best.gain < CLEARLY && !stay.illegal
+      return best.gain < closeCall(race) && !stay.illegal
         ? "Your strategist sees little between these."
         : "Your strategist agrees with you.";
     }
@@ -302,7 +376,7 @@ export function describeCall(
     if (-wanted.gain >= BIG_MISTAKE) {
       return `Your strategist thinks this is a big mistake, and would ${instead}.`;
     }
-    return -wanted.gain < CLEARLY
+    return -wanted.gain < closeCall(race)
       ? "Your strategist sees little between these."
       : `Your strategist would ${instead}.`;
   };
@@ -414,15 +488,20 @@ function describeProposal(
     case "still-wet":
       return [
         `Too wet for ${driver}’s stop?`,
-        `The plan is ${TIRE_NAMES[planned.compound]} on lap ${stop}, but the track is drying later than expected.`,
+        `The plan is ${TIRE_NAMES[planned.compound]} on lap ${stop}, but the track still looks too wet for them.`,
       ];
     case "wrong-tires":
       return [
         `Other tires for ${driver}’s stop?`,
-        `The plan is ${TIRE_NAMES[planned.compound]} on lap ${stop}, but they do not suit the track now.`,
+        `The plan is ${TIRE_NAMES[planned.compound]} on lap ${stop}, but they may not suit the track now.`,
       ];
   }
 }
+
+const weatherTires = ({ tires }: Incident) =>
+  !tires || tires === "slicks" || tires === "auto"
+    ? "slicks"
+    : TIRE_NAMES[tires];
 
 /** Puts an incident to the player in plain words. */
 export function describeDecision(
@@ -447,7 +526,7 @@ export function describeDecision(
           return [`Box ${driver}`, "A stop costs about half the usual time"];
         }
         if (incident.kind === "weather-change") {
-          return ["Change tires", "Costs a stop, but suits the track"];
+          return ["Change tires", "Costs a stop, and could be too early"];
         }
         return ["Pit now", "Then back to full speed"];
       case "carry-on":
@@ -479,7 +558,7 @@ export function describeDecision(
         }
         return incident.kind === "safety-car"
           ? ["Stay out", "Keep the place on the track"]
-          : ["Wait", "Keep to the current plan"];
+          : ["Wait", "Saves a stop for now, but could cost time every lap"];
       case "new-plan":
         return [`Agree: ${proposalLabel(incident)}`, ""];
       case "keep-plan":
@@ -520,7 +599,7 @@ export function describeDecision(
           incident.cause === "Rain"
             ? `Rain: change ${driver}’s tires?`
             : `The track is drying: change ${driver}’s tires?`,
-          `On ${TIRE_NAMES[car.compound]}, ${toGo}.`,
+          `${driver} is on ${TIRE_NAMES[car.compound]}, ${Math.round(car.tireWear * 100)}% worn, ${toGo}. Your strategist thinks the track is about to suit ${weatherTires(incident)}, but that is a judgment. Compare the lap times on each kind of tires.`,
         ];
       case "slow-stop":
         return [
