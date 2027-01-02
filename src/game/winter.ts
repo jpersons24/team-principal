@@ -54,6 +54,7 @@ import {
   chosen,
   driverCost,
   isComplete,
+  onlyDrops,
   startingAero,
   type Budget,
   type Seat,
@@ -225,7 +226,7 @@ function ownOffer(save: SaveGame, driver: Driver, rng: Rng): DriverOffer {
   };
 }
 
-/** The player's own driver and five others for each seat. */
+/** The player's own two drivers, and ten others from worst to best. */
 function winterDrivers(save: SaveGame, seed: number): Offers["drivers"] {
   const { driverIds } = ownTeam(save);
   const rng = rngFor(seed, 202);
@@ -236,19 +237,20 @@ function winterDrivers(save: SaveGame, seed: number): Offers["drivers"] {
   )
     .slice(0, 10)
     .sort((a, b) => ability(a) - ability(b));
-  const seats = driverIds.map((id, i) => [
+  const own = driverIds.map((id, i) =>
     ownOffer(
       save,
       save.drivers.find((d) => d.id === id)!,
       rngFor(seed, 203, i),
     ),
-  ]) as Offers["drivers"];
-  // Neighbors in ability go to different seats, so both get a fair choice.
+  );
+  const others: DriverOffer[] = [];
+  // Asked in pairs, so a winter that is under way keeps its prices.
   for (let i = 0; i < free.length; i += 2) {
     const pair = shuffle(free.slice(i, i + 2), rng);
-    pair.forEach((driver, seat) => {
+    for (const driver of pair) {
       const type = typeOf(driver, save.season + 1);
-      seats[seat].push({
+      others.push({
         driver,
         type,
         salary: salaryOf(driver, type, rng),
@@ -256,9 +258,10 @@ function winterDrivers(save: SaveGame, seed: number): Offers["drivers"] {
         pointsBonus: roundTo(between(rng, 100_000, 300_000), 50_000),
         potential: guessPotential(driver, rng),
       });
-    });
+    }
   }
-  return seats;
+  others.sort((a, b) => ability(a.driver) - ability(b.driver));
+  return [...own, ...others];
 }
 
 /** Everything on the table for next season. */
@@ -292,16 +295,32 @@ export function releaseFee(offer: DriverOffer): number {
   );
 }
 
+/** The drivers who have to go once both seats are taken, and the price of it. */
+function releaseFees({ drivers }: Offers, signed: DriverOffer[]) {
+  const fees =
+    signed.length < 2
+      ? []
+      : drivers
+          .filter((o) => !signed.includes(o) && releaseFee(o) > 0)
+          .map((offer) => ({ offer, fee: releaseFee(offer) }));
+  return { fees, total: fees.reduce((sum, { fee }) => sum + fee, 0) };
+}
+
 /** What the cheapest possible team costs, before any sponsor signs. */
 function cheapestTeam(offers: Offers): number {
   const least = (costs: number[]) => Math.min(...costs);
-  const seat = ([own, ...others]: DriverOffer[]) =>
-    least([own.salary, ...others.map((o) => o.salary + releaseFee(own))]);
+  const { drivers } = offers;
+  const pairs = drivers.flatMap((first, i) =>
+    drivers.slice(i + 1).map((second) => [first, second]),
+  );
   return (
     least(offers.engines.map((o) => o.cost)) +
     least(offers.directors.map((o) => o.salary)) +
-    seat(offers.drivers[0]) +
-    seat(offers.drivers[1])
+    least(
+      pairs.map(
+        ([a, b]) => a.salary + b.salary + releaseFees(offers, [a, b]).total,
+      ),
+    )
   );
 }
 
@@ -318,13 +337,10 @@ export function winterFunds(save: SaveGame, offers: Offers): MoneyLine[] {
     LEAGUE_SUPPORT_LEFT -
     lines.reduce((sum, line) => sum + line.amount, 0);
   if (short > 0) lines.push({ label: "League support", amount: short });
-  offers.drivers.forEach(([own], seat) => {
-    const picked = save.winter!.drivers[seat];
-    const fee = releaseFee(own);
-    // With the seat still open, nobody has been let go yet.
-    if (fee === 0 || picked === null || picked === own.driver.id) return;
-    lines.push({ label: `Releasing ${own.driver.name}`, amount: -fee });
-  });
+  const signed = chosen(save.winter!, offers).drivers.flatMap((o) => o ?? []);
+  for (const { offer, fee } of releaseFees(offers, signed).fees) {
+    lines.push({ label: `Releasing ${offer.driver.name}`, amount: -fee });
+  }
   return lines;
 }
 
@@ -350,6 +366,7 @@ export function winterShortfall(
   change: Partial<Choices>,
   offers: Offers,
 ): number {
+  if (onlyDrops(save.winter!, change)) return 0;
   const now = winterBudget(save, offers).balance;
   const { balance } = winterBudget(withChoice(save, change), offers);
   return balance < now ? Math.max(0, -balance) : 0;

@@ -928,6 +928,14 @@
   background: var(--background);
 }
 
+.option input[type="checkbox"] {
+  border-radius: 3px;
+}
+
+.seats {
+  color: var(--muted);
+}
+
 .option[data-blocked] {
   background: none;
   cursor: not-allowed;

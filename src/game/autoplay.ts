@@ -173,8 +173,8 @@ function pickLineUp(market: Market, policy: Policy): Choices {
   let most = -Infinity;
   for (const { supplier } of offers.engines) {
     for (const { name } of offers.directors) {
-      for (const { driver: first } of offers.drivers[0]) {
-        for (const { driver: second } of offers.drivers[1]) {
+      for (const [i, { driver: first }] of offers.drivers.entries()) {
+        for (const { driver: second } of offers.drivers.slice(i + 1)) {
           const choices: Choices = {
             sponsor,
             engine: supplier,
@@ -206,10 +206,14 @@ function pickLineUp(market: Market, policy: Policy): Choices {
  */
 function signAll<T extends Choices>(
   start: T,
-  { sponsor, engine, director, drivers }: Choices,
+  { sponsor, engine, director, drivers: [first, second] }: Choices,
   sign: (now: T, change: Partial<Choices>) => T,
 ): T {
   let now = start;
+  // A driver who stays keeps their seat, so nobody is ever in both.
+  const [was, mate] = start.drivers;
+  const moved = (first && first === mate) || (second && second === was);
+  const drivers = moved ? [second, first] : [first, second];
   let left: ((now: T) => Partial<Choices>)[] = [
     () => ({ sponsor }),
     () => ({ engine }),

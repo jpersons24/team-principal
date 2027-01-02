@@ -16,6 +16,8 @@ export const RESEARCH = {
 
 /** The share a technical director with a skill of 100 adds to the points. */
 export const DIRECTOR_RESEARCH = 0.5;
+/** What a new team begins with. Too little for anything until the first race. */
+export const STARTING_RESEARCH = 8;
 
 /** Upgrades that can be under way at once, each in another facility. */
 export const MOST_BUILDS = 2;

@@ -10,8 +10,10 @@ import {
   createOpening,
   createSaveGame,
   driverCost,
+  dropDriver,
   isComplete,
   shortfall,
+  signDriver,
   teamNameProblem,
   type Opening,
 } from "@/game/opening";
@@ -27,7 +29,9 @@ function pick(seed: number, level: number): [Opening, Offers] {
     list.toSorted((a, b) => cost(a) - cost(b))[
       Math.round(level * (list.length - 1))
     ];
-  const seat = (i: 0 | 1) => at(offers.drivers[i], (o) => o.salary).driver.id;
+  // The two cheapest, the two in the middle or the two dearest.
+  const byPay = offers.drivers.toSorted((a, b) => a.salary - b.salary);
+  const seat = (i: 0 | 1) => byPay[Math.round(level * 4) * 2 + i].driver.id;
   return [
     {
       ...createOpening(seed, "Test Racing"),
@@ -46,24 +50,22 @@ describe("offers", () => {
     expect(createOffers(1).sponsors).not.toEqual(createOffers(2).sponsors);
   });
 
-  it("give five of everything, with no driver offered for both seats", () => {
+  it("give five of everything, and one pool of ten drivers", () => {
     expect(Object.keys(DRIVER_POOL_TYPES).toSorted()).toEqual(
       DRIVER_POOL.map((d) => d.id).toSorted(),
     );
     for (const seed of SEEDS) {
       const { sponsors, engines, directors, drivers } = createOffers(seed);
-      for (const list of [sponsors, engines, directors, ...drivers]) {
+      for (const list of [sponsors, engines, directors]) {
         expect(list).toHaveLength(5);
       }
-      expect(new Set(drivers.flat().map((o) => o.driver.id)).size).toBe(10);
+      expect(new Set(drivers.map((o) => o.driver.id)).size).toBe(10);
       expect(new Set(sponsors.map((o) => o.id)).size).toBe(5);
-      for (const seat of drivers) {
-        const byPace = seat.toSorted(
-          (a, b) => a.driver.ratings.pace - b.driver.ratings.pace,
-        );
-        expect(byPace[0].type).toBe("pay");
-        expect(byPace[4].type).toBe("fallen-star");
-      }
+      const types = drivers
+        .toSorted((a, b) => a.driver.ratings.pace - b.driver.ratings.pace)
+        .map((o) => o.type);
+      expect(types.slice(0, 2)).toEqual(["pay", "pay"]);
+      expect(types.slice(-2)).toEqual(["fallen-star", "fallen-star"]);
       // The highest expectations always pay the most.
       const pay = sponsors.map((o) => o.contract.payPerRace);
       expect(pay).toEqual(pay.toSorted((a, b) => a - b));
@@ -101,10 +103,48 @@ describe("budget", () => {
   });
 
   it("makes number one status cheaper, even for a driver with backers", () => {
-    const [seat] = createOffers(1).drivers;
-    for (const offer of seat) {
+    for (const offer of createOffers(1).drivers) {
       expect(driverCost(offer, true)).toBeLessThan(driverCost(offer, false));
     }
+  });
+});
+
+describe("the two seats", () => {
+  const offers = createOffers(1);
+  const opening = createOpening(1, "Test Racing");
+  // The first two are of the same type, so they once were for different seats.
+  const [a, b, c, d] = offers.drivers.map((o) => o.driver.id);
+
+  it("take any two drivers of the pool, each of them once", () => {
+    for (const pair of [
+      [a, b],
+      [a, c],
+      [b, d],
+    ]) {
+      const one = { ...opening, ...signDriver(opening, pair[0]) };
+      const two = { ...one, ...signDriver(one, pair[1]) };
+      expect(two.drivers).toEqual(pair);
+      expect(signDriver(two, offers.drivers[9].driver.id)).toBeNull();
+    }
+  });
+
+  it("open up again, and a promise goes with the driver it was made to", () => {
+    const both: Opening = { ...opening, drivers: [a, c], numberOne: 1 };
+    expect(dropDriver(both, c)).toEqual({
+      drivers: [a, null],
+      numberOne: null,
+    });
+    expect(dropDriver(both, a)).toEqual({ drivers: [null, c], numberOne: 1 });
+    const left = { ...both, ...dropDriver(both, a) };
+    expect(signDriver(left, d)).toEqual({ drivers: [d, c] });
+  });
+
+  it("can open up even if the driver brought the money that was spent", () => {
+    const pay = offers.drivers.find((o) => o.salary < 0)!;
+    const [dear] = pick(1, 1);
+    const before: Opening = { ...dear, drivers: [pay.driver.id, null] };
+    const change = dropDriver(before, pay.driver.id);
+    expect(choose(before, change, offers).drivers).toEqual([null, null]);
   });
 });
 

@@ -5,7 +5,12 @@ import { yearSeed } from "@/sim/season";
 import type { SaveGame } from "@/sim/types";
 import { overall } from "./driver-form";
 import { createOffers } from "./offers";
-import { createOpening, createSaveGame, type Seat } from "./opening";
+import {
+  createOpening,
+  createSaveGame,
+  dropDriver,
+  signDriver,
+} from "./opening";
 import { nextRace } from "./race-day";
 import { isSeasonOver, settleRace } from "./settle";
 import {
@@ -27,7 +32,7 @@ function newSave(seed: number): SaveGame {
     sponsor: offers.sponsors[2].id,
     engine: offers.engines[2].supplier,
     director: offers.directors[2].name,
-    drivers: [offers.drivers[0][3].driver.id, offers.drivers[1][3].driver.id],
+    drivers: [offers.drivers[6].driver.id, offers.drivers[7].driver.id],
   });
 }
 
@@ -47,18 +52,15 @@ function signCheapest(save: SaveGame): SaveGame {
     sponsor: offers.sponsors[4].id,
     director: offers.directors.toSorted((a, b) => a.salary - b.salary)[0].name,
   });
-  for (const seat of [0, 1] as Seat[]) {
-    const [own, ...others] = offers.drivers[seat];
-    const [best] = [
-      { id: own.driver.id, cost: own.salary },
-      ...others.map((o) => ({
-        id: o.driver.id,
-        cost: o.salary + releaseFee(own),
-      })),
-    ].sort((a, b) => a.cost - b.cost);
-    const drivers: [string | null, string | null] = [...now.winter!.drivers];
-    drivers[seat] = best.id;
-    now = chooseForWinter(now, { drivers });
+  // Keeping a driver saves the fee for letting them go.
+  const [first, second] = offers.drivers.toSorted(
+    (a, b) => a.salary - releaseFee(a) - (b.salary - releaseFee(b)),
+  );
+  for (const id of save.winter!.drivers) {
+    if (id) now = chooseForWinter(now, dropDriver(now.winter!, id));
+  }
+  for (const { driver } of [first, second]) {
+    now = chooseForWinter(now, signDriver(now.winter!, driver.id)!);
   }
   const engine = offers.engines.toSorted((a, b) => a.cost - b.cost)[0];
   return chooseForWinter(now, { engine: engine.supplier });
@@ -80,15 +82,14 @@ describe("the winter", () => {
     const own = winter.teams.at(-1)!.driverIds;
     own.forEach((id, seat) => {
       const left = finished.driverContracts[id].seasonsLeft - 1;
-      const [offer, ...others] = offers.drivers[seat];
+      const offer = offers.drivers[seat];
       expect(offer.driver.id).toBe(id);
       expect(offer.current).toBe(
         left > 0 ? "under-contract" : "contract-ended",
       );
       expect(winter.winter!.drivers[seat]).toBe(left > 0 ? id : null);
-      expect(others).toHaveLength(5);
     });
-    const ids = offers.drivers.flat().map((o) => o.driver.id);
+    const ids = offers.drivers.map((o) => o.driver.id);
     expect(new Set(ids).size).toBe(12);
     // Nobody who races for another team.
     const rivals = winter.teams.slice(0, -1).flatMap((t) => t.driverIds);
@@ -106,8 +107,8 @@ describe("the winter", () => {
     };
     const before = startWinter({ ...save, balance: 50_000_000 });
     const list = winterOffers(before);
-    expect(releaseFee(list.drivers[0][0])).toBe(3_000_000);
-    const other = list.drivers[0][3];
+    expect(releaseFee(list.drivers[0])).toBe(3_000_000);
+    const other = list.drivers[5];
     const after = chooseForWinter(before, {
       drivers: [other.driver.id, before.winter!.drivers[1]],
     });

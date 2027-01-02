@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { CAR_PARTS } from "@/data/car-parts";
 import {
   AERO_PER_RACE,
   FACILITIES,
@@ -6,6 +7,7 @@ import {
   RESEARCH_COST,
 } from "@/data/facilities";
 import { CALENDAR_2026 } from "@/data/tracks";
+import { TRAINING_COST } from "@/data/training";
 import { simulateRace } from "@/sim/race";
 import type { FacilityId, ResultRow, SaveGame } from "@/sim/types";
 import {
@@ -29,7 +31,7 @@ function newSave(seed: number, director = 2): SaveGame {
     sponsor: offers.sponsors[2].id,
     engine: offers.engines[2].supplier,
     director: offers.directors[director].name,
-    drivers: [offers.drivers[0][3].driver.id, offers.drivers[1][3].driver.id],
+    drivers: [offers.drivers[6].driver.id, offers.drivers[7].driver.id],
   });
 }
 
@@ -86,10 +88,25 @@ describe("research points", () => {
     expect(from(rows, 80).director).toBeGreaterThan(from(rows, 40).director);
   });
 
+  it("start too low for anything, and open up the first work in two races", () => {
+    const parts = CAR_PARTS.map((part) => part.research);
+    const cheapest = Math.min(...parts, TRAINING_COST.research);
+    for (let seed = 1; seed <= 10; seed++) {
+      const start = newSave(seed);
+      expect(start.research).toBeGreaterThan(0);
+      expect(start.research).toBeLessThan(cheapest);
+      expect(race(race(start)).research).toBeGreaterThan(
+        Math.max(cheapest, TRAINING_COST.research),
+      );
+    }
+  });
+
   it("are added up after every race", () => {
     const one = race(save);
     const two = race(one);
-    expect(one.research).toBe(researchTotal(one.races[0].research));
+    expect(one.research - save.research).toBe(
+      researchTotal(one.races[0].research),
+    );
     expect(two.research - one.research).toBe(
       researchTotal(two.races[1].research),
     );
