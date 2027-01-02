@@ -30,6 +30,11 @@ Then open http://localhost:3000.
 - `--seed 7` picks the season; the same seed always gives the same results
 - `--race 10` shows one race in detail
 - `--stats 20` runs 20 seasons and prints averages, for checking the balance
+- `--manage balanced` plays whole games as a player who runs the team, winters
+  included, and prints how each season went. `careful` keeps plenty of cash and
+  buys little, `spender` buys all it can, and `all` compares the three
+- `--games 10` and `--seasons 3` set how many games `--manage` plays and how
+  long each one lasts. The first game uses the seed, and each next one adds 1
 
 ## Browser test
 
