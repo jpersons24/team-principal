@@ -5,8 +5,9 @@ Interface pieces shared between screens: campus map, race day and reports.
 `three` holds what the 3D scenes share: whether the device can show them
 (`support.ts`), the canvas with its effects (`stage.tsx`) and a kit that merges
 small shapes (`kit.ts`). The 3D code is loaded only on devices that show it.
-The drawings in `campus` stay as the stand-in while it loads, on slow devices and
-without a graphics card. Reduced motion gets a still 3D picture.
+Until a scene is ready its place is dark, and the rooms load while the player is
+on the campus. The drawings in `campus` are for slow devices and those without a
+graphics card. Reduced motion gets a still 3D picture.
 
 `campus-3d` is the campus in 3D. `layout.ts` says where everything stands. The
 page `/campus` has every sky and level within reach.

@@ -12,17 +12,20 @@ import { HIGHEST_LEVEL } from "@/data/facilities";
 import type { Sky } from "../campus/backdrop";
 import { BUILDINGS, type BuildingId } from "../campus/buildings";
 import { buildingLabel, CampusMap } from "../campus/campus-map";
-import { giveUp3D, use3D } from "../three/support";
+import { loadRooms } from "../campus/room";
+import { giveUp3D, orDrawn, use3D } from "../three/support";
 import styles from "./campus-view.module.css";
 import { SITES } from "./layout";
 
 // The 3D code is large, so only devices that will show it load it.
-const Scene = dynamic(() => import("./campus-scene"), { ssr: false });
+const Scene = dynamic(() => orDrawn(import("./campus-scene")), { ssr: false });
 
 /** How long the flight to a building and the fade take, in milliseconds. */
 const FLIGHT = 1300;
+/** How long after the campus the rooms are loaded, in milliseconds. */
+const SETTLED = 1000;
 
-/** The campus in 3D, or drawn until that is ready and where it cannot be. */
+/** The campus in 3D: dark until it is ready, and drawn where it cannot be. */
 export function CampusView({
   sky,
   stay = false,
@@ -40,7 +43,7 @@ export function CampusView({
     levels = {},
     teamName = "",
   } = map;
-  const { show, moving } = use3D();
+  const { show, moving, drawn } = use3D();
   const [ready, setReady] = useState(false);
   const [pointed, setPointed] = useState<BuildingId | null>(null);
   const [asleep, setAsleep] = useState(focus !== null);
@@ -59,6 +62,14 @@ export function CampusView({
   }, [inside]);
 
   const shown = show && ready;
+
+  // Once the campus is there, so that the rooms do not hold it up.
+  useEffect(() => {
+    if (!shown) return;
+    const timer = setTimeout(loadRooms, SETTLED);
+    return () => clearTimeout(timer);
+  }, [shown]);
+
   return (
     <div
       ref={area}
@@ -82,29 +93,32 @@ export function CampusView({
         if (id) window.location.hash = id;
       }}
     >
-      {show && (
+      {drawn ? (
+        <CampusMap {...map} winter={sky === "snow"} />
+      ) : (
         <div className={styles.canvas}>
-          <Scene
-            sky={sky}
-            levels={levels}
-            works={building}
-            status={status}
-            teamName={teamName}
-            focus={focus}
-            pointed={pointed}
-            area={area}
-            labels={tags}
-            pick={pick}
-            moving={moving}
-            asleep={asleep && inside && !stay}
-            onReady={onReady}
-            onSlow={giveUp3D}
-          />
+          {show && (
+            <div className={styles.picture}>
+              <Scene
+                sky={sky}
+                levels={levels}
+                works={building}
+                status={status}
+                teamName={teamName}
+                focus={focus}
+                pointed={pointed}
+                area={area}
+                labels={tags}
+                pick={pick}
+                moving={moving}
+                asleep={asleep && inside && !stay}
+                onReady={onReady}
+                onSlow={giveUp3D}
+              />
+            </div>
+          )}
         </div>
       )}
-      <div className={styles.drawn} aria-hidden={shown || undefined}>
-        <CampusMap {...map} winter={sky === "snow"} />
-      </div>
       {shown && labels && (
         <div role="group" aria-label="Campus map">
           {BUILDINGS.map(({ id }) => (
