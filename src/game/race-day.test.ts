@@ -6,7 +6,7 @@ import { CALENDAR_2026 } from "@/data/tracks";
 import type { RaceSetup } from "@/sim/race-types";
 import { createReport, simulateRace } from "@/sim/race";
 import { createEntries } from "@/sim/season";
-import { isDry } from "@/sim/tires";
+import { compoundPenalty, isDry } from "@/sim/tires";
 import type { Compound } from "@/sim/types";
 import { createWeather } from "@/sim/weather";
 import {
@@ -835,6 +835,64 @@ describe("weather and track", () => {
       });
     }
     expect(both).toBeGreaterThan(10);
+  });
+
+  it("tells how much quicker one kind of tires is than the next", () => {
+    const order = ["wet", "intermediate", "slicks"];
+    const [right, moves]: boolean[][] = [[], []];
+    let alone = 0;
+    for (const seed of wetRaces.slice(0, 30)) {
+      const race = startRace(setup(seed, seed % 23), {});
+      play(race, 60, () => {
+        const { pace, gaps, onlyTires } = raceView(race).conditions;
+        if (onlyTires) {
+          expect(pace.map((p) => p.tires)).toEqual([onlyTires]);
+          expect(gaps).toEqual([]);
+          alone++;
+        }
+        if (gaps.length === 0) return;
+        expect(gaps).toHaveLength(pace.length - 1);
+        const { wetness } = race.state.weather[lapsDone(race)];
+        for (const { quicker, slower, seconds, change } of gaps) {
+          const of = (tires: string) => pace.find((p) => p.tires === tires)!;
+          expect(seconds).toBeCloseTo(of(slower).time - of(quicker).time);
+          expect(seconds).toBeGreaterThanOrEqual(0);
+          if (pace.length === 3) {
+            const places = [order.indexOf(quicker), order.indexOf(slower)];
+            expect(Math.abs(places[0] - places[1])).toBe(1);
+          }
+          if (change !== null) moves.push(change !== 0);
+          // A clear gap points to the tires that suit the track.
+          const cost = (tires: string) =>
+            compoundPenalty(
+              tires === "slicks" ? "medium" : (tires as Compound),
+              wetness,
+            );
+          if (seconds > 2) right.push(cost(quicker) < cost(slower));
+        }
+      });
+    }
+    expect(alone).toBeGreaterThan(10);
+    expect(moves.filter(Boolean).length).toBeGreaterThan(10);
+    expect(right.length).toBeGreaterThan(10);
+    expect(right.filter(Boolean).length / right.length).toBeGreaterThan(0.9);
+  });
+
+  it("shows no gap between tires from a lap behind the safety car", () => {
+    let checked = 0;
+    for (const seed of wetRaces) {
+      const race = startRace(setup(seed, seed % 23), {});
+      play(race, 60, () => {
+        const { conditions } = race.state;
+        const lap = lapsDone(race);
+        const slow = [lap, lap - 1].every((n) => conditions[n - 1]?.safetyCar);
+        if (!slow) return;
+        const view = raceView(race).conditions;
+        expect(view.gaps).toEqual([]);
+        if (view.pace.length > 1) checked++;
+      });
+    }
+    expect(checked).toBeGreaterThan(0);
   });
 });
 

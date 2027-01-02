@@ -31,6 +31,18 @@ No crew knows the exact wetness. Each team’s view is off by a typical `0.03 + 
 
 It shrinks to 45% of that once cars on slicks and cars on rain tires are out together, since their lap times give it away. **Comparing those times on the screen is your best evidence too.**
 
+### The gap between tires
+The race screen shows the average lap time on each kind of tires, and the gap between neighbors: wets against intermediates, and intermediates against slicks. If nobody is on intermediates, it compares wets with slicks.
+```text
+gap = average lap on the slower tires − average lap on the quicker tires
+```
+It uses the latest lap that at least half of the cars have finished. Laps with new tires from a stop do not count. The change since last lap compares only cars that stayed on the same tires. There is no gap after lap 1, after a lap behind the safety car, or while everyone is on one kind of tires.
+
+A gap that shrinks lap after lap tells you the moment to change is coming. To judge a stop, multiply the gap by the laps you expect it to last and compare that with the time a stop costs.
+
+> [!warning] The gap is evidence, not proof
+> It compares the cars that happen to be on each kind of tires. Strong cars, worn tires, damage and traffic all move it, most of all when only one or two cars have changed.
+
 Your drivers also say what they feel, once for each set of tires. A driver who is good in the wet is right more often.
 
 ## When crews change tires
@@ -44,6 +56,7 @@ A crew asks itself every lap whether other tires would win back the cost of a st
 - {{src/sim/forecast.ts#rainAhead}} is the forecast, {{src/sim/forecast.ts#readTrack}} a crew’s view of the track.
 - {{src/sim/race.ts#reviewStrategy}} decides on other tires.
 - {{src/game/weather-outlook.ts}} and {{src/game/conditions.ts}} turn it into what you see.
+- {{src/game/conditions.ts#gapsBetween}} works out the gap between kinds of tires.
 - {{src/game/race-messages.ts#driverFeel}} is the driver on the radio.
 !check src/sim/weather.ts :: Math.floor(rng() * (track.laps + 10)) - 12
 !check src/sim/weather.ts :: Math.floor(6 + rng() * track.laps * 0.6)

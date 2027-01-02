@@ -1,4 +1,4 @@
-import type { Conditions, TirePace } from "@/game/conditions";
+import type { Conditions, TireGap, TirePace } from "@/game/conditions";
 import styles from "./race.module.css";
 
 const TRENDS = {
@@ -41,9 +41,31 @@ function Pace({ tires, cars, time, change }: TirePace) {
   );
 }
 
+function sinceLastLap({ seconds, change }: TireGap): string {
+  if (change === null || Math.abs(change) < 0.05) return "";
+  // The other tires were the quicker ones a lap ago.
+  if (change > seconds) return ", but slower last lap";
+  return `, ${Math.abs(change).toFixed(1)} s ${change > 0 ? "more" : "less"} than last lap`;
+}
+
+function Gap(gap: TireGap) {
+  const level = gap.seconds < 0.05;
+  return (
+    <li>
+      {TIRES[gap.quicker]}{" "}
+      <strong>
+        {level ? "as quick as" : `${gap.seconds.toFixed(1)} s a lap quicker`}
+      </strong>{" "}
+      {!level && "than "}
+      {TIRES[gap.slower].toLowerCase()}
+      {!level && <span className={styles.muted}>{sinceLastLap(gap)}</span>}
+    </li>
+  );
+}
+
 /** The sky, how the track looks, and how quick each kind of tires is on it. */
 export function ConditionsBar({ conditions }: { conditions: Conditions }) {
-  const { sky, look, trend, range, suits, pace } = conditions;
+  const { sky, look, trend, range, suits, pace, gaps, onlyTires } = conditions;
   const [from, to] = range;
   return (
     <section className={styles.conditions} aria-label="Weather and track">
@@ -78,6 +100,22 @@ export function ConditionsBar({ conditions }: { conditions: Conditions }) {
             <Pace key={row.tires} {...row} />
           ))}
         </ul>
+      )}
+      {gaps.length > 0 && (
+        <ul
+          className={styles.tirePace}
+          aria-label="Average gap between kinds of tires"
+        >
+          {gaps.map((gap) => (
+            <Gap key={`${gap.quicker}-${gap.slower}`} {...gap} />
+          ))}
+        </ul>
+      )}
+      {onlyTires && (
+        <p className={`${styles.outlook} ${styles.muted}`}>
+          Every timed car is on {TIRES[onlyTires].toLowerCase()}, so there is no
+          gap to compare yet.
+        </p>
       )}
     </section>
   );
