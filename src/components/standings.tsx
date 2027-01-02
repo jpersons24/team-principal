@@ -1,6 +1,7 @@
 import { TEAM_COLORS } from "@/data/teams";
 import type { Championship } from "@/game/settle";
 import type { SaveGame } from "@/sim/types";
+import { Helmet } from "./ui/art";
 import styles from "./game.module.css";
 
 /** Both championship tables, with the player's own rows marked. */
@@ -62,6 +63,11 @@ export function Standings({
                         background: TEAM_COLORS[teamId] ?? "var(--accent)",
                       }}
                     />
+                    {teamId !== id && (
+                      <span className={styles.tableArt}>
+                        <Helmet id={id} />
+                      </span>
+                    )}
                     {name}
                   </th>
                   <td>{wins || ""}</td>

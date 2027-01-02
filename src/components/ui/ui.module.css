@@ -7,6 +7,7 @@
 .fill {
   position: absolute;
   inset: 0;
+  overflow: visible;
 }
 
 /* The picture on a card: a lit corner of the garage. */
@@ -196,7 +197,7 @@
 }
 
 .figures dd {
-  font-size: 1.35rem;
+  font-size: 1.2rem;
   font-weight: 700;
   font-stretch: 112%;
   font-variant-numeric: tabular-nums;
@@ -210,6 +211,7 @@
 .dots {
   display: inline-flex;
   gap: 4px;
+  margin-left: 0.5rem;
 }
 
 .dots span {
@@ -229,7 +231,9 @@
   }
 
   .tile {
+    place-items: start center;
     width: 5rem;
+    padding-top: 2.25rem;
   }
 
   .profileBody,

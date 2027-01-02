@@ -12,7 +12,12 @@ import {
   trainedConsistency,
   trainedEngineer,
 } from "@/game/facilities";
-import { LEARNED_RATINGS, outlook, RATING_NAMES } from "@/game/driver-form";
+import {
+  LEARNED_RATINGS,
+  outlook,
+  overall,
+  RATING_NAMES,
+} from "@/game/driver-form";
 import { racesFunded } from "@/game/opening";
 import { championship, racesToGo } from "@/game/settle";
 import { sponsorTalks } from "@/game/sponsors";
@@ -36,16 +41,20 @@ import { ratingList } from "../opening/steps";
 import { skyAfter } from "./backdrop";
 import { FACILITY_IN, levelsOf, type BuildingId } from "./buildings";
 import { CampusLayout, DEPARTMENTS } from "./campus-layout";
+import { CarBlueprint } from "./car-blueprint";
 import { FacilityPanel, facilityStatus } from "./facility-panel";
 import { longDate, NextRace, RaceArt } from "./next-race";
 import { partName, PartsPanel } from "./parts-panel";
-import { SeasonReview } from "./season-review";
+import { SeasonArt, SeasonReview } from "./season-review";
 import { Schedule } from "./schedule";
 import { ordinal } from "../ordinal";
 import { signed } from "../rating-changes";
 import { SponsorNews, SponsorPanel } from "./sponsor-panel";
 import { TrainingPanel } from "./training-panel";
 import { Standings } from "../standings";
+import { Helmet } from "../ui/art";
+import { Card, Figures, MoodFace, ProfileCard } from "../ui/pieces";
+import { BalanceChart } from "./balance-chart";
 import { WinterWarning } from "./winter-warning";
 
 /** A mood as it is shown in a building. */
@@ -63,10 +72,15 @@ function MoodMeter({ label, score, effect, change }: MoodInfo) {
   const { word, meaning } = moodFor(score);
   return (
     <div className={styles.mood} data-low={score < 40 || undefined}>
-      <Ratings items={[[label, score]]} />
-      <p>
-        <strong>{word}.</strong> {meaning} {effect}
-      </p>
+      <div className={styles.moodHead}>
+        <MoodFace score={score} />
+        <div>
+          <Ratings items={[[label, score]]} />
+          <p>
+            <strong>{word}.</strong> {meaning} {effect}
+          </p>
+        </div>
+      </div>
       {change && (
         <div className={styles.lastMood}>
           <h4>
@@ -82,18 +96,25 @@ function MoodMeter({ label, score, effect, change }: MoodInfo) {
 
 function Rows({
   title,
+  art,
+  role,
+  score,
   ratings,
   rows = [],
   mood,
 }: {
   title?: string;
+  /** A picture of the person this is about. */
+  art?: ReactNode;
+  /** What they do, and how good they are at it overall. */
+  role?: string;
+  score?: number;
   ratings?: [string, number][];
   rows?: [string, string][];
   mood?: MoodInfo;
 }) {
-  return (
-    <section className={styles.rows}>
-      {title && <h3>{title}</h3>}
+  const body = (
+    <>
       {ratings && <Ratings items={ratings} />}
       {rows.length > 0 && (
         <dl className={styles.summary}>
@@ -106,7 +127,18 @@ function Rows({
         </dl>
       )}
       {mood && <MoodMeter {...mood} />}
-    </section>
+    </>
+  );
+  return (
+    <div className={styles.rows}>
+      {art && title ? (
+        <ProfileCard art={art} title={title} role={role} score={score}>
+          {body}
+        </ProfileCard>
+      ) : (
+        <Card title={title}>{body}</Card>
+      )}
+    </div>
   );
 }
 
@@ -298,22 +330,34 @@ export function SeasonCampus({
 
   const money = (
     <>
-      <Rows
-        title="Budget"
-        rows={[
-          ["Balance", formatMoney(save.balance)],
-          ...(toGo > 0
-            ? [
-                ["Money lasts", `${funded} of the ${toGo} races left`] as [
-                  string,
-                  string,
-                ],
-              ]
-            : []),
-          ["Running costs", `${formatMoney(costPerRace(save))} a race`],
-          ["Reputation", String(save.reputation)],
-        ]}
-      />
+      <div className={styles.rows}>
+        <Card title="Budget">
+          <Figures
+            items={[
+              {
+                label: "Balance",
+                value: formatMoney(save.balance),
+                low: save.balance < 0,
+              },
+              ...(toGo > 0
+                ? [
+                    {
+                      label: "Money lasts",
+                      value: `${funded} of the ${toGo} races left`,
+                      low: funded < Math.min(10, toGo),
+                    },
+                  ]
+                : []),
+              {
+                label: "Running costs",
+                value: `${formatMoney(costPerRace(save))} a race`,
+              },
+              { label: "Reputation", value: save.reputation },
+            ]}
+          />
+          <BalanceChart save={save} />
+        </Card>
+      </div>
       {save.balance < 0 && toGo > 0 && (
         <p className={styles.debt}>
           You are in debt. It comes out of your championship payout after the
@@ -322,14 +366,15 @@ export function SeasonCampus({
       )}
       <WinterWarning save={save} />
       {last && (
-        <section className={styles.rows}>
-          <h3>Money from the last race</h3>
-          <MoneyLines
-            money={last.money}
-            balance={last.balance}
-            now={save.balance}
-          />
-        </section>
+        <div className={styles.rows}>
+          <Card title="Money from the last race">
+            <MoneyLines
+              money={last.money}
+              balance={last.balance}
+              now={save.balance}
+            />
+          </Card>
+        </div>
       )}
     </>
   );
@@ -408,7 +453,10 @@ export function SeasonCampus({
             />
           )}
           {carPage === "parts" && (
-            <PartsPanel save={save} onDevelop={onDevelop} />
+            <>
+              <CarBlueprint save={save} />
+              <PartsPanel save={save} onDevelop={onDevelop} />
+            </>
           )}
           {carPage === "workshop" && facility("development")}
         </>
@@ -475,6 +523,9 @@ export function SeasonCampus({
                 <Rows
                   key={id}
                   title={driver.name}
+                  art={<Helmet id={id} />}
+                  role={DRIVER_TYPES[DRIVER_POOL_TYPES[id]].label}
+                  score={Math.round(overall(driver.ratings))}
                   ratings={ratingList({
                     ...driver.ratings,
                     consistency: trainedConsistency(
@@ -483,7 +534,6 @@ export function SeasonCampus({
                     ),
                   })}
                   rows={[
-                    ["Signed as", DRIVER_TYPES[DRIVER_POOL_TYPES[id]].label],
                     [
                       "Status",
                       contract.status === "number-one" ? "Number one" : "Equal",
@@ -560,7 +610,13 @@ export function SeasonCampus({
         race &&
         `Race ${save.racesCompleted + 1} of ${CALENDAR_2026.length} | ${longDate(race.date, save.season)}`
       }
-      mapArt={race && <RaceArt save={save} />}
+      mapArt={
+        race ? (
+          <RaceArt save={save} />
+        ) : (
+          <SeasonArt place={table.place} teams={table.teams.length} />
+        )
+      }
       mapExtra={
         race ? (
           <>

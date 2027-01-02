@@ -1,4 +1,5 @@
 import type { Driver, MoraleChange, SaveGame } from "@/sim/types";
+import { MoodFace } from "./ui/pieces";
 import styles from "./game.module.css";
 import { signed } from "./rating-changes";
 
@@ -45,7 +46,7 @@ export function MoraleChanges({
           <section key={driverId ?? group}>
             <h3>{name}</h3>
             <p>
-              {score}{" "}
+              <MoodFace score={score} /> {score}{" "}
               <span>
                 {by === 0 ? "no change" : `${signed(by)} in this race`}
               </span>

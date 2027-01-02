@@ -1710,9 +1710,9 @@ span.stintTire {
 .results {
   display: grid;
   gap: 1rem;
-  max-width: 60rem;
+  max-width: 74rem;
   margin-inline: auto;
-  padding: clamp(2rem, 7vh, 4.5rem) 1.25rem 4rem;
+  padding: clamp(1.5rem, 4vh, 3rem) 1.25rem 4rem;
 }
 
 .resultLead {
@@ -1725,27 +1725,6 @@ span.stintTire {
   align-items: center;
   gap: 0.75rem 1.5rem;
   margin-top: 0.5rem;
-}
-
-.settled {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
-  gap: 1.75rem 3rem;
-  margin-top: 1.5rem;
-}
-
-.settled h2 {
-  margin-bottom: 0.6rem;
-  font-size: 1.15rem;
-  font-weight: 650;
-}
-
-.settled p + p {
-  margin-top: 0.6rem;
-}
-
-.settled .settledNext {
-  margin-top: 1.75rem;
 }
 
 .resultHead {

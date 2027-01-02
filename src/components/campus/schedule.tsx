@@ -1,3 +1,4 @@
+import { CIRCUITS } from "@/data/circuits";
 import { CALENDAR_2026 } from "@/data/tracks";
 import { raceDate } from "@/game/race-date";
 import { total } from "@/game/settle";
@@ -32,6 +33,12 @@ export function Schedule({ save }: { save: SaveGame }) {
         return (
           <li key={track.id} data-next={next || undefined}>
             <span>{i + 1}</span>
+            <svg
+              viewBox={`-40 -40 1080 ${CIRCUITS[track.id].height + 80}`}
+              aria-hidden
+            >
+              <polygon points={CIRCUITS[track.id].outline} />
+            </svg>
             <span>
               <strong>{track.grandPrix.replace(" Grand Prix", "")}</strong>
               <span className={styles.scheduleNote}>{track.circuit}</span>
@@ -45,7 +52,9 @@ export function Schedule({ save }: { save: SaveGame }) {
               {race && (
                 <span className={styles.scheduleNote}>
                   {names.get(race.results[0].driverId)} won. Your money:{" "}
-                  {signed(total(race.money))}
+                  <span className={styles.whole}>
+                    {signed(total(race.money))}
+                  </span>
                 </span>
               )}
             </span>
