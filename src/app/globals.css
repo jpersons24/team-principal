@@ -12,6 +12,12 @@
   --on-accent: #140500;
   --light: #d8ecff;
   --warning: #ffc53d;
+  --good: #6fd58a;
+  /* Raised cards on the campus screens. The race screens stay flat. */
+  --card: linear-gradient(#1c232d, #151a22);
+  --lift: inset 0 1px #ffffff14, 0 8px 20px #0000004d;
+  --groove: #323c49;
+  --radius: 8px;
 }
 
 * {
