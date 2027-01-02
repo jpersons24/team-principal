@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { SWAP } from "@/data/staff";
-import { overall } from "@/game/driver-form";
+import { overall as exact } from "@/game/driver-form";
 import {
   payOff,
   stepInOffers,
@@ -8,11 +8,13 @@ import {
   type SwapBlock,
 } from "@/game/driver-swap";
 import { formatMoney } from "@/game/money";
-import type { SaveGame } from "@/sim/types";
+import type { DriverRatings, SaveGame } from "@/sim/types";
 import { Ratings } from "../opening/option-card";
 import { ratingList } from "../opening/steps";
 import { signed } from "../rating-changes";
 import styles from "./team.module.css";
+
+const overall = (ratings: DriverRatings) => Math.round(exact(ratings));
 
 function reason(block: SwapBlock, save: SaveGame, cost: number): string | null {
   switch (block) {

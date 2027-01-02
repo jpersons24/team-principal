@@ -1,14 +1,16 @@
 import { useMemo } from "react";
 import { RESCUE } from "@/data/rescue";
-import { overall } from "@/game/driver-form";
+import { overall as exact } from "@/game/driver-form";
 import { formatMoney } from "@/game/money";
 import { rescueMoney, rescueOffers } from "@/game/rescue";
 import { racesToGo } from "@/game/settle";
-import type { Rescue, RescueTerms, SaveGame } from "@/sim/types";
+import type { DriverRatings, Rescue, RescueTerms, SaveGame } from "@/sim/types";
 import { describeTarget } from "../opening/steps";
 import { Card } from "../ui/pieces";
 import { races } from "./facility-panel";
 import styles from "./team.module.css";
+
+const overall = (ratings: DriverRatings) => Math.round(exact(ratings));
 
 const percent = (share: number) => `${Math.round(share * 100)}%`;
 
@@ -52,9 +54,9 @@ export function RescueDeal({
           this. Three investors would step in. Take one deal to carry on.
         </p>
         <p className={styles.note}>
-          Each one pays {formatMoney(rescueMoney(save))} now, and the bills you
-          cannot pay later. They get it back with {percent(RESCUE.interest)} on
-          top: after each race, everything you have above{" "}
+          Each one pays {formatMoney(rescueMoney(save))} now, and later the
+          bills you cannot pay. They get it back with {percent(RESCUE.interest)}{" "}
+          on top: after each race, everything you have above{" "}
           {formatMoney(RESCUE.float)} goes to them, and the rest comes out of
           your championship payout.
         </p>
