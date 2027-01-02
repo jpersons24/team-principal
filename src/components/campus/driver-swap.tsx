@@ -9,6 +9,8 @@ import {
 } from "@/game/driver-swap";
 import { formatMoney } from "@/game/money";
 import type { DriverRatings, SaveGame } from "@/sim/types";
+import { Helmet } from "../ui/art";
+import { ArtTile } from "../ui/pieces";
 import { Ratings } from "../opening/option-card";
 import { ratingList } from "../opening/steps";
 import { signed } from "../rating-changes";
@@ -54,7 +56,7 @@ export function DriverSwap({
     );
   }
   return (
-    <div>
+    <div className={styles.swap}>
       <button
         type="button"
         className={styles.action}
@@ -79,15 +81,21 @@ export function DriverSwap({
               const { id, name, ratings } = offer.driver;
               const cost = fee + offer.salary;
               const why = swapBlock(save, driverId, offer);
-              const better = overall(ratings) - now;
+              const score = overall(ratings);
+              const better = score - now;
               return (
                 <li key={id}>
+                  <ArtTile>
+                    <Helmet id={id} />
+                  </ArtTile>
                   <div>
                     <strong>{name}</strong>
                     <p>
-                      Overall {overall(ratings)} (
+                      Overall {score} (
                       {better === 0 ? "the same" : signed(better)}),{" "}
-                      {formatMoney(offer.salary)} until the season ends
+                      {offer.salary > 0
+                        ? `${formatMoney(offer.salary)} until the season ends`
+                        : "drives for free until the season ends"}
                     </p>
                     <p className={styles.note}>
                       {formatMoney(cost)} with the pay-off.{" "}

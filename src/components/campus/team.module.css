@@ -14,81 +14,194 @@
   color: var(--text);
 }
 
+/* The engineer's line to their driver. */
+.bond {
+  display: grid;
+  grid-template-columns: 2.75rem minmax(0, 1fr);
+  gap: 0.5rem 0.9rem;
+  align-items: center;
+}
+
+.bond > svg {
+  width: 100%;
+  height: auto;
+}
+
+.bond > :last-child {
+  grid-column: 1 / -1;
+}
+
+.swap {
+  display: grid;
+  justify-items: start;
+  gap: 1rem;
+}
+
+/* People and answers to pick from, each a tray set into its card. */
 .list {
   display: grid;
-  gap: 1rem;
+  gap: 0.75rem;
+  width: 100%;
   padding: 0;
   list-style: none;
 }
 
-.list li {
+.list > li {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 0.75rem 1rem;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0.9rem 1rem;
   align-items: center;
-  padding-top: 1rem;
-  border-top: 1px solid var(--line);
+  overflow: hidden;
+  padding: 0.9rem 1rem;
+  border-radius: var(--radius);
+  background: #0b0f14;
+  box-shadow:
+    inset 0 1px 3px #000000b3,
+    0 1px #ffffff12;
+  animation: deal 320ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.list > li:nth-child(2) {
+  animation-delay: 60ms;
+}
+
+.list > li:nth-child(3) {
+  animation-delay: 120ms;
+}
+
+.list > li:nth-child(n + 4) {
+  animation-delay: 180ms;
+}
+
+@keyframes deal {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+/* A row without a picture, such as an answer. */
+.list > li > div:first-child {
+  grid-column: span 2;
+}
+
+.list > li > span:first-child,
+.news > span:first-child {
+  width: 4rem;
+  min-height: 4rem;
+  padding: 0;
+  place-items: center;
+  border-radius: 6px;
+}
+
+.list > li > span:first-child {
+  align-self: start;
 }
 
 .list strong {
   font-weight: 680;
 }
 
+.list > li > div > strong:first-child {
+  font-size: 1.05rem;
+}
+
+.stack section > .action {
+  margin-top: 1rem;
+}
+
 .wide {
   grid-column: 1 / -1;
 }
 
-.action {
-  padding: 0.55rem 1rem;
-  border: 1px solid var(--line-strong);
+/* A key to press, like the ones in the workshop. */
+.action,
+.deal {
+  min-width: 6.5rem;
+  min-height: 2.75rem;
+  padding: 0 1.1rem;
+  border: 0;
   border-radius: 6px;
-  background: var(--surface-raised);
+  background: linear-gradient(#3d4a5a, #2b3541);
+  box-shadow:
+    inset 0 1px #ffffff2e,
+    0 3px #10151b;
   color: var(--text);
-  font-weight: 650;
+  font-weight: 680;
   cursor: pointer;
 }
 
-.action:hover:not(:disabled) {
-  border-color: var(--accent);
+.action:hover,
+.deal {
+  background: linear-gradient(#ff7440, #f54d12);
+  color: var(--on-accent);
+}
+
+.deal {
+  justify-self: start;
+  box-shadow:
+    inset 0 1px #ffffff59,
+    0 3px #8f2b08;
+}
+
+.deal:hover {
+  background: linear-gradient(#ff8a5c, #ff5a1f);
+}
+
+.action:active,
+.deal:active {
+  box-shadow: inset 0 1px #ffffff2e;
+  transform: translateY(3px);
 }
 
 .action:disabled {
+  background: #ffffff0d;
+  box-shadow: none;
   color: var(--muted);
+  transform: none;
   cursor: not-allowed;
 }
 
+/* What an answer does, as tags. */
 .effects {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.25rem 1rem;
+  gap: 0.4rem;
   padding: 0;
   color: var(--muted);
   font-size: 0.9375rem;
   list-style: none;
 }
 
-.list .effects li {
-  display: list-item;
-  padding: 0;
-  border: 0;
+.effects li {
+  padding: 0.1rem 0.6rem;
+  border-radius: 4px;
+  background: #ffffff12;
+}
+
+.list .effects {
+  margin: 0.4rem 0;
 }
 
 .effects [data-good="true"] {
+  background: color-mix(in srgb, var(--good) 16%, transparent);
   color: var(--good);
 }
 
 .effects [data-good="false"] {
+  background: color-mix(in srgb, var(--warning) 15%, transparent);
   color: var(--warning);
 }
 
-@media (max-width: 40rem) {
-  .list li {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .action {
-    justify-self: start;
-  }
+/* Someone wants a word, on the campus. */
+.news {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 1rem;
+  align-items: center;
+  padding: 0.9rem 1rem;
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--accent) 16%, var(--surface-raised));
 }
 
 .link {
@@ -96,4 +209,37 @@
   padding: 0.35rem 0;
   color: var(--accent-text);
   font-weight: 600;
+}
+
+@media (max-width: 40rem) {
+  /* Over the picture's column, or there is no room for the words. */
+  .list {
+    position: relative;
+    width: calc(100% + 5.25rem);
+    margin-left: -5.25rem;
+  }
+
+  .list > li {
+    grid-template-columns: auto minmax(0, 1fr);
+    padding: 0.8rem;
+  }
+
+  .list > li > span:first-child {
+    width: 3rem;
+    min-height: 3rem;
+  }
+
+  .list > li > .action {
+    grid-column: 1 / -1;
+  }
+
+  .deal {
+    justify-self: stretch;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .list > li {
+    animation: none;
+  }
 }

@@ -3,7 +3,8 @@ import { canAnswer, openMessage } from "@/game/events";
 import type { EventEffects, InboxMessage, SaveGame } from "@/sim/types";
 import { signed as signedMoney } from "../money-lines";
 import { signed } from "../rating-changes";
-import { Card } from "../ui/pieces";
+import { Portrait } from "../ui/art";
+import { ArtTile, ProfileCard } from "../ui/pieces";
 import { races } from "./facility-panel";
 import styles from "./team.module.css";
 
@@ -72,7 +73,12 @@ function Open({
   onAnswer: (choice: number) => void;
 }) {
   return (
-    <Card title={message.title} aside={message.from} tone="alert">
+    <ProfileCard
+      art={<Portrait name={message.from} />}
+      tone="#8a3a1c"
+      title={message.title}
+      role={message.from}
+    >
       <p>{message.text}</p>
       <ul className={styles.list} aria-label="Your answers">
         {message.choices.map(({ label, effects, risk }, i) => {
@@ -108,7 +114,7 @@ function Open({
         Without an answer before the next race, it will be “
         {message.choices.at(-1)!.label}”.
       </p>
-    </Card>
+    </ProfileCard>
   );
 }
 
@@ -122,14 +128,18 @@ function Answered({
   const { choice, effects, result } = message.answer!;
   const { label } = message.choices[choice];
   return (
-    <Card title={message.title} aside={message.from}>
+    <ProfileCard
+      art={<Portrait name={message.from} />}
+      title={message.title}
+      role={message.from}
+    >
       <p className={styles.note}>
         <strong>{label}.</strong>{" "}
         {message.ignored && "You did not answer in time. "}
         {result}
       </p>
       <Effects save={save} effects={effects} />
-    </Card>
+    </ProfileCard>
   );
 }
 
@@ -181,12 +191,17 @@ export function InboxNews({
   const message = openMessage(save);
   if (!message) return null;
   return (
-    <section>
-      <h3>Message From {message.from}</h3>
-      <p>{message.title}</p>
-      <a href="#hq" className={styles.link} onClick={onOpen}>
-        Read it and answer
-      </a>
+    <section className={styles.news}>
+      <ArtTile tone="#8a3a1c">
+        <Portrait name={message.from} />
+      </ArtTile>
+      <div>
+        <h3>Message From {message.from}</h3>
+        <p>{message.title}</p>
+        <a href="#hq" className={styles.link} onClick={onOpen}>
+          Read it and answer
+        </a>
+      </div>
     </section>
   );
 }
