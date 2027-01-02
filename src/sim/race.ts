@@ -43,6 +43,7 @@ import {
   TRAFFIC_LAPS,
   usualTraffic,
 } from "./traffic.ts";
+import { tuning } from "./tuning.ts";
 import type {
   Compound,
   Pace,
@@ -79,11 +80,17 @@ const STREAM = {
   gamble: 15,
 } as const;
 
-const PACE_TIME: Record<Pace, number> = {
-  push: -0.3,
-  hold: 0,
-  save: 0.5,
-  defend: 0.1,
+const paceTime = (pace: Pace): number => {
+  switch (pace) {
+    case "push":
+      return -tuning.pushGain;
+    case "hold":
+      return 0;
+    case "save":
+      return tuning.saveCost;
+    case "defend":
+      return 0.1;
+  }
 };
 const PACE_RISK: Record<Pace, number> = {
   push: 1.7,
@@ -91,10 +98,6 @@ const PACE_RISK: Record<Pace, number> = {
   save: 0.6,
   defend: 1.2,
 };
-/** The share of the usual time a trip through the pits costs then. */
-const CHEAP_STOP = 0.5;
-/** The share of mistakes that end in a crash, where the track is all walls. */
-const CRASH_SHARE = 0.35;
 /** How much of a rival's chance to pass is left against a defending driver. */
 const DEFENDED = 0.25;
 
@@ -128,7 +131,9 @@ const INCIDENT_KINDS: IncidentKind[] = [
 ];
 
 function noise(entry: RaceEntry): number {
-  return 0.12 + (100 - entry.driver.ratings.consistency) * 0.006;
+  return (
+    (0.12 + (100 - entry.driver.ratings.consistency) * 0.006) * tuning.lapNoise
+  );
 }
 
 /** Both cars of a team get the same forecast, from the same strategist. */
@@ -319,7 +324,7 @@ export function createRace(setup: RaceSetup): RaceState {
       position: 0,
       totalTime: 0,
       lapsCompleted: 0,
-      form: gaussian(rngFor(seed, STREAM.form, index)) * 0.22,
+      form: gaussian(rngFor(seed, STREAM.form, index)) * tuning.dayForm,
       compound,
       tireAge: 0,
       tireWear: 0,
@@ -823,7 +828,7 @@ function pitStop(state: RaceState, car: RaceCar, safetyCar: boolean): number {
   const { seed, track } = state.setup;
   const rng = rngFor(seed, STREAM.pitStop, car.index, state.lap);
   const weakness = 100 - car.entry.pitCrew;
-  const error = rng() < 0.015 + weakness * 0.0012;
+  const error = rng() < (0.015 + weakness * 0.0012) * tuning.slowStops;
   const lapsLeft = track.laps - state.lap;
   const fixing = car.repairAsked || isWorthwhile(car.wounds, lapsLeft);
   const repairTime = fixing ? possibleRepair(car.wounds).seconds : 0;
@@ -833,7 +838,8 @@ function pitStop(state: RaceState, car: RaceCar, safetyCar: boolean): number {
     Math.abs(gaussian(rng)) * 0.3 +
     (error ? 3 + rng() * 9 : 0) +
     repairTime;
-  const timeLost = track.pitLoss * (safetyCar ? CHEAP_STOP : 1) + stopTime;
+  const timeLost =
+    track.pitLoss * (safetyCar ? tuning.cheapStop : 1) + stopTime;
   const to = chooseTires(state, car);
 
   state.pitStops.push({
@@ -883,7 +889,8 @@ function rollEvents(state: RaceState, car: RaceCar): number {
 
   const breakdownChance =
     ((0.015 + (100 - entry.car.reliability) * 0.003) / track.laps) *
-      PACE_RISK[car.pace] +
+      PACE_RISK[car.pace] *
+      tuning.breakdowns +
     car.failureChance;
   if (failure < breakdownChance) {
     if (severity < 0.5 || car.failureChance > 0) {
@@ -912,15 +919,16 @@ function rollEvents(state: RaceState, car: RaceCar): number {
     PACE_RISK[car.pace] *
     (1 + wetness * 4 + (onWrongTires ? 5 : 0)) *
     (state.lap === 1 ? 5 : 1) *
-    (isLow(entry.morale) ? 1.3 : 1);
+    (isLow(entry.morale) ? 1.3 : 1) *
+    tuning.mistakes;
   if (mistake < mistakeChance) {
     const cause = MISTAKES[state.lap === 1 ? 0 : 1];
-    if (outcome < track.safetyCarChance * CRASH_SHARE) {
+    if (outcome < track.safetyCarChance * tuning.crashShare) {
       addIncident(state, "crash", [car], cause);
       retire(car, "Crash");
       return track.baseLap * 0.5;
     }
-    if (outcome < 0.25 + track.safetyCarChance * CRASH_SHARE) {
+    if (outcome < 0.25 + track.safetyCarChance * tuning.crashShare) {
       return damageCar(state, car, cause, size);
     }
     const lost = 3 + size * 9;
@@ -928,7 +936,8 @@ function rollEvents(state: RaceState, car: RaceCar): number {
     return lost;
   }
 
-  const punctureChance = 0.00025 + Math.max(0, car.tireWear - 0.85) * 0.01;
+  const punctureChance =
+    (0.00025 + Math.max(0, car.tireWear - 0.85) * 0.01) * tuning.punctures;
   if (!car.puncture && puncture < punctureChance) {
     car.puncture = true;
     const lost = 6 + size * 12;
@@ -992,7 +1001,7 @@ function racingLap(
         compoundPenalty(car.compound, wetness) +
         wetness * 9 +
         (track.laps - state.lap) * 0.05) +
-    PACE_TIME[car.pace] +
+    paceTime(car.pace) +
     car.form +
     car.damage +
     gaussian(rng) * noise(car.entry) * (1 + wetness);
@@ -1166,7 +1175,8 @@ function holdOrder(state: RaceState, outcomes: LapOutcome[]): LapOutcome[] {
     const { id } = outcome.car.entry.driver;
     const i = state.pitStops.findLastIndex((s) => s.driverId === id);
     const stop = state.pitStops[i];
-    const timeLost = state.setup.track.pitLoss * CHEAP_STOP + stop.stopTime;
+    const timeLost =
+      state.setup.track.pitLoss * tuning.cheapStop + stop.stopTime;
     outcome.time += timeLost - stop.timeLost;
     outcome.pit = timeLost;
     state.pitStops[i] = { ...stop, timeLost };
@@ -1255,7 +1265,8 @@ function reviewStrategy(
       // Slicks that are too early on a drying track soon come good.
       if (best !== "dry") surface = nextWetness(surface, rain);
     }
-    const cost = track.pitLoss * (state.safetyCarLaps > 0 ? CHEAP_STOP : 1) + 4;
+    const cost =
+      track.pitLoss * (state.safetyCarLaps > 0 ? tuning.cheapStop : 1) + 4;
     const notices =
       rngFor(seed, STREAM.reaction, car.index, state.lap)() <
       0.25 + car.entry.strategist / 180;

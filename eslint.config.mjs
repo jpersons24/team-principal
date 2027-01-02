@@ -9,7 +9,7 @@ const eslintConfig = defineConfig([
   prettier,
   {
     // Rules and simulation stay pure so games can be replayed and tested.
-    files: ["src/game/**/*.ts", "src/sim/**/*.ts"],
+    files: ["src/game/**/*.ts", "src/lab/**/*.ts", "src/sim/**/*.ts"],
     rules: {
       "no-restricted-imports": [
         "error",

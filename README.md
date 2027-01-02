@@ -30,6 +30,24 @@ Then open http://localhost:3000.
 - `--race 10` shows one race in detail
 - `--stats 20` runs 20 seasons and prints averages, for checking the balance
 
+## Simulation lab
+
+The lab runs races or whole seasons in bulk, in the browser, to see what a change
+to the game's numbers does. Open http://localhost:3000/lab while `npm run dev`
+runs, or the lab address below. Pick how much to run, change any setting and
+press Run. It can play today's game with the same seeds next to it, so that what
+differs comes mostly from the settings and less from luck.
+
+Nothing in the lab changes the game. To keep a setting, change it in the code:
+
+- pace, tires, trouble and rival development are in `GAME_TUNING` in
+  `src/sim/tuning.ts`
+- teams, drivers and circuits are in `src/data`
+
+The page only exists where `NEXT_PUBLIC_ENABLE_LAB` is `1`, which Vercel sets for
+everything but production, and on your own machine with `npm run dev`. The live
+site answers with "not found".
+
 ## Put it online
 
 The site runs on [Vercel](https://vercel.com), which builds it straight from
@@ -50,6 +68,7 @@ After that, Vercel builds each branch to its own address:
 | Production  | `main`       | https://team-principal.vercel.app           | Anyone            |
 | Staging     | `staging`    | https://team-principal-staging.vercel.app   | Vercel login only |
 | Preview     | Pull request | A new one per branch, linked on the request | Vercel login only |
+| Lab         | `staging`    | https://team-principal-lab.vercel.app       | Vercel login only |
 
 Saves belong to the browser and the address, so each environment has its own.
 
@@ -76,6 +95,7 @@ If a release goes wrong, open the last good deployment in Vercel and choose
 | `src/app`        | Pages                                                   |
 | `src/components` | Shared interface pieces                                 |
 | `src/sim`        | The simulation: plain TypeScript, no React, seeded only |
+| `src/lab`        | The simulation lab: settings, bulk runs and statistics  |
 | `src/game`       | Game rules: offers, budget and the opening checklist    |
 | `src/data`       | Teams, drivers, calendar and all prices                 |
 | `src/db`         | Supabase login and saves                                |
