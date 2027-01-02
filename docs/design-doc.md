@@ -323,7 +323,7 @@ Every score runs from 0 to 100, and the player sees both the number and its colo
 
 When the player goes to a race, the campus map gives way to a 2D animated track with a moving dot for each car. The race runs faster than real time, and the player manages it from the pit wall.
 
-A race takes about ten minutes to play at normal game speed, with 2× and 3× for less and 0.5× for more time to think.
+A race takes about ten minutes to play at normal game speed, with 2× and 3× for less and 0.5× for more time to think. Once both of the player's cars are out, the rest of the race is simulated at once and the results come up.
 
 ### Before the race
 
