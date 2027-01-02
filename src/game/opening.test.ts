@@ -77,7 +77,8 @@ describe("budget", () => {
       const cheap = budget(...pick(seed, 0));
       const middle = budget(...pick(seed, 0.5));
       const dear = budget(...pick(seed, 1));
-      expect(cheap.racesFunded).toBe(CALENDAR_2026.length);
+      // Nearly the whole season, before any prize money.
+      expect(cheap.racesFunded).toBeGreaterThan(CALENDAR_2026.length - 3);
       expect(middle.racesFunded).toBeGreaterThan(8);
       expect(middle.racesFunded).toBeLessThan(CALENDAR_2026.length);
       expect(dear.racesFunded).toBeLessThan(5);
