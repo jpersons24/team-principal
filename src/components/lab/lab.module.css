@@ -608,3 +608,159 @@
     visibility: hidden;
   }
 }
+
+/* Several values of one setting */
+
+.sweep {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.75rem 1rem;
+}
+
+.sweep select {
+  max-width: 20rem;
+}
+
+.sweep .note {
+  padding-bottom: 0.6rem;
+}
+
+/* Line chart */
+
+.table caption:not(.hidden) {
+  padding-bottom: 0.35rem;
+  font-weight: 650;
+  text-align: left;
+}
+
+.lines {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.6rem;
+  margin: 1.5rem 0 1.5rem;
+}
+
+.lineAxis {
+  position: relative;
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.lineAxis b {
+  font-weight: inherit;
+  visibility: hidden;
+}
+
+.lineAxis span {
+  position: absolute;
+  right: 0;
+  translate: 0 50%;
+  white-space: nowrap;
+}
+
+.linePlot {
+  position: relative;
+  height: 12rem;
+}
+
+.grid {
+  position: absolute;
+  width: 100%;
+  height: 1px;
+  background: var(--line);
+}
+
+.grid[data-zero] {
+  background: var(--line-strong);
+}
+
+.linePlot svg {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.linePlot polyline {
+  fill: none;
+  stroke: var(--series);
+  stroke-width: 2px;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.linePlot ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.linePlot li {
+  position: absolute;
+  height: 100%;
+}
+
+.linePlot li:hover::before,
+.linePlot li:focus-visible::before {
+  content: "";
+  position: absolute;
+  left: var(--at);
+  width: 1px;
+  height: 100%;
+  background: var(--line-strong);
+}
+
+.dot,
+.range {
+  position: absolute;
+  left: var(--at);
+  background: var(--series);
+}
+
+.dot {
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  box-sizing: content-box;
+  translate: -50% 50%;
+}
+
+.range {
+  width: 2px;
+  opacity: 0.55;
+  translate: -50%;
+}
+
+.lineTick {
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  left: var(--at);
+  color: var(--muted);
+  font-size: 0.75rem;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  translate: -50%;
+}
+
+.linePlot .tooltip {
+  bottom: calc(100% - 2rem);
+  left: var(--at);
+}
+
+.linePlot li[data-side="left"] .tooltip {
+  translate: 0.75rem;
+}
+
+.linePlot li[data-side="right"] .tooltip {
+  translate: calc(-100% - 0.75rem);
+}
+
+.linePlot li:hover .tooltip,
+.linePlot li:focus-visible .tooltip {
+  display: grid;
+}

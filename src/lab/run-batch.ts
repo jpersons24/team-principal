@@ -1,9 +1,9 @@
-import type { Batch, LabSettings } from "./settings.ts";
+import type { Batch, LabSettings, Mode } from "./settings.ts";
 import type { Sample } from "./stats.ts";
 import type { Job, JobResult } from "./worker.ts";
 
-/** Samples in one job: about a third of a second of work. */
-const JOB_SIZE = { races: 20, seasons: 1 };
+/** Samples in one job: about a third of a second of work, or one full game. */
+const JOB_SIZE: Record<Mode, number> = { races: 20, seasons: 1, games: 1 };
 
 const createWorker = () =>
   new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });

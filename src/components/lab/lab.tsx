@@ -5,46 +5,47 @@ import { CALENDAR_2026 } from "@/data/tracks";
 import {
   addRun,
   deleteRun,
+  MOST_RUNS,
   renameRun,
   useDraft,
   useRuns,
   writeDraft,
   type LabDraft,
-  type LabRun,
 } from "@/db/local-lab";
-import { runBatch } from "@/lab/run-batch";
 import {
   cleanBatch,
   describeChanges,
   gameSettings,
+  cleanSweep,
   LARGEST_SEED,
   MOST,
+  MOST_SEASONS,
+  MOST_STEPS,
   sameBatch,
+  settingsFor,
+  sweepSettings,
+  sweepValues,
+  usualSweep,
+  withUnit,
   type Batch,
   type LabSettings,
   type Mode,
+  type Sweep,
 } from "@/lab/settings";
-import { combine, metricsOf } from "@/lab/stats";
+import { metricsOf } from "@/lab/stats";
 import styles from "./lab.module.css";
 import { NumberField } from "./number-field";
-import { Results, type KeptSamples } from "./results";
+import { runQueue, singleQueue, sweepQueue, type Progress } from "./queue";
+import { Results, sizeOf, type KeptSamples } from "./results";
 import { SettingsPanel } from "./settings-panel";
+import { SweepResults } from "./sweep-results";
 
-const GAME_NAME = "Today’s game";
-
-function nameFor(settings: LabSettings): string {
-  const [first, ...rest] = describeChanges(settings);
-  if (!first) return GAME_NAME;
-  const short = first.replace(/ \(was .*\)$/, "");
-  return rest.length > 0 ? `${short}, and ${rest.length} more` : short;
-}
-
-interface Progress {
-  name: string;
-  done: number;
-  total: number;
-  secondsLeft: number | null;
-}
+/** Enough to say something, and done in a minute or so. */
+const USUAL_COUNT: Record<Mode, number> = {
+  races: 500,
+  seasons: 25,
+  games: 25,
+};
 
 export function Lab() {
   const draft = useDraft();
@@ -62,20 +63,42 @@ export function Lab() {
   if (draft === undefined || runs === undefined) {
     return <main className={styles.lab} aria-busy />;
   }
-  const { settings, batch }: LabDraft = draft ?? {
+  const {
+    settings: chosen,
+    batch,
+    sweep,
+  }: LabDraft = draft ?? {
     settings: gameSettings(),
     batch: cleanBatch(null),
+    sweep: null,
   };
+  const settings = settingsFor(batch.mode, chosen);
   const list = runs ?? [];
   const shown = list.find((r) => r.id === shownId) ?? list[0] ?? null;
   const other =
     list.find((r) => r.id === otherId && r.id !== shown?.id) ?? null;
   const changes = describeChanges(settings);
 
-  const setBatch = (part: Partial<Batch>) =>
-    writeDraft({ settings, batch: cleanBatch({ ...batch, ...part }) });
+  const sweepable = sweepSettings(batch.mode);
+  const swept = sweepable.find((s) => s.id === sweep?.setting);
+  const values = sweep && swept ? sweepValues(sweep, swept.step) : [];
+  const together = shown?.sweep
+    ? list.filter((r) => r.sweep?.id === shown.sweep!.id)
+    : [];
+
+  const setBatch = (part: Partial<Batch>) => {
+    const next = cleanBatch({ ...batch, ...part });
+    writeDraft({
+      settings: chosen,
+      batch: next,
+      sweep: cleanSweep(sweep, next.mode),
+    });
+  };
+  // All choices are kept, also those for another kind of run.
   const setSettings = (next: LabSettings) =>
-    writeDraft({ settings: next, batch });
+    writeDraft({ settings: next, batch, sweep });
+  const setSweep = (next: Sweep | null) =>
+    writeDraft({ settings: chosen, batch, sweep: next });
 
   async function start() {
     if (running.current) return;
@@ -91,41 +114,28 @@ export function Lab() {
           sameBatch(r.batch, batch) &&
           describeChanges(r.settings).length === 0,
       )?.id ?? null;
-    const needsGame = withGame && changes.length > 0 && !compared;
-    const queue = [...(needsGame ? [gameSettings()] : []), settings];
-    const total = queue.length * batch.count;
-    const began = performance.now();
+    const isSweep = sweep !== null && swept !== undefined;
+    const queue = isSweep
+      ? sweepQueue(swept, values, settings)
+      : singleQueue(settings, withGame && !compared);
 
     try {
-      for (const [i, next] of queue.entries()) {
-        const name = nameFor(next);
-        const from = performance.now();
-        const report = (done: number) => {
-          const all = i * batch.count + done;
-          const passed = (performance.now() - began) / 1000;
-          const secondsLeft = all > 0 ? (passed / all) * (total - all) : null;
-          setProgress({ name, done: all, total, secondsLeft });
-        };
-        report(0);
-        const samples = await runBatch(next, batch, report, abort.signal);
-        const run: LabRun = {
-          id: crypto.randomUUID(),
-          name,
-          at: Date.now(),
-          seconds: (performance.now() - from) / 1000,
-          settings: next,
-          batch,
-          summary: combine(samples),
-        };
-        addRun(run);
-        setKept((all) => ({ ...all, [run.id]: metricsOf(samples) }));
-        if (i < queue.length - 1) {
-          compared = run.id;
-          continue;
-        }
-        setShownId(run.id);
-        setOtherId(changes.length > 0 ? compared : null);
-      }
+      await runQueue(
+        queue,
+        batch,
+        abort.signal,
+        setProgress,
+        (run, samples) => {
+          addRun(run);
+          setKept((all) => ({ ...all, [run.id]: metricsOf(samples) }));
+          if (isSweep || run.settings === settings) {
+            setShownId(run.id);
+            setOtherId(isSweep || changes.length === 0 ? null : compared);
+          } else {
+            compared = run.id;
+          }
+        },
+      );
     } catch (error) {
       if (!abort.signal.aborted) {
         setProblem(error instanceof Error ? error.message : String(error));
@@ -159,11 +169,12 @@ export function Lab() {
             value={batch.mode}
             onChange={(event) => {
               const mode = event.target.value as Mode;
-              setBatch({ mode, count: mode === "races" ? 500 : 25 });
+              setBatch({ mode, count: USUAL_COUNT[mode], seasons: 5 });
             }}
           >
             <option value="seasons">Seasons</option>
             <option value="races">Single races</option>
+            <option value="games">Full games</option>
           </select>
         </label>
         <label>
@@ -176,6 +187,18 @@ export function Lab() {
             onChange={(count) => setBatch({ count })}
           />
         </label>
+        {batch.mode === "games" && (
+          <label>
+            Seasons in each
+            <NumberField
+              value={batch.seasons}
+              min={1}
+              max={MOST_SEASONS}
+              step={1}
+              onChange={(seasons) => setBatch({ seasons })}
+            />
+          </label>
+        )}
         {batch.mode === "races" && (
           <label>
             Circuit
@@ -213,14 +236,16 @@ export function Lab() {
         >
           New seed
         </button>
-        <label className={styles.check}>
-          <input
-            type="checkbox"
-            checked={withGame}
-            onChange={(event) => setWithGame(event.target.checked)}
-          />
-          Compare with today’s game
-        </label>
+        {!swept && (
+          <label className={styles.check}>
+            <input
+              type="checkbox"
+              checked={withGame}
+              onChange={(event) => setWithGame(event.target.checked)}
+            />
+            Compare with today’s game
+          </label>
+        )}
         {/* The keys stop a click on Cancel from submitting the form. */}
         {progress ? (
           <button
@@ -233,10 +258,59 @@ export function Lab() {
           </button>
         ) : (
           <button key="run" type="submit" className={styles.primary}>
-            Run {batch.count.toLocaleString("en-US")}{" "}
+            Run {swept && `${values.length} × `}
+            {batch.count.toLocaleString("en-US")}{" "}
             {batch.count === 1 ? batch.mode.slice(0, -1) : batch.mode}
           </button>
         )}
+        <div className={styles.sweep}>
+          <label>
+            Try several values of
+            <select
+              value={sweep?.setting ?? ""}
+              onChange={(event) =>
+                setSweep(usualSweep(batch.mode, event.target.value))
+              }
+            >
+              <option value="">Nothing, run once</option>
+              {sweepable.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          {sweep && swept && (
+            <>
+              {(["from", "to"] as const).map((end) => (
+                <label key={end}>
+                  {end === "from" ? "From" : "To"}
+                  <NumberField
+                    value={sweep[end]}
+                    min={swept.min}
+                    max={swept.max}
+                    step={swept.step}
+                    onChange={(value) => setSweep({ ...sweep, [end]: value })}
+                  />
+                </label>
+              ))}
+              <label>
+                Values
+                <NumberField
+                  value={sweep.steps}
+                  min={2}
+                  max={MOST_STEPS}
+                  step={1}
+                  onChange={(steps) => setSweep({ ...sweep, steps })}
+                />
+              </label>
+              <p className={styles.note}>
+                {values.map((v) => withUnit(v, swept.unit)).join(", ")} (today{" "}
+                {withUnit(swept.game, swept.unit)})
+              </p>
+            </>
+          )}
+        </div>
       </form>
 
       {progress && (
@@ -272,10 +346,24 @@ export function Lab() {
               </button>
             )}
           </header>
-          <SettingsPanel settings={settings} onChange={setSettings} />
+          <SettingsPanel
+            mode={batch.mode}
+            settings={chosen}
+            onChange={setSettings}
+          />
         </section>
 
         <div className={styles.output}>
+          {shown && together.length > 1 && (
+            <SweepResults
+              runs={together}
+              shown={shown}
+              onShow={(id) => {
+                setShownId(id);
+                setOtherId(null);
+              }}
+            />
+          )}
           {shown ? (
             <Results
               run={shown}
@@ -294,7 +382,7 @@ export function Lab() {
             <section aria-labelledby="runs-title" className={styles.runs}>
               <h2 id="runs-title">Earlier runs</h2>
               <p className={styles.note}>
-                The last 30 are kept in this browser.
+                The last {MOST_RUNS} are kept in this browser.
               </p>
               <ul>
                 {list.map((run) => (
@@ -308,11 +396,7 @@ export function Lab() {
                       }
                     />
                     <span className={styles.note}>
-                      {run.batch.count.toLocaleString("en-US")}{" "}
-                      {run.batch.count === 1
-                        ? run.batch.mode.slice(0, -1)
-                        : run.batch.mode}
-                      , {new Date(run.at).toLocaleString()}
+                      {sizeOf(run.batch)}, {new Date(run.at).toLocaleString()}
                     </span>
                     <span className={styles.runActions}>
                       <button
@@ -330,6 +414,7 @@ export function Lab() {
                           writeDraft({
                             settings: run.settings,
                             batch: run.batch,
+                            sweep: null,
                           })
                         }
                       >

@@ -3,6 +3,7 @@ import { FACILITY_LIST } from "../data/facilities.ts";
 import { CALENDAR_2026 } from "../data/tracks.ts";
 import { paceDeficit } from "../sim/race-pace.ts";
 import { simulateRace } from "../sim/race.ts";
+import type { RaceReport, RaceSetup } from "../sim/race-types.ts";
 import type {
   CarPart,
   CarRatings,
@@ -44,7 +45,7 @@ import {
   winterOffers,
 } from "./winter.ts";
 
-// Plays whole games without a person, to measure the balance. Only
+// Plays whole games without a person, to measure the balance. Only the lab,
 // `npm run season` and the tests use this: nothing in the game itself should.
 
 const MILLION = 1_000_000;
@@ -124,6 +125,8 @@ export interface SeasonResult {
 export interface GameResult {
   seed: number;
   seasons: SeasonResult[];
+  /** Ran out of money, which can also be after the last season asked for. */
+  ended: boolean;
 }
 
 // Signing everyone
@@ -385,6 +388,8 @@ const signSponsors = (save: SaveGame, policy: Policy): SaveGame =>
 
 // Seasons
 
+type RunRace = (setup: RaceSetup) => RaceReport;
+
 const ownTeam = (save: SaveGame) =>
   save.teams.find((t) => t.id === save.playerTeamId)!;
 
@@ -399,6 +404,7 @@ function carGap(save: SaveGame): number {
 function playSeason(
   { save: start, flows: signing }: Signed,
   policy: Policy,
+  runRace: RunRace,
 ): { save: SaveGame; result: SeasonResult } {
   const flows = { ...signing };
   let save = start;
@@ -415,7 +421,7 @@ function playSeason(
     act("facilities", buyUpgrade);
     act("parts", buyPart);
     act("training", train);
-    save = settleRace(save, simulateRace(nextRace(save)!));
+    save = settleRace(save, runRace(nextRace(save)!));
     const { money } = save.races.at(-1)!;
     const sum = (test: (line: MoneyLine) => boolean) =>
       total(money.filter(test));
@@ -448,14 +454,18 @@ export function playGame(
   seed: number,
   policy: Policy,
   seasons: number,
+  /** For a team that does not just follow the advice. */
+  runRace: RunRace = simulateRace,
 ): GameResult {
   const results: SeasonResult[] = [];
+  let ended = false;
   try {
     let signed = openGame(seed, policy);
     while (results.length < seasons) {
-      const { save, result } = playSeason(signed, policy);
+      const { save, result } = playSeason(signed, policy, runRace);
       results.push(result);
-      if (save.ended) break;
+      ended = save.ended === true;
+      if (ended) break;
       if (results.length < seasons) signed = playWinter(save, policy);
     }
   } catch (error) {
@@ -466,7 +476,7 @@ export function playGame(
       { cause: error },
     );
   }
-  return { seed, seasons: results };
+  return { seed, seasons: results, ended };
 }
 
 // Averages

@@ -1,5 +1,7 @@
 import type { RaceReport, RaceSetup } from "../sim/race-types.ts";
 import { plansFor, simulateRace } from "../sim/race.ts";
+import { playGame, POLICIES } from "../game/autoplay.ts";
+import { withPrices } from "../game/prices.ts";
 import { createEntries, raceSeed, simulateSeason } from "../sim/season.ts";
 import { withTuning } from "../sim/tuning.ts";
 import {
@@ -8,9 +10,9 @@ import {
   type Batch,
   type LabSettings,
 } from "./settings.ts";
-import { summarize, type Sample } from "./stats.ts";
+import { digest, summarize, type Digest, type Sample } from "./stats.ts";
 
-// A batch is split into samples: one race, or one whole season. Each depends
+// A batch is split into samples: one race, one whole season or one full game. Each depends
 // only on its number, so they can run in any order and on any thread.
 
 /** Runs the player's cars the way the settings say, and follows all advice. */
@@ -47,7 +49,32 @@ export function simulateSamples(
   const runRace = runnerFor(settings);
   const fixed = calendar.findIndex((t) => t.id === batch.trackId);
 
-  const runSample = (i: number): RaceReport[] => {
+  /** A full game goes by its own teams, but on the circuits of the settings. */
+  const playSample = (i: number): Sample => {
+    const races: Digest[] = [];
+    const game = playGame(
+      batch.seed + i,
+      POLICIES[settings.policy],
+      batch.seasons,
+      (setup) => {
+        const track = calendar.find((t) => t.id === setup.track.id)!;
+        const report = runRace({ ...setup, track });
+        races.push(digest(report));
+        return report;
+      },
+    );
+    const perSeason = game.seasons.map((_, n) =>
+      races.slice(n * calendar.length, (n + 1) * calendar.length),
+    );
+    return summarize(perSeason, batch, game);
+  };
+
+  const runSample = (i: number): Sample => {
+    if (batch.mode === "games") return playSample(i);
+    return summarize([raceSample(i).map(digest)], batch);
+  };
+
+  const raceSample = (i: number): RaceReport[] => {
     if (batch.mode === "seasons") {
       return simulateSeason({
         seed: batch.seed + i,
@@ -71,8 +98,8 @@ export function simulateSamples(
   };
 
   return withTuning(settings.tuning, () =>
-    Array.from({ length: to - from }, (_, n) =>
-      summarize(runSample(from + n), batch.mode),
+    withPrices(settings.prices, () =>
+      Array.from({ length: to - from }, (_, n) => runSample(from + n)),
     ),
   );
 }
