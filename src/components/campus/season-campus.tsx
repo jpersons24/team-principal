@@ -58,7 +58,7 @@ import { CrewTraining, StaffPanel } from "./staff-panel";
 import { SponsorNews, SponsorPanel } from "./sponsor-panel";
 import { TrainingPanel } from "./training-panel";
 import { Standings } from "../standings";
-import { Helmet } from "../ui/art";
+import { Helmet, Portrait } from "../ui/art";
 import { Card, Figures, MoodFace, ProfileCard } from "../ui/pieces";
 import { BalanceChart } from "./balance-chart";
 import { WinterWarning } from "./winter-warning";
@@ -105,6 +105,7 @@ function Rows({
   art,
   role,
   score,
+  scoreLabel,
   ratings,
   rows = [],
   mood,
@@ -116,6 +117,7 @@ function Rows({
   /** What they do, and how good they are at it overall. */
   role?: string;
   score?: number;
+  scoreLabel?: string;
   ratings?: [string, number][];
   rows?: [string, string][];
   mood?: MoodInfo;
@@ -141,7 +143,13 @@ function Rows({
   return (
     <div className={styles.rows}>
       {art && title ? (
-        <ProfileCard art={art} title={title} role={role} score={score}>
+        <ProfileCard
+          art={art}
+          title={title}
+          role={role}
+          score={score}
+          scoreLabel={scoreLabel}
+        >
           {body}
         </ProfileCard>
       ) : (
@@ -495,8 +503,11 @@ export function SeasonCampus({
       body: (
         <>
           <Rows
-            title={`${save.technicalDirector.name}, technical director`}
-            ratings={[["Skill", save.technicalDirector.skill]]}
+            art={<Portrait name={save.technicalDirector.name} />}
+            title={save.technicalDirector.name}
+            role="Technical director"
+            score={save.technicalDirector.skill}
+            scoreLabel="Skill"
             rows={[
               ["Temperament", save.technicalDirector.temperament],
               [

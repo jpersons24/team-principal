@@ -16,9 +16,10 @@
 
   position: relative;
   display: grid;
-  place-items: center;
+  place-items: start center;
   width: 7.5rem;
   min-height: 7.5rem;
+  padding-top: 1rem;
   overflow: hidden;
   background:
     linear-gradient(
@@ -80,6 +81,10 @@
   font-weight: 680;
   font-stretch: 110%;
   line-height: 1.25;
+}
+
+.cardHead > span {
+  flex: none;
 }
 
 .cardHead > span,
@@ -231,9 +236,7 @@
   }
 
   .tile {
-    place-items: start center;
     width: 5rem;
-    padding-top: 2.25rem;
   }
 
   .profileBody,

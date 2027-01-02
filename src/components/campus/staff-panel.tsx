@@ -21,8 +21,8 @@ import { racesToGo } from "@/game/settle";
 import type { SaveGame, StaffRole } from "@/sim/types";
 import { signed as signedMoney } from "../money-lines";
 import { signed } from "../rating-changes";
-import { Portrait } from "../ui/art";
-import { Card, Figures, Meter, ProfileCard } from "../ui/pieces";
+import { Helmet, Portrait } from "../ui/art";
+import { ArtTile, Card, Figures, Meter, ProfileCard } from "../ui/pieces";
 import { races } from "./facility-panel";
 import styles from "./team.module.css";
 
@@ -45,7 +45,8 @@ function BondLine({ save, seat }: { save: SaveGame; seat: 0 | 1 }) {
   const bond = bondIn(save, seat);
   const bonus = bondBonus(bond);
   return (
-    <div>
+    <div className={styles.bond}>
+      <Helmet id={driver.id} />
       <p className={styles.note}>
         <strong>
           Works with {driver.name}, bond {Math.round(bond)} of 100.
@@ -82,6 +83,9 @@ function CandidateRow({
   );
   return (
     <li>
+      <ArtTile>
+        <Portrait name={name} headset />
+      </ArtTile>
       <div>
         <strong>{name}</strong>
         <p>

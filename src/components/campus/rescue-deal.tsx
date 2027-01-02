@@ -6,7 +6,8 @@ import { rescueMoney, rescueOffers } from "@/game/rescue";
 import { racesToGo } from "@/game/settle";
 import type { DriverRatings, Rescue, RescueTerms, SaveGame } from "@/sim/types";
 import { describeTarget } from "../opening/steps";
-import { Card } from "../ui/pieces";
+import { Portrait } from "../ui/art";
+import { Card, ProfileCard } from "../ui/pieces";
 import { races } from "./facility-panel";
 import styles from "./team.module.css";
 
@@ -36,6 +37,13 @@ const TITLES: Record<RescueTerms["kind"], string> = {
   driver: "A seat for a friend",
 };
 
+/** The ground behind each investor, so that the deals look apart. */
+const TONES: Record<RescueTerms["kind"], string> = {
+  share: "#2f5d50",
+  target: "#6b3a2a",
+  driver: "#3f3f72",
+};
+
 /** Three ways on for a team without money. One has to be taken to race. */
 export function RescueDeal({
   save,
@@ -62,17 +70,23 @@ export function RescueDeal({
         </p>
       </Card>
       {offers.map(({ investor, terms }) => (
-        <Card key={terms.kind} title={investor} aside={TITLES[terms.kind]}>
+        <ProfileCard
+          key={terms.kind}
+          art={<Portrait name={investor} />}
+          tone={TONES[terms.kind]}
+          title={investor}
+          role={TITLES[terms.kind]}
+        >
           <p>{strings(save, terms)}</p>
           <button
             type="button"
-            className={styles.action}
+            className={styles.deal}
             aria-label={`Take the deal from ${investor}`}
             onClick={() => onAccept(terms.kind)}
           >
             Take this deal
           </button>
-        </Card>
+        </ProfileCard>
       ))}
     </section>
   );

@@ -1085,6 +1085,14 @@
   color: var(--warning);
 }
 
+.risk {
+  margin-top: 1.5rem;
+}
+
+.briefing .risk {
+  margin-top: 0;
+}
+
 /* Facilities */
 
 .facility {
@@ -1607,13 +1615,15 @@
 
   .tabs {
     flex-wrap: nowrap;
+    gap: 0.1rem;
     width: auto;
+    overflow-x: auto;
   }
 
   .tabs button {
     flex: 1 1 auto;
     padding: 0 0.3rem;
-    font-size: 0.9375rem;
+    font-size: 0.875rem;
   }
 
   .shell {
