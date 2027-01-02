@@ -43,9 +43,28 @@ To connect it, once:
    repository. Give Vercel access to it if it is not in the list.
 2. Leave the settings as they are and choose **Deploy**.
 
-After that, every merge to `main` updates the live site, and every pull request
-gets a preview address of its own. Each address has separate saves, as they
-belong to the browser and the address.
+After that, Vercel builds each branch to its own address:
+
+| Environment | Branch       | Address                                     | Who can open it   |
+| ----------- | ------------ | ------------------------------------------- | ----------------- |
+| Production  | `main`       | https://team-principal.vercel.app           | Anyone            |
+| Staging     | `staging`    | https://team-principal-staging.vercel.app   | Vercel login only |
+| Preview     | Pull request | A new one per branch, linked on the request | Vercel login only |
+
+Saves belong to the browser and the address, so each environment has its own.
+
+### Release a change
+
+1. Branch from `staging` and open the pull request against `staging`.
+2. Merge it. Staging updates by itself; play the change there.
+3. When it is good, open a pull request from `staging` to `main` and merge it with
+   a merge commit, not a squash, so the two branches keep the same history. That
+   updates the live site.
+
+For an urgent fix, branch from `main` and merge straight to `main`, then merge
+`main` back into `staging`.
+
+GitHub closes linked issues when the work reaches `main`, not `staging`.
 
 If a release goes wrong, open the last good deployment in Vercel and choose
 **Instant Rollback**.
