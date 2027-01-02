@@ -93,6 +93,28 @@ The page only exists where `NEXT_PUBLIC_ENABLE_LAB` is `1`, which Vercel sets fo
 everything but production, and on your own machine with `npm run dev`. The live
 site answers with "not found".
 
+## Notes on how the game works
+
+`docs/game-notes` explains every rule in the game. The notes take their numbers,
+tables and code links from the code, and are made to be read in Obsidian. To
+write them to a folder there, from an up-to-date `staging`:
+
+```bash
+npm run notes -- "/path/to/vault/Projects/Team Principal"
+```
+
+Notes that you edited in that folder are left alone and listed. Move such edits
+to `docs/game-notes`, then run it again with `--force`.
+
+A test fails when the notes no longer fit the code:
+
+- **A quoted rule or a linked name is gone:** correct the note.
+- **A number has changed:** the note shows the new one by itself. Read whether
+  its words still fit, then run `npm run notes:accept` and commit the result.
+
+Words that quote no code are not checked, so read the note about a rule that you
+change. The top of `scripts/notes/build.ts` lists what a note can hold.
+
 ## Put it online
 
 The site runs on [Vercel](https://vercel.com), which builds it straight from
@@ -135,13 +157,14 @@ If a release goes wrong, open the last good deployment in Vercel and choose
 
 ## Folders
 
-| Folder           | What goes there                                         |
-| ---------------- | ------------------------------------------------------- |
-| `src/app`        | Pages                                                   |
-| `src/components` | Shared interface pieces                                 |
-| `src/sim`        | The simulation: plain TypeScript, no React, seeded only |
-| `src/lab`        | The simulation lab: settings, bulk runs and statistics  |
-| `src/game`       | Game rules: offers, budget and the opening checklist    |
-| `src/data`       | Teams, drivers, calendar and all prices                 |
-| `src/db`         | Supabase login and saves                                |
-| `e2e`            | The browser tests                                       |
+| Folder            | What goes there                                         |
+| ----------------- | ------------------------------------------------------- |
+| `src/app`         | Pages                                                   |
+| `src/components`  | Shared interface pieces                                 |
+| `src/sim`         | The simulation: plain TypeScript, no React, seeded only |
+| `src/lab`         | The simulation lab: settings, bulk runs and statistics  |
+| `src/game`        | Game rules: offers, budget and the opening checklist    |
+| `src/data`        | Teams, drivers, calendar and all prices                 |
+| `src/db`          | Supabase login and saves                                |
+| `docs/game-notes` | The notes on how the game works                         |
+| `e2e`             | The browser tests                                       |
