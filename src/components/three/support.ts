@@ -1,6 +1,6 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useSyncExternalStore, type ComponentType } from "react";
 
 // Whether this device shows the 3D scenes. Everyone else keeps the drawings.
 
@@ -9,9 +9,12 @@ type Answer = {
   show: boolean;
   /** Let it move. */
   moving: boolean;
+  /** Show the drawings, as this device will not show 3D. */
+  drawn: boolean;
 };
 
-const NO: Answer = { show: false, moving: false };
+/** Until the browser has been asked, neither is shown. */
+const UNKNOWN: Answer = { show: false, moving: false, drawn: false };
 const MOVING = "(prefers-reduced-motion: no-preference)";
 
 let answer: Answer | null = null;
@@ -46,7 +49,11 @@ export function strongEnough(): boolean {
 function look(): Answer {
   if (!answer) {
     const show = !slow && strongEnough() && canDraw();
-    answer = { show, moving: show && matchMedia(MOVING).matches };
+    answer = {
+      show,
+      moving: show && matchMedia(MOVING).matches,
+      drawn: !show,
+    };
   }
   return answer;
 }
@@ -71,5 +78,14 @@ export function giveUp3D(): void {
   change();
 }
 
+/** Falls back to the drawings when a scene's code cannot be loaded. */
+export const orDrawn = <Props>(
+  scene: Promise<{ default: ComponentType<Props> }>,
+): Promise<{ default: ComponentType<Props> }> =>
+  scene.catch(() => {
+    giveUp3D();
+    return { default: () => null };
+  });
+
 export const use3D = (): Answer =>
-  useSyncExternalStore(subscribe, look, () => NO);
+  useSyncExternalStore(subscribe, look, () => UNKNOWN);

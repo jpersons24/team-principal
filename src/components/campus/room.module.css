@@ -1,9 +1,11 @@
 .room,
-.drawn,
-.hall {
-  position: relative;
+.picture {
   width: 100%;
   height: 100%;
+}
+
+.room {
+  position: relative;
 }
 
 .hall {
@@ -11,25 +13,21 @@
   inset: 0;
   overflow: clip;
   border-radius: 12px;
+  background: #090b0f;
   box-shadow: 0 20px 50px #0008;
+}
+
+.picture {
   opacity: 0;
   transition: opacity 600ms;
 }
 
-.hall canvas {
+.picture canvas {
   display: block;
 }
 
-.room[data-ready] .hall {
+.room[data-ready] .picture {
   opacity: 1;
-}
-
-.drawn {
-  transition: opacity 400ms;
-}
-
-.room[data-ready] .drawn {
-  opacity: 0;
 }
 
 /* A face over each driver. The scene keeps it in place. */
@@ -49,8 +47,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hall,
-  .drawn,
+  .picture,
   .mood {
     transition: none;
   }
