@@ -40,7 +40,7 @@ At a skill of 60 that is a point every {{= Math.round(1/(staff.STAFF_EXPERIENCE*
 ## The bond between engineer and driver
 Each race together brings an engineer and their driver closer:
 ```text
-bond per race = {{= staff.BOND.perRace}} × (0.5 + feedback ÷ 150)          twice that for a people person
+bond per race = {{= staff.BOND.perRace}} × (0.5 + feedback ÷ 150)          {{= staff.TRAIT_SPEED}} times that for a people person
 ```
 A full bond of 100 is worth {{= staff.BOND.most}} points of engineer skill. With a feedback of 80 it takes about {{= Math.ceil(100/(4*(0.5+80/150)))}} races. It goes back to zero when either of the two is replaced, or when the drivers change cars with each other.
 

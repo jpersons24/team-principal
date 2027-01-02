@@ -453,7 +453,7 @@ export const TABLES: Record<string, () => string> = {
           P(s.bonus),
           `${s.length} races`,
           P(s.share),
-          s.position === 24 ? "any finish" : `top ${s.position}`,
+          s.position === spon.ANY_FINISH ? "any finish" : `top ${s.position}`,
           s.rate,
         ]),
       ),

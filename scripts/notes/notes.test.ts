@@ -3,6 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { buildNotes } from "./build.ts";
+import { unmentioned } from "./coverage.ts";
+import notInNotes from "./not-in-notes.json" with { type: "json" };
 import { writeNotes } from "./write.ts";
 
 const { notes, problems } = buildNotes("staging");
@@ -12,6 +14,21 @@ describe("the notes on how the game works", () => {
     expect(
       problems,
       "Notes in docs/game-notes are out of date. Read them, and correct them.",
+    ).toEqual([]);
+  });
+
+  it("mention every rule and setting", async () => {
+    const missing = await unmentioned();
+    const listed = Object.entries(notInNotes).flatMap(([path, names]) =>
+      names.map((name) => `${path}#${name}`),
+    );
+    expect(
+      missing.filter((rule) => !listed.includes(rule)),
+      "These are new, and in no note. Explain them in docs/game-notes, with a link or an {{= expression}}. Only a helper that is no rule of the game goes into scripts/notes/not-in-notes.json.",
+    ).toEqual([]);
+    expect(
+      listed.filter((rule) => !missing.includes(rule)),
+      "These are gone, or in a note by now. Take them out of scripts/notes/not-in-notes.json.",
     ).toEqual([]);
   });
 

@@ -19,11 +19,11 @@ Only your own two drivers learn this way. Everyone else just gets a year older i
 
 | Rating | Goes up with | Goes down with |
 | --- | --- | --- |
-| Pace | Each place above expected: {{= form.PACE.perPlace}}. Beating the teammate: up to {{= form.PACE.teammate}}, more if the teammate was the favorite | The opposite |
+| Pace | Each place above expected: {{= form.PACE.perPlace}}. Beating the teammate: up to {{= form.PACE.teammate}}, more if the teammate was the favorite. A car {{= form.FAVORITE_GAP}} s a lap quicker is expected to win {{= P(1/(1+Math.exp(-1)))}} of the time | The opposite |
 | Consistency | A race without mistakes: {{= form.CLEAN_RACE}} | A spin {{= form.MISTAKE.spin}}, damage {{= form.MISTAKE.damage}}, a crash {{= form.MISTAKE.crash}}. Half of that in the wet |
-| Tire management | A long stint that uses 70% to 100% of the tires: {{= form.TIRES.perLongStint}} | Each lap on worn-out tires {{= form.TIRES.perWornOutLap}}, a flat from wear {{= form.TIRES.puncture}} |
+| Tire management | A long stint that uses {{= P(form.TIRES.longStint)}} to 100% of the tires: {{= form.TIRES.perLongStint}} | Each lap on worn-out tires {{= form.TIRES.perWornOutLap}}, a flat from wear {{= form.TIRES.puncture}} |
 | Wet weather | As pace, but for wet laps, times {{= form.WET_WEIGHT}} | As pace |
-| Racecraft | Winning fights that were unlikely | Losing likely ones, and contact {{= form.RACECRAFT.contact}} |
+| Racecraft | Winning fights that were unlikely: {{= form.RACECRAFT.duels}} for a race of typical luck | Losing likely ones, and contact {{= form.RACECRAFT.contact}} |
 
 “Expected” here is the driver’s own: it compares cars, drivers and engineers with each car that finished. That is different from the [[Facilities and Research#Expected place|expected place]] of the car. Races a driver does not finish say nothing about their pace, and mistakes caused by others are not held against them.
 
@@ -43,7 +43,7 @@ Good races also count for more or less depending on:
 **Limits**: a rating never loses more than {{= form.MOST_LOST}} points in a season. A point that would take the overall above the potential does not come. Progress starts from zero each season.
 
 ## Training
-A driver works on one rating at a time, for {{= train.TRAINING_RACES}} races. It can be pace, tire management, wet weather or racecraft.
+A driver works on one rating at a time, for {{= train.TRAINING_RACES}} races. It can be {{= Object.keys(train.PROGRAMS).map(k=>k.replace(/[A-Z]/g,c=>" "+c.toLowerCase())).join(", ").replace(/, (?=[^,]*$)/," or ")}}.
 
 - **Cost**: {{= train.TRAINING_COST.research}} research and {{= M(train.TRAINING_COST.money)}}. Each repeat of the same rating by the same driver in a season adds {{= train.TRAINING_COST.researchMore}} research and {{= M(train.TRAINING_COST.moneyMore)}}.
 - **Result**: always 1 point, and a chance of a second.

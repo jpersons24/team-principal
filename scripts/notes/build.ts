@@ -10,8 +10,9 @@ import { scope, TABLES } from "./tables.ts";
 //   !check path :: text                       a line that is left out, and is a
 //                                             problem once the code lacks the text
 
-const ROOT = fileURLToPath(new URL("../../", import.meta.url));
-const SOURCE = join(ROOT, "docs/game-notes");
+export const ROOT = fileURLToPath(new URL("../../", import.meta.url));
+export const NOTES = "docs/game-notes";
+const SOURCE = join(ROOT, NOTES);
 const REPOSITORY = "https://github.com/jpersons24/team-principal/blob";
 const HOME = "How Team Principal Works";
 /** The note that links to these, which is not one of them. */

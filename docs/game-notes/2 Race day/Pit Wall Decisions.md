@@ -41,6 +41,7 @@ The news stays on the screen for 2.5 seconds, and then the rest of the race is w
 - {{src/game/race-messages.ts#describeDecision}} and {{src/game/race-messages.ts#describeCall}} write the cards.
 - {{src/components/race/race-store.ts#answerDoubt}} and the answers next to it count how you took the advice.
 !check src/sim/race.ts :: (100 - car.entry.strategist) * 0.003;
+!check src/game/what-if.ts :: const FLAT_TIRE = 7;
 !check src/game/what-if.ts :: isUnsettled(race) ? 5 : 1;
 !check src/game/race-messages.ts :: const BIG_MISTAKE = 12;
 !check src/components/race/race-store.ts :: const BOTH_OUT = 2500;

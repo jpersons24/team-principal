@@ -14,7 +14,8 @@ salary  = {{= M(winter.SALARY.base)}} × e ^ ( (ability − {{= winter.SALARY.fr
 | --- | --- | --- | --- | --- | --- |
 | Salary | {{= [72,75,78,81,84].map(a=>M(Math.round(winter.SALARY.base*Math.exp((a-winter.SALARY.from)*winter.SALARY.growth)/1e5)*1e5)).join(" | ")}} |
 
-- Drivers who are {{= winter.YOUNG.upTo}} or younger ask for half.
+- Drivers who are {{= winter.YOUNG.upTo}} or younger ask for {{= P(winter.YOUNG.share)}} of it.
+- The label “fallen star” only stays on a driver with an ability of {{= winter.STAR_FROM}} or more. Below that they count as an all-rounder, which changes the length of the contract and not the pay. From 33 on, every driver but a backed one is a veteran.
 - Nobody asks for less than {{= M(4e5)}}.
 - A **backed driver** brings money for as long as their ability is under {{= winter.BACKED_UP_TO}}. After that they ask for pay like anyone else.
 - Seasons in a contract go by type: 2 for rookies and all-rounders, 1 for the others.
@@ -30,7 +31,7 @@ The status changes nothing in a race by itself. It gives no faster car and no au
 At the end of a contract your driver always makes an offer to stay. A happy driver asks 5% less than usual, and an unhappy one 15% more. A driver with seasons left stays at the same pay. Letting them go anyway costs {{= P(winter.RELEASE_SHARE)}} of their pay for every season left.
 
 ## Replacing a driver during a season
-Five drivers without a seat are on offer, and the five change every {{= staff.MARKET_RACES}} races. A swap costs:
+{{= staff.SWAP.offers}} drivers without a seat are on offer, and they change every {{= staff.MARKET_RACES}} races. A swap costs:
 - **The old driver’s pay-off**: half of their pay for the rest of the contract.
 - **The new driver’s pay** for the races that are left.
 - **Mood**: {{= S(staff.SWAP.teammate)}} for the driver who stays.

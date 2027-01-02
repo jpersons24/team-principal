@@ -13,7 +13,7 @@ Each driver and each of four groups has a mood from 0 to 100, which starts at {{
 An unhappy mood costs more than a happy one gains. Words on the screen: Inspired from 85, Happy from 70, Uneasy from 55, Worried from 40, Unhappy below that.
 
 ## What moves it after a race
-**Results**, for each driver and for the race team. Every place better than the [[Facilities and Research#Expected place|expected place]] gives {{= mor.RESULT_MORALE.better}} and every place worse costs {{= mor.RESULT_MORALE.worse}}, at most {{= mor.RESULT_MORALE.best}} either way. The race team uses the average of both cars. A win adds {{= mor.RESULT_MORALE.win}} and a podium {{= mor.RESULT_MORALE.podium}}, for the pit crew too.
+**Results**, for each driver and for the race team. Every place better than the [[Facilities and Research#Expected place|expected place]] gives {{= mor.RESULT_MORALE.better}} and every place worse costs {{= mor.RESULT_MORALE.worse}}, from {{= S(mor.RESULT_MORALE.worst)}} to {{= S(mor.RESULT_MORALE.best)}} at most. The race team uses the average of both cars. A win adds {{= mor.RESULT_MORALE.win}} and a podium {{= mor.RESULT_MORALE.podium}}, for the pit crew too.
 
 | Drivers | Mood |
 | --- | --- |

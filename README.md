@@ -111,9 +111,15 @@ A test fails when the notes no longer fit the code:
 - **A quoted rule or a linked name is gone:** correct the note.
 - **A number has changed:** the note shows the new one by itself. Read whether
   its words still fit, then run `npm run notes:accept` and commit the result.
+- **A new rule or setting is in no note:** explain it in the note it belongs to,
+  or in a new one, with a link to the code or a number taken from it. The test
+  sees functions and constants in capitals. Only a helper that is no rule of the
+  game goes into `scripts/notes/not-in-notes.json` instead.
 
-Words that quote no code are not checked, so read the note about a rule that you
-change. The top of `scripts/notes/build.ts` lists what a note can hold.
+Some things the test cannot see: words that quote no code, a rule added inside a
+function that exists already, and plain numbers within one. **A new or changed
+rule belongs in the notes in the same pull request, also when no test asks for
+it.** The top of `scripts/notes/build.ts` lists what a note can hold.
 
 ## Put it online
 

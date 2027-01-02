@@ -54,6 +54,9 @@ A crew asks itself every lap whether other tires would win back the cost of a st
 !check src/sim/forecast.ts :: 1.5 + Math.max(0, away) * 0.15
 !check src/sim/forecast.ts :: (0.03 + (100 - strategist) * 0.0009) * (mixed ? WITH_PROOF : 1)
 !check src/sim/forecast.ts :: const WITH_PROOF = 0.45;
+!check src/sim/forecast.ts :: const SAME_VIEW = 4;
+!check src/sim/weather.ts :: const SOAKS = 0.3; const DRIES = 0.05;
+!check src/sim/weather.ts :: const WET_START = 0.25;
 !check src/game/weather-outlook.ts :: const LIKELY = 65;
 !check src/game/weather-outlook.ts :: return rain < 0.75 ? "Rain" : "Heavy rain";
 !check src/sim/race.ts :: 0.25 + car.entry.strategist / 180;
