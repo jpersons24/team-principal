@@ -43,6 +43,7 @@ import { costPerRace } from "./facilities.ts";
 import {
   directorOffers,
   directorSalary,
+  driverPairs,
   guessPotential,
   priced,
   type DriverOffer,
@@ -53,6 +54,7 @@ import {
   chosen,
   driverCost,
   isComplete,
+  onlyDrops,
   startingAero,
   type Budget,
   type Seat,
@@ -229,7 +231,7 @@ function ownOffer(save: SaveGame, driver: Driver, rng: Rng): DriverOffer {
   };
 }
 
-/** The player's own driver and five others for each seat. */
+/** The player's own two drivers, and ten others from worst to best. */
 function winterDrivers(save: SaveGame, seed: number): Offers["drivers"] {
   const { driverIds } = ownTeam(save);
   const rng = rngFor(seed, 202);
@@ -240,19 +242,20 @@ function winterDrivers(save: SaveGame, seed: number): Offers["drivers"] {
   )
     .slice(0, 10)
     .sort((a, b) => ability(a) - ability(b));
-  const seats = driverIds.map((id, i) => [
+  const own = driverIds.map((id, i) =>
     ownOffer(
       save,
       save.drivers.find((d) => d.id === id)!,
       rngFor(seed, 203, i),
     ),
-  ]) as Offers["drivers"];
-  // Neighbors in ability go to different seats, so both get a fair choice.
+  );
+  const others: DriverOffer[] = [];
+  // Asked in pairs, so a winter that is under way keeps its prices.
   for (let i = 0; i < free.length; i += 2) {
     const pair = shuffle(free.slice(i, i + 2), rng);
-    pair.forEach((driver, seat) => {
+    for (const driver of pair) {
       const type = typeOf(driver, save.season + 1);
-      seats[seat].push({
+      others.push({
         driver,
         type,
         salary: salaryOf(driver, type, rng),
@@ -260,9 +263,10 @@ function winterDrivers(save: SaveGame, seed: number): Offers["drivers"] {
         pointsBonus: roundTo(between(rng, 100_000, 300_000), 50_000),
         potential: guessPotential(driver, rng),
       });
-    });
+    }
   }
-  return seats;
+  others.sort((a, b) => ability(a.driver) - ability(b.driver));
+  return [...own, ...others];
 }
 
 /** Everything on the table for next season. */
@@ -296,6 +300,17 @@ export function releaseFee(offer: DriverOffer): number {
   );
 }
 
+/** The drivers who have to go once both seats are taken, and the price of it. */
+function releaseFees({ drivers }: Offers, signed: DriverOffer[]) {
+  const fees =
+    signed.length < 2
+      ? []
+      : drivers
+          .filter((o) => !signed.includes(o) && releaseFee(o) > 0)
+          .map((offer) => ({ offer, fee: releaseFee(offer) }));
+  return { fees, total: fees.reduce((sum, { fee }) => sum + fee, 0) };
+}
+
 /** Savings and prize money, less the cost of drivers who have to go. */
 export function winterFunds(save: SaveGame, offers: Offers): MoneyLine[] {
   const { place } = championship(save);
@@ -303,13 +318,10 @@ export function winterFunds(save: SaveGame, offers: Offers): MoneyLine[] {
     { label: save.balance < 0 ? "Debt" : "Savings", amount: save.balance },
     { label: "Championship payout", amount: placeMoney(place) },
   ];
-  offers.drivers.forEach(([own], seat) => {
-    const picked = save.winter!.drivers[seat];
-    const fee = releaseFee(own);
-    // With the seat still open, nobody has been let go yet.
-    if (fee === 0 || picked === null || picked === own.driver.id) return;
-    lines.push({ label: `Releasing ${own.driver.name}`, amount: -fee });
-  });
+  const signed = chosen(save.winter!, offers).drivers.flatMap((o) => o ?? []);
+  for (const { offer, fee } of releaseFees(offers, signed).fees) {
+    lines.push({ label: `Releasing ${offer.driver.name}`, amount: -fee });
+  }
   return lines;
 }
 
@@ -335,21 +347,18 @@ function leftAfterWinter(save: SaveGame & { winter: Choices }): number {
   const firstRace = costPerRace(save.facilities);
   let most = -Infinity;
   for (const { id: sponsor, contract } of offers.sponsors) {
-    for (const { driver: first } of offers.drivers[0]) {
-      for (const { driver: second } of offers.drivers[1]) {
-        if (first.id === second.id) continue;
-        const winter: Choices = {
-          sponsor,
-          engine,
-          director,
-          drivers: [first.id, second.id],
-          numberOne: null,
-        };
-        const { balance } = winterBudget({ ...save, winter }, offers);
-        // The sponsor pays for the first race only once it has been run.
-        const raced = balance + contract.payPerRace - firstRace;
-        most = Math.max(most, Math.min(balance, raced));
-      }
+    for (const [first, second] of driverPairs(offers)) {
+      const winter: Choices = {
+        sponsor,
+        engine,
+        director,
+        drivers: [first.driver.id, second.driver.id],
+        numberOne: null,
+      };
+      const { balance } = winterBudget({ ...save, winter }, offers);
+      // The sponsor pays for the first race only once it has been run.
+      const raced = balance + contract.payPerRace - firstRace;
+      most = Math.max(most, Math.min(balance, raced));
     }
   }
   return most;
@@ -402,6 +411,7 @@ export function winterShortfall(
   change: Partial<Choices>,
   offers: Offers,
 ): number {
+  if (onlyDrops(save.winter!, change)) return 0;
   const now = winterBudget(save, offers).balance;
   const { balance } = winterBudget(withChoice(save, change), offers);
   return balance < now ? Math.max(0, -balance) : 0;

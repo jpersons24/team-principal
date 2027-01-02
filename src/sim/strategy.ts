@@ -263,17 +263,17 @@ export interface TimedPlan {
 
 /**
  * What a plan costs from here, traffic after the stops included, with a stop on
- * the next lap that much cheaper.
+ * the next lap that much cheaper. Comes with how worn each set of tires gets.
  */
-export function timePlan(
+function assess(
   track: Track,
   entry: RaceEntry,
   stints: Stint[],
   wetness: number[],
   now: Pick<Situation, "lap" | "wear" | "traffic" | "repair">,
   stopNowSaves = 0,
-): number {
-  const { seconds } = estimatePlan(track, entry, stints, wetness, now);
+): { seconds: number; wear: number[] } {
+  const { seconds, wear } = estimatePlan(track, entry, stints, wetness, now);
   const stopsNow = stints.length > 1 && stints[0].endLap === now.lap + 1;
   const traffic = stints
     .slice(1)
@@ -288,11 +288,22 @@ export function timePlan(
     stints.length > 1
       ? Math.max(0, perLap * (track.laps - stints[0].endLap) - takes)
       : 0;
-  return seconds + traffic - repaired - (stopsNow ? stopNowSaves : 0);
+  return {
+    seconds: seconds + traffic - repaired - (stopsNow ? stopNowSaves : 0),
+    wear,
+  };
 }
 
+/** The seconds alone, for when the tires do not matter. */
+export const timePlan = (...args: Parameters<typeof assess>): number =>
+  assess(...args).seconds;
+
+/** Makes a plan that wears tires out worse than any that does not. */
+const wornOut = (wear: number) => (wear > 1 ? 1000 * wear : 0);
+
 /**
- * The fastest way to the flag for each number of stops, quickest first. Unlike
+ * The fastest way to the flag for each number of stops, quickest first. Tires
+ * only wear out in it if that cannot be helped with so few stops. Unlike
  * a strategist's plans it has no misjudgement in it, other than a wet track
  * that dries sooner or later than forecast.
  */
@@ -314,9 +325,20 @@ export function fastestPlans(
     return [{ stints, seconds: time(stints) }];
   }
 
+  const costOf = (stints: Stint[]) => {
+    const { seconds, wear } = assess(
+      track,
+      entry,
+      stints,
+      wetness,
+      now,
+      stopNowSaves,
+    );
+    return wear.reduce((sum, w) => sum + wornOut(w), seconds);
+  };
   /** Moves the stops a lap at a time for as long as that helps. */
-  const tune = (start: Stint[]): TimedPlan => {
-    let best = { stints: start, seconds: time(start) };
+  const tune = (start: Stint[]) => {
+    let best = { stints: start, cost: costOf(start) };
     for (let better = true; better;) {
       better = false;
       for (let i = wet.length; i < best.stints.length - 1; i++) {
@@ -327,9 +349,9 @@ export function fastestPlans(
           const stints = best.stints.map((s, n) =>
             n === i ? { ...s, endLap } : s,
           );
-          const seconds = time(stints);
-          if (seconds < best.seconds - 1e-9) {
-            best = { stints, seconds };
+          const cost = costOf(stints);
+          if (cost < best.cost - 1e-9) {
+            best = { stints, cost };
             better = true;
           }
         }
@@ -343,7 +365,7 @@ export function fastestPlans(
     return [0, 1, 2, 3].flatMap((stops) =>
       list
         .filter((c) => c.stops === stops)
-        .sort((a, b) => a.cost - b.cost)
+        .sort((a, b) => a.cost + wornOut(a.wear) - b.cost - wornOut(b.wear))
         .slice(0, 3)
         .map((c) => [...before, ...toStints(c, from.lap, track.laps)]),
     );
@@ -366,13 +388,15 @@ export function fastestPlans(
     const after = { lap, wear: 0, used, wetStints: [] };
     plans.push(...options(after, [{ compound: now.fitted, endLap: lap }]));
   }
-  const best = new Map<number, TimedPlan>();
+  const best = new Map<number, ReturnType<typeof tune>>();
   for (const plan of plans.map(tune)) {
     const stops = plan.stints.length - 1;
     const other = best.get(stops);
-    if (!other || plan.seconds < other.seconds) best.set(stops, plan);
+    if (!other || plan.cost < other.cost) best.set(stops, plan);
   }
-  return [...best.values()].sort((a, b) => a.seconds - b.seconds);
+  return [...best.values()]
+    .sort((a, b) => a.cost - b.cost)
+    .map(({ stints }) => ({ stints, seconds: time(stints) }));
 }
 
 /** Splits a stint into equal parts, for a fresh set of the same tires. */

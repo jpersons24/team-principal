@@ -1,15 +1,15 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { paceGuide, rivalStops } from "@/game/fastest";
-import { reviewPlan } from "@/game/plan-editor";
-import { strategyChoices, tireLives, type PlanChoice } from "@/game/race-day";
+import { fastestByStops, rivalStops, type FastPlan } from "@/game/fastest";
+import { reviewPlan, samePlan } from "@/game/plan-editor";
+import { tireLives, type PlanChoice } from "@/game/race-day";
 import { surname, TIRE_NAMES } from "@/game/race-messages";
 import { weatherOutlook } from "@/game/weather-outlook";
 import { createRace } from "@/sim/race";
 import type { RaceSetup } from "@/sim/race-types";
 import { isDry } from "@/sim/tires";
-import type { PlanStyle, RacePlan, Stint } from "@/sim/types";
+import type { Stint } from "@/sim/types";
 import { PlanEditor } from "./plan-editor";
 import styles from "./race.module.css";
 import { RaceTimeline } from "./race-timeline";
@@ -17,27 +17,17 @@ import { TeamMark } from "./team-mark";
 import { CircuitMap } from "./track-map";
 import { Tire, TIRE_LABELS } from "./tire";
 
-const PLANS: { style: PlanStyle; label: string; text: string }[] = [
-  { style: "safe", label: "Safe", text: "Tires with plenty in reserve" },
-  { style: "balanced", label: "Balanced", text: "The strategist’s best guess" },
-  {
-    style: "aggressive",
-    label: "Aggressive",
-    text: "More stops, fresher tires",
-  },
-];
+const countStops = (stops: number) =>
+  stops === 0 ? "No stops" : stops === 1 ? "1 stop" : `${stops} stops`;
 
-function Stints({
-  plan,
-  laps,
-}: {
-  plan: Pick<RacePlan, "stints">;
-  laps: number;
-}) {
+const delta = ({ fastest, slower }: FastPlan) =>
+  fastest ? "Fastest" : slower === 0 ? "Just as fast" : `+${slower} s`;
+
+function Stints({ stints, laps }: { stints: Stint[]; laps: number }) {
   return (
     <span className={styles.stints}>
-      {plan.stints.map(({ compound, endLap }, i) => {
-        const from = plan.stints[i - 1]?.endLap ?? 0;
+      {stints.map(({ compound, endLap }, i) => {
+        const from = stints[i - 1]?.endLap ?? 0;
         return (
           <span
             key={endLap}
@@ -63,21 +53,24 @@ export function StrategyScreen({
 }) {
   const { track, entries } = setup;
   const heading = useRef<HTMLHeadingElement>(null);
-  const [chosen, setChosen] = useState<Record<string, PlanStyle>>({});
-  const [edits, setEdits] = useState<Record<string, Stint[]>>({});
-  const choices = useMemo(() => strategyChoices(setup), [setup]);
+  /** The number of stops picked for each driver. The fastest until then. */
+  const [picked, setPicked] = useState<Record<string, number>>({});
+  /** Changes to each plan of each driver, so that none are lost by looking around. */
+  const [edits, setEdits] = useState<Record<string, Record<number, Stint[]>>>(
+    {},
+  );
   const grid = useMemo(() => createRace(setup), [setup]);
   const outlook = useMemo(() => weatherOutlook(setup), [setup]);
   const own = grid.order.filter((car) => car.isPlayer);
   const guides = useMemo(
     () =>
       Object.fromEntries(
-        Object.entries(choices).map(([id, plans]) => [
+        setup.playerDriverIds!.map((id) => [
           id,
-          paceGuide(setup, id, outlook, plans),
+          fastestByStops(setup, id, outlook),
         ]),
       ),
-    [setup, outlook, choices],
+    [setup, outlook],
   );
   const rivals = useMemo(() => rivalStops(setup), [setup]);
   const guideFor = own[0].entry.driver;
@@ -86,25 +79,33 @@ export function StrategyScreen({
   const wetStart = !isDry(startTires);
   const wetUntil = outlook.phases.findLast((p) => p.tires !== "slicks")?.endLap;
 
-  const styleFor = (id: string) => chosen[id] ?? "balanced";
-  const planFor = (id: string): RacePlan => {
-    const style = styleFor(id);
-    const stints = edits[id];
-    return stints ? { style, stints, custom: true } : choices[id][style];
-  };
-  const edit = (id: string, stints: Stint[]) =>
-    setEdits({ ...edits, [id]: stints });
-  const discard = (id: string) =>
-    setEdits(
-      Object.fromEntries(Object.entries(edits).filter(([key]) => key !== id)),
-    );
-  const reviews = Object.fromEntries(
-    Object.entries(edits).map(([id, stints]) => [
+  const plans = own.map(({ entry: { driver }, grid: slot }) => {
+    const { id, name } = driver;
+    const options = guides[id];
+    const fastest = options.find((o) => o.fastest)!;
+    const option = options.find((o) => o.stops === picked[id]) ?? fastest;
+    const stintsOf = ({ stops, stints }: FastPlan) =>
+      edits[id]?.[stops] ?? stints;
+    const stints = stintsOf(option);
+    return {
       id,
-      reviewPlan(setup, id, stints, outlook, choices[id][styleFor(id)]),
-    ]),
-  );
-  const broken = own.find(({ entry }) => reviews[entry.driver.id]?.problem);
+      name,
+      slot,
+      options,
+      option,
+      stints,
+      stintsOf,
+      edited: stints !== option.stints,
+      review: reviewPlan(setup, id, stints, outlook, fastest.stints),
+      change: (next: Stint[]) => {
+        const changed = { ...edits[id], [option.stops]: next };
+        if (samePlan(next, option.stints)) delete changed[option.stops];
+        setEdits({ ...edits, [id]: changed });
+      },
+    };
+  });
+  const broken = plans.find((p) => p.review.problem);
+  const firstTires = new Map(plans.map((p) => [p.id, p.stints[0].compound]));
 
   useEffect(() => {
     window.scrollTo({ top: 0 });
@@ -138,183 +139,160 @@ export function StrategyScreen({
 
       <section className={styles.plans}>
         <h2>Pick a plan for each driver</h2>
-        <div
-          className={styles.timeline}
-          data-pinned={Object.keys(edits).length > 0 || undefined}
-        >
+        <div className={styles.timeline}>
           <h3>Weather and tires over the race</h3>
           <RaceTimeline
             forecast={outlook}
             laps={track.laps}
-            plans={own.map(({ entry }) => ({
-              id: entry.driver.id,
-              name: surname(entry.driver.name),
-              stints: planFor(entry.driver.id).stints,
+            plans={plans.map(({ id, name, stints }) => ({
+              id,
+              name: surname(name),
+              stints,
             }))}
           />
           <p className={styles.muted}>
             {outlook.chanceOfRain === null
               ? "This is your strategist’s best guess. Where the colors fade into each other, the change could come on any of those laps. If the track dries sooner or later, the stops can move with it."
-              : "Where the colors fade into each other, rain could start or stop on any of those laps. It can also miss the forecast, and rain with a percentage may not come at all. The plans are for a dry race; if rain comes, your strategist makes a new one."}
+              : "Where the colors fade into each other, rain could start or stop on any of those laps. It can also miss the forecast, and rain may not come at all. The plans are for a dry race; if rain comes, your strategist makes a new one."}
           </p>
         </div>
         <section className={styles.fastest}>
-          <h3>Fastest strategy on paper</h3>
+          <h3>Fastest strategies on paper</h3>
           <ol>
-            {guides[guideFor.id].options.map(({ stints, slower }, i) => {
-              const stops = stints.length - 1;
-              return (
-                <li key={stops}>
-                  <p className={styles.planHead}>
-                    <strong>
-                      {stops === 0
-                        ? "No stops"
-                        : `${stops} ${stops === 1 ? "stop" : "stops"}`}
-                    </strong>
-                    <span>
-                      {i === 0
-                        ? "Fastest"
-                        : slower === 0
-                          ? "Just as fast"
-                          : `+${slower} s`}
-                    </span>
-                  </p>
-                  <Stints plan={{ stints }} laps={track.laps} />
-                </li>
-              );
-            })}
+            {guides[guideFor.id].map((option) => (
+              <li key={option.stops} data-fastest={option.fastest || undefined}>
+                <p className={styles.planHead}>
+                  <strong>{countStops(option.stops)}</strong>
+                  <span className={styles.delta}>{delta(option)}</span>
+                </p>
+                <Stints stints={option.stints} laps={track.laps} />
+              </li>
+            ))}
           </ol>
           <p className={styles.muted}>
             {rivals} The times are for {surname(guideFor.name)} with the usual
             traffic. Safety cars and rain can change them.
           </p>
         </section>
-        {own.map(({ entry, grid: slot }) => {
-          const { id, name } = entry.driver;
-          return (
-            <fieldset key={id} className={styles.planSet}>
-              <legend>
-                {name} <span className={styles.muted}>starts {slot}</span>
-              </legend>
-              {PLANS.map(({ style, label, text }) => {
-                const plan = choices[id][style];
-                const stops = plan.stints.length - 1;
-                const slower = guides[id].styles[style];
-                return (
-                  <label key={style} className={styles.plan}>
-                    <input
-                      type="radio"
-                      name={`plan-${id}`}
-                      checked={!edits[id] && styleFor(id) === style}
-                      onChange={() => {
-                        setChosen({ ...chosen, [id]: style });
-                        discard(id);
-                      }}
-                    />
-                    <span className={styles.planHead}>
-                      <strong>{label}</strong>
-                      <span>
-                        {stops} {stops === 1 ? "stop" : "stops"}
-                      </span>
-                    </span>
-                    <span className={styles.muted}>
-                      {text}.{" "}
-                      {slower === 0
-                        ? "As quick as the fastest"
-                        : `About ${slower} s off the fastest`}
-                    </span>
-                    <Stints plan={plan} laps={track.laps} />
-                  </label>
-                );
-              })}
-              {edits[id] ? (
-                <PlanEditor
-                  driver={name}
-                  planName={PLANS.find((p) => p.style === styleFor(id))!.label}
-                  stints={edits[id]}
-                  laps={track.laps}
-                  outlook={outlook}
-                  review={reviews[id]}
-                  onChange={(stints) => edit(id, stints)}
-                  onDiscard={() => discard(id)}
-                />
-              ) : (
-                <button
-                  type="button"
-                  className={styles.editPlan}
-                  onClick={() => edit(id, choices[id][styleFor(id)].stints)}
-                >
-                  Edit this plan
-                </button>
-              )}
-            </fieldset>
-          );
-        })}
-        <div className={styles.tireGuide}>
-          <h3>How long tires last here</h3>
-          <dl>
-            {tireLives(setup).map(({ compound, pushing, saving }) => (
-              <div key={compound}>
-                <dt>
-                  <Tire compound={compound} />
-                  <span aria-hidden>{TIRE_LABELS[compound]}</span>
-                </dt>
-                <dd>
-                  {pushing}–{saving} laps
-                </dd>
-              </div>
-            ))}
-          </dl>
-          <p className={styles.muted}>
-            From pushing all the way to saving them, on the track they are made
-            for. Worn tires get slower well before the end.
-          </p>
-        </div>
-        <button
-          type="button"
-          className={styles.primary}
-          disabled={broken !== undefined}
-          onClick={() =>
-            onStart(
-              Object.fromEntries(
-                own.map(({ entry: { driver } }) => [
-                  driver.id,
-                  planFor(driver.id),
-                ]),
-              ),
-            )
-          }
-        >
-          Start the race
-        </button>
-        {broken && (
-          <p className={styles.warning}>
-            Change the plan for {broken.entry.driver.name} first.{" "}
-            {reviews[broken.entry.driver.id].problem}
-          </p>
-        )}
-      </section>
-
-      <section className={styles.grid}>
-        <h2>Starting grid</h2>
-        <ol>
-          {grid.order.map((car) => {
-            const { id, name } = car.entry.driver;
-            return (
-              <li key={id} data-own={car.isPlayer || undefined}>
-                <span className={styles.position}>{car.grid}</span>
-                <TeamMark teamId={teamOf.get(id)!} />
-                <span>{name}</span>
-                <Tire
-                  compound={
-                    car.isPlayer ? planFor(id).stints[0].compound : car.compound
+        {plans.map((plan) => (
+          <fieldset key={plan.id} className={styles.planSet}>
+            <legend>
+              {plan.name}{" "}
+              <span className={styles.muted}>starts {plan.slot}</span>
+            </legend>
+            {plan.options.map((option) => (
+              <label key={option.stops} className={styles.plan}>
+                <input
+                  type="radio"
+                  name={`plan-${plan.id}`}
+                  checked={option === plan.option}
+                  onChange={() =>
+                    setPicked({ ...picked, [plan.id]: option.stops })
                   }
                 />
-              </li>
-            );
-          })}
-        </ol>
+                <span className={styles.planHead}>
+                  <strong>{countStops(option.stops)}</strong>
+                  <span
+                    className={styles.delta}
+                    data-fastest={option.fastest || undefined}
+                  >
+                    {delta(option)}
+                  </span>
+                </span>
+                <span className={styles.planTires}>
+                  {plan.stintsOf(option).map(({ compound, endLap }) => (
+                    <Tire key={endLap} compound={compound} />
+                  ))}
+                  {plan.stintsOf(option) !== option.stints && (
+                    <span className={styles.muted}>Edited</span>
+                  )}
+                </span>
+              </label>
+            ))}
+            <PlanEditor
+              driver={plan.name}
+              title={`${countStops(plan.option.stops)}${plan.edited ? ", edited" : ""}`}
+              stints={plan.stints}
+              laps={track.laps}
+              outlook={outlook}
+              review={plan.review}
+              isFastest={plan.option.fastest && !plan.edited}
+              onChange={plan.change}
+              onReset={
+                plan.edited ? () => plan.change(plan.option.stints) : undefined
+              }
+            />
+          </fieldset>
+        ))}
       </section>
+
+      <div className={styles.side}>
+        <section className={styles.grid}>
+          <h2>Starting grid</h2>
+          <ol>
+            {grid.order.map((car) => {
+              const { id, name } = car.entry.driver;
+              return (
+                <li key={id} data-own={car.isPlayer || undefined}>
+                  <span className={styles.position}>{car.grid}</span>
+                  <TeamMark teamId={teamOf.get(id)!} />
+                  <span>{name}</span>
+                  <Tire compound={firstTires.get(id) ?? car.compound} />
+                </li>
+              );
+            })}
+          </ol>
+        </section>
+        <div className={styles.start}>
+          <button
+            type="button"
+            className={styles.primary}
+            disabled={broken !== undefined}
+            onClick={() =>
+              onStart(
+                Object.fromEntries(
+                  plans.map(({ id, stints, edited }) => [
+                    id,
+                    // The strategist only keeps an eye on plans as they came.
+                    {
+                      style: "balanced",
+                      stints,
+                      ...(edited && { custom: true }),
+                    },
+                  ]),
+                ),
+              )
+            }
+          >
+            Start the race
+          </button>
+          {broken && (
+            <p className={styles.warning}>
+              Change the plan for {broken.name} first. {broken.review.problem}
+            </p>
+          )}
+          <div className={styles.tireGuide}>
+            <h2>How long tires last here</h2>
+            <dl>
+              {tireLives(setup).map(({ compound, pushing, saving }) => (
+                <div key={compound}>
+                  <dt>
+                    <Tire compound={compound} />
+                    <span aria-hidden>{TIRE_LABELS[compound]}</span>
+                  </dt>
+                  <dd>
+                    {pushing}–{saving} laps
+                  </dd>
+                </div>
+              ))}
+            </dl>
+            <p className={styles.muted}>
+              From pushing all the way to saving them, on the track they are
+              made for. Worn tires get slower well before the end.
+            </p>
+          </div>
+        </div>
+      </div>
     </main>
   );
 }

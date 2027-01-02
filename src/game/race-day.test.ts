@@ -18,6 +18,7 @@ import {
   currentPlan,
   currentStyle,
   lapsDone,
+  lastLine,
   nextCall,
   openDecisions,
   placeOf,
@@ -33,7 +34,7 @@ import {
   underSafetyCar,
   type LiveRace,
 } from "./race-day";
-import { checkPlan, stopsByStyle } from "./pit-advice";
+import { checkPlan } from "./pit-advice";
 import { addStop, moveStop, removeStint, setTires } from "./plan-editor";
 import { describeCall } from "./race-messages";
 import { raceView } from "./race-view";
@@ -432,16 +433,11 @@ describe("the plan during a race", () => {
       const race = startRace(setup(3), {});
       playOn(race, 81 * lap + lap * 9);
       const before = currentPlan(race, id);
-      const stops = stopsByStyle(race, id)!;
       switchPlan(race, id, "aggressive");
       expect(currentStyle(race, id)).toBe("aggressive");
       const plan = currentPlan(race, id);
       // Now and then both styles come to the same stops.
-      if (stops.aggressive !== stops.balanced) {
-        expect(plan).not.toEqual(before);
-        changed++;
-      }
-      expect(plan).toHaveLength(stops.aggressive + 1);
+      if (plan.length !== before.length) changed++;
       switchPlan(race, id, "balanced");
       expect(currentPlan(race, id)).toEqual(before);
     }
@@ -654,7 +650,7 @@ describe("gaps between cars", () => {
         const { board, drivers } = raceView(race);
         board.forEach((row, i) => {
           if (i > 0 && row.interval) {
-            expect(row.interval).toMatch(/^\+(\d+\.\d|\d+ laps?)$/);
+            expect(row.interval).toMatch(/^(\+(\d+\.\d|\d+ laps?)|–)$/);
           }
         });
         for (const d of drivers) {
@@ -667,14 +663,56 @@ describe("gaps between cars", () => {
           expect(d.leader?.code).toBe(i > 0 ? board[0].code : undefined);
           if (d.behind) expect(d.behind.code).toBe(board[i + 1].code);
           if (board[i].interval) {
-            expect(`+${d.ahead!.gap}`).toBe(board[i].interval);
-            expect(`+${d.leader!.gap}`).toBe(board[i].gap);
+            const shown = (gap: string) => (gap === "–" ? gap : `+${gap}`);
+            expect(shown(d.ahead!.gap)).toBe(board[i].interval);
+            expect(shown(d.leader!.gap)).toBe(board[i].gap);
             compared++;
           }
         }
       });
     }
     expect(compared).toBeGreaterThan(500);
+  });
+
+  it("takes every time at a line, and keeps it until the next one", () => {
+    const race = startRace(setup(3), {});
+    const shown = new Map<string, { line: number; times: unknown }>();
+    let [kept, renewed] = [0, 0];
+    const order = () =>
+      raceView(race)
+        .board.map((row) => row.driverId)
+        .join();
+    let before = "";
+    play(race, 4, () => {
+      // A new car ahead is a new gap, wherever on the lap it happens.
+      const now = order();
+      const same = now === before;
+      before = now;
+      for (const d of raceView(race).drivers) {
+        if (d.out || d.home || d.ahead?.inPits || d.behind?.inPits) continue;
+        const line = lastLine(placeOf(race, carOf(race, d.driverId)));
+        const times = {
+          ahead: d.ahead?.gap,
+          leader: d.leader?.gap,
+          trend: d.ahead?.trend,
+          lastLap: d.lastLap,
+        };
+        const was = shown.get(d.driverId);
+        if (was && same && was.line === line) {
+          expect(times).toEqual(was.times);
+          kept++;
+        } else if (was && line > was.line && line > 2) {
+          expect(times.lastLap).not.toEqual(
+            (was.times as typeof times).lastLap,
+          );
+          renewed++;
+        }
+        shown.set(d.driverId, { line, times });
+      }
+    });
+    expect(kept).toBeGreaterThan(300);
+    // Three times a lap for each car.
+    expect(renewed).toBeGreaterThan(200);
   });
 
   it("knows whether a gap grows, from laps already seen", () => {
@@ -695,11 +733,14 @@ describe("gaps between cars", () => {
         expect(n).toBeLessThanOrEqual(lap + 1);
         expect(rowsOf(n)).toBeTruthy();
         // It can never be steeper than the biggest change in one lap.
-        const changes = [n - 1, n - 2, n - 3]
-          .filter((i) => i > 0)
+        const changes = [n, n - 1, n - 2, n - 3, n - 4]
+          .filter((i) => i >= 0 && race.legs[quick][i])
+          .filter((i) => race.legs[d.driverId][i])
           .map((i) => {
             const gap = (k: number) =>
-              race.legs[d.driverId][k].end - race.legs[quick][k].end;
+              k < 0
+                ? 0
+                : race.legs[d.driverId][k].end - race.legs[quick][k].end;
             return gap(i) - gap(i - 1);
           });
         expect(d.leader.trend).toBeLessThanOrEqual(Math.max(...changes) + 1e-6);

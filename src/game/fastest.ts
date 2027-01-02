@@ -8,12 +8,15 @@ import type { RaceCar, RaceSetup } from "../sim/race-types.ts";
 import { timePlan, type TimedPlan } from "../sim/strategy.ts";
 import { isWorthwhile, possibleRepair } from "../sim/repairs.ts";
 import { rejoinAfter } from "../sim/traffic.ts";
-import type { PlanStyle, RacePlan, Stint } from "../sim/types.ts";
+import type { Stint } from "../sim/types.ts";
 import { asSeen, isUnsettled } from "./conditions.ts";
 import {
   carOf,
   comingStop,
+  lastLine,
+  placeOf,
   planStart,
+  timeAtLine,
   underSafetyCar,
   type LiveRace,
 } from "./race-day.ts";
@@ -23,42 +26,44 @@ import { raceForecast, type WeatherOutlook } from "./weather-outlook.ts";
 // The quickest race there is on paper, for the player to weigh up a plan. It is
 // what the numbers say with the usual traffic, not what any one rival will do.
 
-/** Plans further off the pace than this are not worth a mention. */
-const TOO_SLOW = 40;
+/** The most stops a plan can have before the player edits it. */
+const MOST_STOPS = 3;
 
-export interface PaceGuide {
-  /** The best plan for each number of stops, fastest first. */
-  options: { stints: Stint[]; slower: number }[];
-  /** Seconds each of the strategist's plans should lose to the fastest. */
-  styles: Record<PlanStyle, number>;
+export interface FastPlan {
+  stops: number;
+  stints: Stint[];
+  /** Seconds lost to the fastest one of all. */
+  slower: number;
+  fastest: boolean;
 }
 
-export function paceGuide(
+/**
+ * The fastest plans with one, two and three stops, in that order. A wet race can
+ * have fewer: only the one plan if the track should stay wet to the flag.
+ */
+export function fastestByStops(
   setup: RaceSetup,
   driverId: string,
   { wetness }: WeatherOutlook,
-  plans: Record<PlanStyle, RacePlan>,
-): PaceGuide {
-  const { track, entries } = setup;
-  const index = entries.findIndex((e) => e.driver.id === driverId);
-  const fastest = fastestFromGrid(setup, index, wetness);
-  const [best] = fastest;
-  const slower = (seconds: number) =>
-    Math.max(0, Math.round(seconds - best.seconds));
-  const lossOf = ({ stints }: RacePlan) =>
-    slower(
-      timePlan(track, entries[index], stints, wetness, { lap: 0, wear: 0 }),
-    );
-  return {
-    options: fastest
-      .map(({ stints, seconds }) => ({ stints, slower: slower(seconds) }))
-      .filter((option) => option.slower <= TOO_SLOW),
-    styles: {
-      safe: lossOf(plans.safe),
-      balanced: lossOf(plans.balanced),
-      aggressive: lossOf(plans.aggressive),
-    },
-  };
+): FastPlan[] {
+  const index = setup.entries.findIndex((e) => e.driver.id === driverId);
+  const all = fastestFromGrid(setup, index, wetness).map((plan) => ({
+    ...plan,
+    stops: plan.stints.length - 1,
+  }));
+  const usual = all.filter((p) => p.stops >= 1 && p.stops <= MOST_STOPS);
+  // They come fastest first.
+  const plans = usual.length > 0 ? usual : all.slice(0, 1);
+  const [best] = plans;
+  return plans
+    .map((plan) => ({
+      stops: plan.stops,
+      stints: plan.stints,
+      // A plan that wears its tires out can look quicker, but never is.
+      slower: Math.max(0, Math.round(plan.seconds - best.seconds)),
+      fastest: plan === best,
+    }))
+    .sort((a, b) => a.stops - b.stops);
 }
 
 const stopCount = (stops: number) =>
@@ -153,7 +158,8 @@ const rejoins = new WeakMap<RaceCar, { key: string; rejoin: Rejoin }>();
 
 /**
  * Where the driver comes out from the stop that is on its way, or else from one
- * at the first chance. Null once it is too late in the race to stop.
+ * at the first chance. Null once it is too late in the race to stop. It is brought
+ * up to date every time the driver passes a line between sectors.
  */
 export function nextRejoin(race: LiveRace, driverId: string): Rejoin | null {
   const { state, past } = race;
@@ -163,7 +169,8 @@ export function nextRejoin(race: LiveRace, driverId: string): Rejoin | null {
   const before = past.get(lap)?.before ?? state;
   const car = before.cars[carOf(race, driverId).index];
   const cheap = underSafetyCar(race);
-  const key = `${lap} ${cheap}`;
+  const line = lastLine(placeOf(race, car));
+  const key = `${lap} ${cheap} ${line}`;
   const found = rejoins.get(car);
   if (found?.key === key) return found.rejoin;
 
@@ -176,6 +183,14 @@ export function nextRejoin(race: LiveRace, driverId: string): Rejoin | null {
     car.compound,
     track.pitLoss * (cheap ? 0.5 : 1) +
       (fixing ? possibleRepair(car.wounds).seconds : 0),
+    // From the last line each car has passed, so nothing is given away.
+    (other, nextLap) => {
+      const passed = lastLine(
+        placeOf(race, carOf(race, other.entry.driver.id)),
+      );
+      const at = timeAtLine(race, other, passed) ?? other.totalTime;
+      return at + (before.lap - passed) * nextLap;
+    },
   );
   const rejoin = {
     position,

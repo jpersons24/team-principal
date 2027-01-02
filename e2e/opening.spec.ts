@@ -95,8 +95,16 @@ test("plays from naming a team to the end of the first race", async ({
       .click();
     await sign(page, "Technical director");
     await page.getByRole("link", { name: "Next: Sign two drivers" }).click();
-    await sign(page, "Driver 1");
-    await sign(page, "Driver 2");
+    // Two from the same pool. Nobody else can sign until one of them goes.
+    const pool = page.getByRole("group", { name: "Drivers", exact: true });
+    const drivers = pool.getByRole("checkbox");
+    await expect(drivers).toHaveCount(10);
+    await drivers.nth(0).check();
+    await drivers.nth(1).check();
+    await expect(drivers.nth(2)).toBeDisabled();
+    await drivers.nth(1).uncheck();
+    await drivers.nth(2).check();
+    await expect(drivers.nth(1)).toBeDisabled();
   });
 
   await page.getByRole("button", { name: "Start the season" }).click();
@@ -112,12 +120,31 @@ test("plays from naming a team to the end of the first race", async ({
   await test.step("race", async () => {
     const plans = page.getByRole("group", { name: /starts \d+$/ });
     await expect(plans).toHaveCount(2);
-    await plans.nth(0).getByRole("radio", { name: /^Safe/ }).check();
-    await plans
-      .nth(1)
-      .getByRole("radio", { name: /^Aggressive/ })
-      .check();
+    const [first, second] = [plans.nth(0), plans.nth(1)];
+    for (const plan of [first, second]) {
+      await expect(plan.getByRole("radio")).toHaveCount(3);
+      await expect(plan.getByText("Fastest", { exact: true })).toHaveCount(1);
+    }
+    // A change stays with its plan while the player looks at another one.
+    await first.getByRole("radio", { name: /^2 stops/ }).check();
+    const lap = first.getByText(/^Stop after lap/).first();
+    const planned = await lap.innerText();
+    await first
+      .getByRole("button", { name: "Stop a lap later" })
+      .first()
+      .click();
+    const moved = await lap.innerText();
+    expect(moved).not.toBe(planned);
+    await first.getByRole("radio", { name: /^1 stop/ }).check();
+    await first.getByRole("radio", { name: /^2 stops/ }).check();
+    await expect(lap).toHaveText(moved);
+    await second.getByRole("radio", { name: /^3 stops/ }).check();
+
     await page.getByRole("button", { name: "Start the race" }).click();
+    await expect(page.getByText("Cars to the grid")).toBeVisible();
+    await page.clock.runFor(1600);
+    await expect(page.getByText("Cars on the grid")).toBeVisible();
+    await page.clock.runFor(700);
     await page.getByRole("button", { name: "3 times speed" }).click();
     await playRace(page);
   });

@@ -4,17 +4,21 @@ import styles from "../game.module.css";
 
 export function OptionCard({
   group,
+  many = false,
   title,
   tag,
   price,
   priceNote,
   checked,
   shortBy,
+  full = false,
   onSelect,
   children,
 }: {
   /** Shared by every option in the same choice. */
   group: string;
+  /** More than one can be picked, and a second click takes it back. */
+  many?: boolean;
   title: string;
   tag?: string;
   price: string;
@@ -22,14 +26,16 @@ export function OptionCard({
   checked: boolean;
   /** Money missing to afford this, or 0. */
   shortBy: number;
+  /** Another one has to go before this can be picked. */
+  full?: boolean;
   onSelect: () => void;
   children: ReactNode;
 }) {
-  const blocked = shortBy > 0 && !checked;
+  const blocked = (full || shortBy > 0) && !checked;
   return (
     <label className={styles.option} data-blocked={blocked || undefined}>
       <input
-        type="radio"
+        type={many ? "checkbox" : "radio"}
         name={group}
         checked={checked}
         disabled={blocked}
@@ -46,7 +52,7 @@ export function OptionCard({
         </span>
       </span>
       {children}
-      {blocked && (
+      {blocked && !full && (
         <span className={styles.short}>
           {formatMoney(shortBy)} over your budget
         </span>

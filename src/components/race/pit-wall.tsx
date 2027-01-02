@@ -51,7 +51,7 @@ function Gap({
       <dd>
         <strong>
           {rival.gap}
-          {!rival.gap.includes("lap") && " s"}
+          {/\d$/.test(rival.gap) && " s"}
         </strong>
         <span
           className={styles.trend}
@@ -70,7 +70,10 @@ function Gap({
   );
 }
 
-/** The latest lap time, and how much it differs from the lap before. */
+/**
+ * The latest lap time, and how much it differs from the lap before. Once a sector
+ * of the next lap is done, the difference is about that lap so far.
+ */
 function LastLap({ lap }: { lap: DriverCard["lastLap"] }) {
   const change = lap?.change ?? null;
   const rounded = change === null ? null : Math.round(change * 10) / 10;
@@ -83,6 +86,14 @@ function LastLap({ lap }: { lap: DriverCard["lastLap"] }) {
           className={styles.trend}
           data-news={rounded ? (rounded < 0 ? "good" : "bad") : undefined}
         >
+          {lap && lap.sector > 0 && rounded !== null && (
+            <>
+              <span aria-hidden>S{lap.sector} </span>
+              <span className={styles.hidden}>
+                This lap, after sector {lap.sector}:{" "}
+              </span>
+            </>
+          )}
           {rounded === null
             ? "\u00a0"
             : rounded === 0
@@ -141,7 +152,7 @@ function BoxControl({
   const [picked, setPicked] = useState<Compound | null>(null);
   const tires = box?.tires ?? picked ?? suggested;
   return (
-    <>
+    <div className={styles.boxControl}>
       <div className={styles.control} role="group" aria-label="Next tires">
         <span className={styles.controlLabel}>Tires</span>
         <div className={styles.pitButtons}>
@@ -183,7 +194,7 @@ function BoxControl({
           Box now for {TIRE_NAMES[tires]}
         </button>
       )}
-    </>
+    </div>
   );
 }
 
@@ -235,7 +246,7 @@ export function PitWallCard({
       </header>
 
       {active && (
-        <>
+        <div className={styles.driverBody}>
           <dl className={styles.gaps}>
             <Gap label="Ahead" rival={driver.ahead} chasing />
             <Gap label="Behind" rival={driver.behind} chasing={false} />
@@ -243,51 +254,53 @@ export function PitWallCard({
             <LastLap lap={driver.lastLap} />
             <AfterStop rejoin={driver.rejoin} />
           </dl>
-          <div className={styles.driverBody}>
+          <div className={styles.driverMain}>
             <div className={styles.orders}>
-              {driver.damage.map((note, i) => (
-                <p key={i} className={styles.warning}>
-                  {damageLine(note)}
-                </p>
-              ))}
-              <Switch
-                label="Pace"
-                options={PACES}
-                value={driver.pace}
-                onChange={(pace) => store.setPace(driver.driverId, pace)}
-              />
+              <div className={styles.paceControl}>
+                <Switch
+                  label="Pace"
+                  options={PACES}
+                  value={driver.pace}
+                  onChange={(pace) => store.setPace(driver.driverId, pace)}
+                />
+                {letPast && (
+                  <div className={styles.teamOrder}>
+                    <button
+                      type="button"
+                      className={styles.order}
+                      aria-pressed={letPast.ordered}
+                      onClick={() =>
+                        store.letPast(driver.driverId, !letPast.ordered)
+                      }
+                    >
+                      {letPast.ordered ? "Letting" : "Let"} {letPast.name} past
+                    </button>
+                    {letPast.ordered && !letPast.close && (
+                      <p className={styles.muted}>
+                        Goes through once within {SWAP_GAP} seconds.
+                      </p>
+                    )}
+                  </div>
+                )}
+              </div>
               <BoxControl driver={driver} store={store} />
-              {driver.box && (
-                <p className={styles.nextStop} data-called>
-                  Boxing{" "}
-                  {driver.box.thisLap ? "this lap" : `on lap ${driver.box.lap}`}{" "}
-                  for {TIRE_NAMES[driver.box.tires]}. Tires can change until the
-                  pit lane.
-                </p>
-              )}
-              {letPast && (
-                <div className={styles.teamOrder}>
-                  <button
-                    type="button"
-                    className={styles.order}
-                    aria-pressed={letPast.ordered}
-                    onClick={() =>
-                      store.letPast(driver.driverId, !letPast.ordered)
-                    }
-                  >
-                    {letPast.ordered ? "Letting" : "Let"} {letPast.name} past
-                  </button>
-                  {letPast.ordered && !letPast.close && (
-                    <p className={styles.muted}>
-                      Goes through once within {SWAP_GAP} seconds.
-                    </p>
-                  )}
-                </div>
-              )}
             </div>
+            {driver.box && (
+              <p className={styles.nextStop} data-called>
+                Boxing{" "}
+                {driver.box.thisLap ? "this lap" : `on lap ${driver.box.lap}`}{" "}
+                for {TIRE_NAMES[driver.box.tires]}. Tires can change until the
+                pit lane.
+              </p>
+            )}
+            {driver.damage.map((note, i) => (
+              <p key={i} className={styles.warning}>
+                {damageLine(note)}
+              </p>
+            ))}
             <DriverStrategy driver={driver} store={store} />
           </div>
-        </>
+        </div>
       )}
       {driver.home && <p>Finished {driver.position}.</p>}
     </section>

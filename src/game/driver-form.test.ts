@@ -28,8 +28,8 @@ function newSave(seed: number, type = 0): SaveGame {
     engine: offers.engines[2].supplier,
     director: offers.directors[1].name,
     drivers: [
-      offers.drivers[0][type].driver.id,
-      offers.drivers[1][type].driver.id,
+      offers.drivers[type * 2].driver.id,
+      offers.drivers[type * 2 + 1].driver.id,
     ],
   });
 }

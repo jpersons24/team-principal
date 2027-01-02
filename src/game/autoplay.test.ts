@@ -71,7 +71,7 @@ describe("the winter", () => {
       sponsor: offers.sponsors[2].id,
       engine: offers.engines[2].supplier,
       director: offers.directors[2].name,
-      drivers: [offers.drivers[0][3].driver.id, offers.drivers[1][3].driver.id],
+      drivers: [offers.drivers[6].driver.id, offers.drivers[7].driver.id],
     });
   }
   const first = newSave(1);

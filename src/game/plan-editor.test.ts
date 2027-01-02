@@ -22,6 +22,7 @@ import {
   openDecisions,
   playOn,
   startRace,
+  currentStyle,
   strategyChoices,
   switchPlan,
   type LiveRace,
@@ -99,11 +100,11 @@ describe("editing a plan", () => {
 describe("the strategist's view of an edited plan", () => {
   const race = setup(3);
   const outlook = weatherOutlook(race);
-  const other = plan(SOFTS);
+  const other = SOFTS;
   const review = (stints: Stint[]) =>
     reviewPlan(race, id, stints, outlook, other);
 
-  it("compares it with the plan it came from", () => {
+  it("compares it with another plan", () => {
     expect(review(SOFTS)).toMatchObject({ problem: null, slower: 0 });
     const extraStop = [{ compound: "soft" as const, endLap: 8 }, ...SOFTS];
     expect(review(extraStop).slower).toBeGreaterThan(8);
@@ -195,15 +196,14 @@ describe("racing on an edited plan", () => {
   it("can go back to one of the strategist's plans", () => {
     const race = startRace(setup(3), { [id]: plan(SOFTS) });
     const card = () => raceView(race).drivers.find((d) => d.driverId === id)!;
-    expect(card().plan).toBeNull();
-    expect(card().plan).toBeNull();
+    expect(currentStyle(race, id)).toBeNull();
     expect(card().stints[0].endLap).toBe(16);
     expect(card().stints[1].compound).toBe("soft");
     switchPlan(race, id, "balanced");
-    expect(card().plan).toBe("balanced");
-    // A second click changes nothing.
+    expect(currentStyle(race, id)).toBe("balanced");
+    // Asking again changes nothing.
     switchPlan(race, id, "balanced");
-    expect(card().plan).toBe("balanced");
+    expect(currentStyle(race, id)).toBe("balanced");
     switchPlan(race, id, "safe");
     play(race);
     expect(createReport(race.state).results).toHaveLength(24);

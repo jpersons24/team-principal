@@ -3,7 +3,13 @@ import { formatMoney } from "@/game/money";
 import { overall } from "@/game/driver-form";
 import { releaseFee } from "@/game/winter";
 import type { DriverOffer, Offers } from "@/game/offers";
-import { driverCost, startingAero, type Seat } from "@/game/opening";
+import {
+  driverCost,
+  dropDriver,
+  signDriver,
+  startingAero,
+  type Seat,
+} from "@/game/opening";
 import type {
   DriverRatings,
   Choices,
@@ -174,23 +180,27 @@ function DriverOption({
   shortBy,
   onChoose,
   offer,
-  seat,
-}: StepProps & { offer: DriverOffer; seat: Seat }) {
+}: StepProps & { offer: DriverOffer }) {
   const { driver } = offer;
   const type = DRIVER_TYPES[offer.type];
-  const cost = driverCost(offer, choices.numberOne === seat);
-  const drivers: Choices["drivers"] = [...choices.drivers];
-  drivers[seat] = driver.id;
+  const seat = choices.drivers.indexOf(driver.id);
+  const signed = seat >= 0;
+  const cost = driverCost(offer, signed && choices.numberOne === seat);
+  const change = signed
+    ? dropDriver(choices, driver.id)
+    : signDriver(choices, driver.id);
   return (
     <OptionCard
-      group={`driver-${seat}`}
+      group="driver"
+      many
       title={driver.name}
       tag={offer.current ? "Your driver" : type.label}
       price={formatMoney(Math.abs(cost))}
       priceNote={cost < 0 ? "paid to you" : "for the season"}
-      checked={choices.drivers[seat] === driver.id}
-      shortBy={shortBy({ drivers })}
-      onSelect={() => onChoose({ drivers })}
+      checked={signed}
+      full={change === null}
+      shortBy={change ? shortBy(change) : 0}
+      onSelect={() => change && onChoose(change)}
     >
       <span className={styles.note}>
         {offer.current === "under-contract"
@@ -219,28 +229,27 @@ function DriverOption({
 export function DriverStep(props: StepProps) {
   const { choices, offers, shortBy, onChoose } = props;
   const name = (seat: Seat) =>
-    offers.drivers[seat].find((o) => o.driver.id === choices.drivers[seat])
-      ?.driver.name ?? `Driver ${seat + 1}`;
-  const statuses: { value: Choices["numberOne"]; label: string }[] = [
+    offers.drivers.find((o) => o.driver.id === choices.drivers[seat])?.driver
+      .name;
+  const signed = choices.drivers.filter((id) => id !== null).length;
+  const statuses: { value: Choices["numberOne"]; label?: string }[] = [
     { value: null, label: "Equal" },
     { value: 0, label: name(0) },
     { value: 1, label: name(1) },
   ];
   return (
     <>
-      {([0, 1] as const).map((seat) => (
-        <fieldset key={seat} className={styles.options}>
-          <legend>Driver {seat + 1}</legend>
-          {offers.drivers[seat].map((offer) => (
-            <DriverOption
-              key={offer.driver.id}
-              {...props}
-              offer={offer}
-              seat={seat}
-            />
-          ))}
-        </fieldset>
-      ))}
+      <fieldset className={styles.options}>
+        <legend>Drivers</legend>
+        <p className={styles.seats} role="status">
+          {signed === 2
+            ? "Both seats are taken. Untick a driver to sign someone else."
+            : `${signed} of 2 signed. Pick any two.`}
+        </p>
+        {offers.drivers.map((offer) => (
+          <DriverOption key={offer.driver.id} {...props} offer={offer} />
+        ))}
+      </fieldset>
       <fieldset className={styles.status}>
         <legend>Number one driver</legend>
         <p>
@@ -255,12 +264,13 @@ export function DriverStep(props: StepProps) {
                 name="number-one"
                 checked={choices.numberOne === value}
                 disabled={
-                  choices.numberOne !== value &&
-                  shortBy({ numberOne: value }) > 0
+                  label === undefined ||
+                  (choices.numberOne !== value &&
+                    shortBy({ numberOne: value }) > 0)
                 }
                 onChange={() => onChoose({ numberOne: value })}
               />
-              <span>{label}</span>
+              <span>{label ?? `Driver ${value! + 1}`}</span>
             </label>
           ))}
         </div>

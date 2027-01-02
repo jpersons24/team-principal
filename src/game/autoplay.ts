@@ -15,7 +15,7 @@ import type {
 } from "../sim/types.ts";
 import { partBlock, planPart, startPart } from "./car-parts.ts";
 import { nextUpgrade, startUpgrade, upgradeBlock } from "./facilities.ts";
-import { createOffers, type Offers } from "./offers.ts";
+import { createOffers, driverPairs, type Offers } from "./offers.ts";
 import {
   budget,
   choose,
@@ -181,32 +181,31 @@ function pickLineUp(market: Market, policy: Policy): Choices {
 
 function lineUpWith(sponsor: string, market: Market, policy: Policy): Choices {
   const { offers, budgetFor } = market;
+  const pairs = driverPairs(offers);
   let fastest: Choices | null = null;
   let cheapest: Choices | null = null;
   let least = Infinity;
   let most = -Infinity;
   for (const { supplier } of offers.engines) {
     for (const { name } of offers.directors) {
-      for (const { driver: first } of offers.drivers[0]) {
-        for (const { driver: second } of offers.drivers[1]) {
-          const choices: Choices = {
-            sponsor,
-            engine: supplier,
-            director: name,
-            drivers: [first.id, second.id],
-            numberOne: null,
-          };
-          const { balance, racesFunded } = budgetFor(choices);
-          if (balance > most) {
-            most = balance;
-            cheapest = choices;
-          }
-          if (balance < policy.keepAfterSigning || racesFunded < 1) continue;
-          const time = slowness(choices, market);
-          if (time < least) {
-            least = time;
-            fastest = choices;
-          }
+      for (const [{ driver: first }, { driver: second }] of pairs) {
+        const choices: Choices = {
+          sponsor,
+          engine: supplier,
+          director: name,
+          drivers: [first.id, second.id],
+          numberOne: null,
+        };
+        const { balance, racesFunded } = budgetFor(choices);
+        if (balance > most) {
+          most = balance;
+          cheapest = choices;
+        }
+        if (balance < policy.keepAfterSigning || racesFunded < 1) continue;
+        const time = slowness(choices, market);
+        if (time < least) {
+          least = time;
+          fastest = choices;
         }
       }
     }
@@ -220,10 +219,14 @@ function lineUpWith(sponsor: string, market: Market, policy: Policy): Choices {
  */
 function signAll<T extends Choices>(
   start: T,
-  { sponsor, engine, director, drivers }: Choices,
+  { sponsor, engine, director, drivers: [first, second] }: Choices,
   sign: (now: T, change: Partial<Choices>) => T,
 ): T {
   let now = start;
+  // A driver who stays keeps their seat, so nobody is ever in both.
+  const [was, mate] = start.drivers;
+  const moved = (first && first === mate) || (second && second === was);
+  const drivers = moved ? [second, first] : [first, second];
   let left: ((now: T) => Partial<Choices>)[] = [
     () => ({ sponsor }),
     () => ({ engine }),

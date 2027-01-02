@@ -32,8 +32,8 @@ export interface Offers {
   sponsors: SponsorOffer[];
   engines: EngineOffer[];
   directors: TechnicalDirector[];
-  /** Five for each seat, with nobody in both lists. */
-  drivers: [DriverOffer[], DriverOffer[]];
+  /** One pool for both seats. In a winter it starts with the team's own two. */
+  drivers: DriverOffer[];
 }
 
 /** An engine at today's prices. */
@@ -41,6 +41,12 @@ export const priced = (offer: EngineOffer): EngineOffer => ({
   ...offer,
   cost: offer.cost * prices.engines,
 });
+
+/** Every two drivers who could race together. */
+export const driverPairs = ({ drivers }: Offers) =>
+  drivers.flatMap((first, i) =>
+    drivers.slice(i + 1).map((second) => [first, second] as const),
+  );
 
 /** Talent gets expensive quickly: about $1.3M at 42 and $8M at 80. */
 export const directorSalary = (skill: number) =>
@@ -66,16 +72,16 @@ export function guessPotential(driver: Driver, rng: Rng): [number, number] {
   return [guess - 3, Math.min(99, guess + 3)];
 }
 
-function driverOffers(rng: Rng): [DriverOffer[], DriverOffer[]] {
-  const seats: [DriverOffer[], DriverOffer[]] = [[], []];
+/** Two of each type. */
+function driverOffers(rng: Rng): DriverOffer[] {
+  const offers: DriverOffer[] = [];
   for (const type of Object.keys(DRIVER_TYPES) as DriverType[]) {
     const drivers = shuffle(
       DRIVER_POOL.filter((d) => DRIVER_POOL_TYPES[d.id] === type),
       rng,
     );
     const { salary, seasons } = DRIVER_TYPES[type];
-    seats.forEach((offers, seat) => {
-      const driver = drivers[seat];
+    for (const driver of drivers.slice(0, 2)) {
       offers.push({
         driver,
         type,
@@ -84,9 +90,9 @@ function driverOffers(rng: Rng): [DriverOffer[], DriverOffer[]] {
         pointsBonus: roundTo(between(rng, 100_000, 300_000), 50_000),
         potential: guessPotential(driver, rng),
       });
-    });
+    }
   }
-  return seats;
+  return offers;
 }
 
 /** Everything on the table before the first race. The same seed gives the same offers. */

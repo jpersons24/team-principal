@@ -50,7 +50,7 @@ const STEPS = [
   {
     building: "drivers",
     task: "Sign two drivers",
-    help: "Each seat has its own five candidates.",
+    help: "Pick any two of these ten.",
     Step: DriverStep,
   },
 ] as const;

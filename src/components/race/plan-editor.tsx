@@ -13,41 +13,46 @@ import type { Stint } from "@/sim/types";
 import styles from "./race.module.css";
 import { Tire, TIRE_LABELS } from "./tire";
 
-function comparison(slower: number, planName: string): string {
-  if (slower === 0) return `Should be about as quick as the ${planName} plan.`;
+function comparison(slower: number): string {
+  if (slower === 0) return "Should be about as quick as the fastest strategy.";
   const seconds = Math.abs(slower);
   const unit = seconds === 1 ? "second" : "seconds";
-  return `Should be about ${seconds} ${unit} ${slower > 0 ? "slower" : "quicker"} than the ${planName} plan.`;
+  return `Should be about ${seconds} ${unit} ${slower > 0 ? "slower" : "quicker"} than the fastest strategy.`;
 }
 
 /** Changes a driver's plan stint by stint: tires, stops and their number. */
 export function PlanEditor({
   driver,
-  planName,
+  title,
   stints,
   laps,
   outlook,
   review,
   onChange,
-  onDiscard,
+  isFastest,
+  onReset,
 }: {
   driver: string;
-  /** The strategist's plan it started from. */
-  planName: string;
+  title: string;
   stints: Stint[];
   laps: number;
   outlook: WeatherOutlook;
   review: PlanReview;
+  /** It is the fastest strategy, just as it came. */
+  isFastest: boolean;
   onChange: (stints: Stint[]) => void;
-  onDiscard: () => void;
+  /** Back to the plan as it came. Left out if nothing has changed. */
+  onReset?: () => void;
 }) {
   return (
-    <section className={styles.editor} aria-label={`Your plan for ${driver}`}>
+    <section className={styles.editor} aria-label={`Plan for ${driver}`}>
       <header>
-        <h3>Your plan</h3>
-        <button type="button" className={styles.quiet} onClick={onDiscard}>
-          Discard changes
-        </button>
+        <h3>{title}</h3>
+        {onReset && (
+          <button type="button" className={styles.quiet} onClick={onReset}>
+            Undo my changes
+          </button>
+        )}
       </header>
       <ol>
         {stints.map(({ compound, endLap }, i) => {
@@ -144,7 +149,8 @@ export function PlanEditor({
           className={review.problem ? styles.warning : undefined}
         >
           {review.problem ??
-            (review.slower !== null && comparison(review.slower, planName))}
+            (isFastest ? "This is the fastest strategy on paper." : null) ??
+            (review.slower !== null && comparison(review.slower))}
         </p>
       </footer>
     </section>

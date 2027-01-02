@@ -131,7 +131,7 @@ The team runs two drivers, each with skill ratings, morale, a contract and room 
 
 ### Signing drivers
 
-The player chooses from five real drivers per seat, drawn from the pool below. Each set of five mixes types like these:
+The player chooses any two of ten real drivers, drawn from the pool below, with two of each of these types:
 
 | Driver | Strength | Drawback |
 | --- | --- | --- |
@@ -234,6 +234,8 @@ The car has three ratings from 0 to 100: aero, engine and reliability. The playe
 
 ### Choosing and building
 
+A new team starts with 8 research points, too few for anything. The first part or training comes within reach after the first race or two.
+
 The development team works on one part at a time, or two once the design office is built. Parts cost money and research points: $0.7M and 10 points for a front wing, $2.1M and 30 points for a floor.
 
 - **Good cars** gain less from a part and pay more for it, so a rich team cannot run away.
@@ -325,19 +327,13 @@ A race takes about ten minutes to play at normal game speed, with 2× and 3× fo
 
 ### Before the race
 
-Qualifying is simulated from car, driver and track, and sets the grid. The strategist then recommends one of three plans, and the player picks one for each driver:
+Qualifying is simulated from car, driver and track, and sets the grid. The page then shows the fastest strategy on paper with one, two and three stops, which of them is the fastest overall, and how many seconds the others lose to it. On a wet track there can be fewer.
 
-- **Safe:** fewer stops and harder tires, for a steady finish
-- **Balanced:** the strategist’s best estimate of the fastest race
-- **Aggressive:** softer tires and more stops, faster but riskier
+The player picks one of them for each driver, and can change it right there: the tires of a stint, the lap of a stop, or the number of stints. Changes stay with the strategy they were made to, so the player can look at the others and come back. The race keeps to an edited plan for as long as it suits the track.
 
-A better strategist makes more accurate recommendations. Every plan weighs the time lost as tires wear against the time a stop costs, including the traffic a driver usually comes out in.
+Every plan weighs the time lost as tires wear against the time a stop costs, including the traffic a driver usually comes out in. Safety cars and rain can change the times. The page also says roughly how many stops the rivals are thinking of, but never gives away what a single rival will do.
 
-Next to the plans, the page shows the fastest strategy on paper for each number of stops, how far off it each plan is, and roughly how many stops the rivals are thinking of. It never gives away what a single rival will do. The times allow for the usual traffic after a stop, but safety cars and rain can change them.
-
-The player can also edit a plan: change the tires of a stint, move a stop, or add and remove stints. The race keeps to an edited plan for as long as it suits the track.
-
-The strategy page lines up the expected weather, the state of the track and each driver's tires on one timeline. The forecast shows when rain may come, how heavy it could be and how likely it is. It never names the lap: where the colors fade into each other, the rain could start or stop, or the track could call for other tires, on any of those laps. Rain in the forecast may not come at all, and a few showers come without warning. The window gets narrower as the rain gets closer. The same timeline stays on screen during the race.
+The strategy page lines up the expected weather, the state of the track and each driver's tires on one timeline. The forecast shows when rain may come, how heavy it could be and how likely it is. It never names the lap: where the colors fade into each other, the rain could start or stop, or the track could call for other tires, on any of those laps. Rain in the forecast may not come at all, and a few showers come without warning. The window gets narrower as the rain gets closer. The sky and the track are each one bar that says nothing while it is dry. The same timeline stays on screen during the race.
 
 On a wet track, the plans start on the tires the conditions call for and include the change to slicks when the strategist expects the track to dry. In the last laps before a planned stop, the strategist looks at the cars the driver would come out behind, and may want to move the stop to avoid traffic. The player is asked first, and the stop moves by up to five laps. Rivals do it on their own, by up to three. Plans the player has edited are left alone.
 
@@ -349,6 +345,8 @@ Planned stops go ahead without a question. The team asks before anything else, a
 - Another lap for a stop, to avoid traffic
 - A track that is still too wet for a planned change to slicks, or rain that makes the planned tires wrong
 - The last chance to stop for the second kind of tires that a dry race needs; a driver who refuses is disqualified
+
+When the player starts the race, the cars go to the grid and five red lights come on one by one. The race begins when they go out, after a different wait each time.
 
 ### Judging the weather
 
@@ -365,13 +363,15 @@ Rain starts and stops at any point of a lap, builds up over a few laps, and come
 The screen shows the track, weather, how the track looks, lap times by tires, running order, tire wear, gaps and messages from the race engineers. The player can pause or change speed at any time, and can always:
 
 - Box a driver and choose the tires. A call before the last of the lap's three sectors means a stop at the end of that same lap, and the tires can be changed until the car enters the pit lane
-- See each driver's current strategy, switch to the safe, balanced or aggressive plan, and edit it: add, remove or move stops and change the tires
+- See each driver's current strategy and edit it: add, remove or move stops and change the tires
 - Tell a driver to push, hold pace, save the car or defend. Defending makes it harder for the car behind to pass, but wears the tires faster
 - Give team orders, such as letting a teammate past. The order stands until the teammate is through, which happens as soon as they are within two seconds. The driver then stays behind for three laps
 
 Each driver has a panel with their tires and the life left in them, the gaps, lap times, orders and strategy, all in view at once. On a laptop or larger screen the whole race fits on one page without scrolling.
 
 The panel always shows where a stop should put the driver, and behind whom. It also shows the fastest way to finish the race from the current lap, and how far off it the driver's own plan is. Each driver's last lap time comes with the change from the lap before.
+
+Gaps, trends and the place after a stop are taken whenever a car passes a line between two of the three sectors, and stand until the next one. After the first and second sector, the last lap shows how the lap under way compares so far.
 
 ### Incidents
 

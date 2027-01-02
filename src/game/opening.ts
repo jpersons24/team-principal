@@ -5,6 +5,7 @@ import {
   STARTING_MORALE,
   STARTING_REPUTATION,
 } from "../data/economy.ts";
+import { STARTING_RESEARCH } from "../data/facilities.ts";
 import { RIVAL_TEAMS, SAMPLE_PLAYER_TEAM } from "../data/teams.ts";
 import { CALENDAR_2026 } from "../data/tracks.ts";
 import { NO_FACILITIES } from "./facilities.ts";
@@ -63,7 +64,7 @@ export function teamNameProblem(name: string): string | null {
 /** What the player has picked, looked up in the offers. */
 export function chosen(choices: Choices, offers: Offers) {
   const driver = (seat: Seat) =>
-    offers.drivers[seat].find((o) => o.driver.id === choices.drivers[seat]);
+    offers.drivers.find((o) => o.driver.id === choices.drivers[seat]);
   return {
     sponsor: offers.sponsors.find((o) => o.id === choices.sponsor),
     engine: offers.engines.find((o) => o.supplier === choices.engine),
@@ -142,14 +143,50 @@ export function budget(
   };
 }
 
-/** How far over budget a change would go, or 0 if the team can afford it. */
+/** Puts a driver in the open seat, or returns null if both are taken. */
+export function signDriver(
+  { drivers: [first, second] }: Choices,
+  id: string,
+): Partial<Choices> | null {
+  if (first === null) return { drivers: [id, second] };
+  return second === null ? { drivers: [first, id] } : null;
+}
+
+/** Gives up a driver, along with any promise made to them. */
+export function dropDriver(
+  { drivers, numberOne }: Choices,
+  id: string,
+): Partial<Choices> {
+  const [first, second] = drivers.map((d) => (d === id ? null : d));
+  return {
+    drivers: [first, second],
+    numberOne:
+      numberOne !== null && drivers[numberOne] === id ? null : numberOne,
+  };
+}
+
+/**
+ * Whether a change only opens up a seat. That is always fine, even for a driver
+ * who brings money: the season cannot start until the budget adds up.
+ */
+export const onlyDrops = (now: Choices, { drivers }: Partial<Choices>) =>
+  drivers !== undefined &&
+  drivers.includes(null) &&
+  drivers.every((id, seat) => id === null || id === now.drivers[seat]);
+
+/**
+ * How far over budget a change would go, or 0 if the team can make it. Saving
+ * money is always fine, or a team over budget could never get out of it.
+ */
 export function shortfall(
   opening: Opening,
   change: Partial<Opening>,
   offers: Offers,
 ): number {
+  if (onlyDrops(opening, change)) return 0;
+  const now = budget(opening, offers).balance;
   const { balance } = budget({ ...opening, ...change }, offers);
-  return Math.max(0, -balance);
+  return balance < now ? Math.max(0, -balance) : 0;
 }
 
 /** Makes a choice, unless the team cannot pay for it. */
@@ -238,7 +275,7 @@ export function createSaveGame(opening: Opening): SaveGame {
     },
     training: [],
     trained: {},
-    research: 0,
+    research: STARTING_RESEARCH,
     facilities: NO_FACILITIES,
     builds: [],
     partBuilds: [],

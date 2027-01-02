@@ -23,7 +23,9 @@ function newSave(seed: number, level = 0.5, sponsor = 2): SaveGame {
     list.toSorted((a, b) => cost(a) - cost(b))[
       Math.round(level * (list.length - 1))
     ];
-  const seat = (i: 0 | 1) => at(offers.drivers[i], (o) => o.salary).driver.id;
+  // The two cheapest, the two in the middle or the two dearest.
+  const byPay = offers.drivers.toSorted((a, b) => a.salary - b.salary);
+  const seat = (i: 0 | 1) => byPay[Math.round(level * 4) * 2 + i].driver.id;
   return createSaveGame({
     ...createOpening(seed, "Test Racing"),
     sponsor: offers.sponsors[sponsor].id,

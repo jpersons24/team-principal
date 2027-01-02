@@ -1,6 +1,5 @@
-import { planLeft, replan } from "../sim/race.ts";
 import { estimatePlan, isLegal } from "../sim/strategy.ts";
-import type { PlanStyle, Stint } from "../sim/types.ts";
+import type { Stint } from "../sim/types.ts";
 import { asSeen } from "./conditions.ts";
 import {
   carOf,
@@ -39,30 +38,5 @@ export function checkPlan(
     problem: isLegal(compounds, car.compoundsUsed)
       ? null
       : "A dry race needs two kinds of tires. Without a stop for others, the driver is disqualified.",
-  };
-}
-
-/**
- * How many stops each of the strategist's plans has from here. Null while a
- * stop the player called is coming, as the plans are made after it.
- */
-export function stopsByStyle(
-  race: LiveRace,
-  driverId: string,
-): Record<PlanStyle, number> | null {
-  const coming = comingStop(race, driverId);
-  const { lap, before, car } = planStart(race, driverId);
-  // Too late to change, so it happens whatever the plan.
-  const fixed = coming !== null && coming.lap < lap;
-  if (coming?.called && !fixed) return null;
-  const stops = (style: PlanStyle) => {
-    const same = !car.plan.custom && car.plan.style === style;
-    const stints = same ? planLeft(car) : replan(before, car, style).stints;
-    return stints.length - 1 + (fixed ? 1 : 0);
-  };
-  return {
-    safe: stops("safe"),
-    balanced: stops("balanced"),
-    aggressive: stops("aggressive"),
   };
 }

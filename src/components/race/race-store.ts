@@ -12,7 +12,6 @@ import {
   setPace,
   setStints,
   startRace,
-  switchPlan,
   type LiveRace,
   type Place,
 } from "@/game/race-day";
@@ -24,9 +23,10 @@ import {
 } from "@/game/race-messages";
 import { recordRace } from "@/game/race-record";
 import { raceView, type RaceView } from "@/game/race-view";
+import { lightsAt, type StartLights } from "@/game/start-lights";
 import { createReport } from "@/sim/race";
 import type { DecisionOption, RaceReport, RaceSetup } from "@/sim/race-types";
-import type { Compound, Pace, PlanStyle, RaceRecord } from "@/sim/types";
+import type { Compound, Pace, RaceRecord } from "@/sim/types";
 
 export const SPEEDS = [0.5, 1, 2, 3] as const;
 export type Speed = (typeof SPEEDS)[number];
@@ -39,6 +39,8 @@ const VIEW_INTERVAL = 200;
 export interface RaceSnapshot extends RaceView {
   paused: boolean;
   speed: Speed;
+  /** The start lights. The race only runs once they are out. */
+  lights: StartLights;
   /** What the strategist thinks of a call. The race waits for the answer. */
   doubt: DecisionCard<CallAnswer> | null;
 }
@@ -53,6 +55,9 @@ export class RaceStore {
   private race: LiveRace;
   private paused = false;
   private speed: Speed = 1;
+  /** Milliseconds since the cars lined up, until the lights are gone. */
+  private onGrid = 0;
+  private lights: StartLights = 0;
   private doubt: {
     id: string;
     card: DecisionCard<CallAnswer>;
@@ -104,7 +109,8 @@ export class RaceStore {
       // A tab in the background gets no frames, so it must not catch up later.
       const elapsed = Math.min(100, now - last) / 1000;
       last = now;
-      if (!this.paused && !this.race.over && !this.waiting()) {
+      if (!this.paused) this.runLights(elapsed * 1000);
+      if (this.running()) {
         playOn(this.race, elapsed * rate * this.speed);
         this.frameListeners.forEach((listener) => listener(this.place));
         const stopped = this.race.over || this.waiting();
@@ -174,8 +180,6 @@ export class RaceStore {
         removeStint(currentPlan(this.race, id), stint + 1),
       ),
     );
-  switchPlan = (id: string, style: PlanStyle) =>
-    this.change(() => switchPlan(this.race, id, style));
   letPast = (id: string, on: boolean) =>
     this.change(() => letPast(this.race, id, on));
   answer = (incidentId: number, option: DecisionOption) =>
@@ -191,6 +195,20 @@ export class RaceStore {
       this.race.state.cars.find((c) => c.entry.driver.id === driverId)!,
     );
 
+  /** The lights keep to real time, whatever the speed of the race. */
+  private runLights(elapsed: number): void {
+    if (this.lights === null) return;
+    this.onGrid += elapsed;
+    const lights = lightsAt(this.onGrid, this.setup.seed);
+    if (lights !== this.lights) this.change(() => (this.lights = lights));
+  }
+
+  private running = () =>
+    !this.paused &&
+    typeof this.lights !== "number" &&
+    !this.race.over &&
+    !this.waiting();
+
   private waiting = () =>
     this.doubt !== null || openDecisions(this.race).length > 0;
 
@@ -198,6 +216,7 @@ export class RaceStore {
     ...raceView(this.race),
     paused: this.paused,
     speed: this.speed,
+    lights: this.lights,
     doubt: this.doubt?.card ?? null,
   });
 
