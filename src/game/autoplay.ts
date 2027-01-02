@@ -1,0 +1,523 @@
+import { CAR_PARTS } from "../data/car-parts.ts";
+import { FACILITY_LIST } from "../data/facilities.ts";
+import { CALENDAR_2026 } from "../data/tracks.ts";
+import { paceDeficit } from "../sim/race-pace.ts";
+import { simulateRace } from "../sim/race.ts";
+import type {
+  CarPart,
+  CarRatings,
+  Choices,
+  MoneyLine,
+  SaveGame,
+  Team,
+  Track,
+} from "../sim/types.ts";
+import { partBlock, planPart, startPart } from "./car-parts.ts";
+import { nextUpgrade, startUpgrade, upgradeBlock } from "./facilities.ts";
+import { createOffers, type Offers } from "./offers.ts";
+import {
+  budget,
+  choose,
+  chosen,
+  createOpening,
+  createSaveGame,
+  startingAero,
+  type Budget,
+} from "./opening.ts";
+import { nextRace } from "./race-day.ts";
+import { championship, isSeasonOver, settleRace, total } from "./settle.ts";
+import { signSponsor, sponsorTalks } from "./sponsors.ts";
+import {
+  TRAINED_RATINGS,
+  startTraining,
+  trainingBlock,
+  trainingCost,
+} from "./training.ts";
+import {
+  chooseForWinter,
+  nextAero,
+  placeMoney,
+  startNextSeason,
+  startWinter,
+  winterBudget,
+  winterDone,
+  winterFunds,
+  winterOffers,
+} from "./winter.ts";
+
+// Plays whole games without a person, to measure the balance. Only
+// `npm run season` and the tests use this: nothing in the game itself should.
+
+const MILLION = 1_000_000;
+
+/** How a made-up player spends. Everything else they do is the same. */
+export interface Policy {
+  /** Left over after signing everyone for a season, if that is possible. */
+  keepAfterSigning: number;
+  /** Never goes below this to buy something during the season. */
+  reserve: number;
+  /** Leaves car parts alone that are more likely to fail than this. */
+  mostRisk: number;
+  highestFacility: number;
+  /** Kinds of sponsor deals, the favorite first. */
+  sponsors: string[];
+}
+
+export const POLICIES = {
+  careful: {
+    keepAfterSigning: 20 * MILLION,
+    reserve: 15 * MILLION,
+    mostRisk: 0.2,
+    highestFacility: 1,
+    sponsors: ["Safe"],
+  },
+  balanced: {
+    keepAfterSigning: 12 * MILLION,
+    reserve: 6 * MILLION,
+    mostRisk: 0.35,
+    highestFacility: 3,
+    sponsors: ["Balanced", "Safe"],
+  },
+  spender: {
+    keepAfterSigning: 0,
+    reserve: 0,
+    mostRisk: 1,
+    highestFacility: 4,
+    sponsors: ["Balanced", "Safe"],
+  },
+} satisfies Record<string, Policy>;
+
+export type PolicyName = keyof typeof POLICIES;
+export const POLICY_NAMES = Object.keys(POLICIES) as PolicyName[];
+
+/** Where a season's money came from and went. Costs are below 0. */
+export interface Flows {
+  sponsors: number;
+  prizes: number;
+  /** For the place in the championship, paid in the winter after. */
+  payout: number;
+  /** From the league, in the winter after. */
+  support: number;
+  /** Engine, technical director and drivers, signed before the season. */
+  lineUp: number;
+  parts: number;
+  facilities: number;
+  training: number;
+  /** Running costs, upkeep, repairs and points bonuses. */
+  races: number;
+}
+
+export interface SeasonResult {
+  season: number;
+  place: number;
+  points: number;
+  /** After the last race, before the winter changes anything. */
+  balance: number;
+  reputation: number;
+  /** How much faster the car is than the average rival, in rating points. */
+  carAtStart: number;
+  carAtEnd: number;
+  flows: Flows;
+}
+
+/**
+ * One game. A team that has to stop early simply has fewer seasons than were
+ * asked for, and the averages go by the games that got that far.
+ */
+export interface GameResult {
+  seed: number;
+  seasons: SeasonResult[];
+}
+
+// Signing everyone
+
+const AVERAGE_TRACK: Track = {
+  ...CALENDAR_2026[0],
+  aeroWeight:
+    CALENDAR_2026.reduce((sum, t) => sum + t.aeroWeight, 0) /
+    CALENDAR_2026.length,
+};
+
+/** What there is to sign, before the first season or in a winter. */
+interface Market {
+  offers: Offers;
+  budgetFor: (choices: Choices) => Budget;
+  /** The car's aero with a technical director of this skill. */
+  aero: (skill: number) => number;
+}
+
+/** Seconds per lap that both cars lose together. Less is better. */
+function slowness(choices: Choices, { offers, aero }: Market): number {
+  const { engine, director, drivers } = chosen(choices, offers);
+  const car: CarRatings = {
+    aero: aero(director!.skill),
+    engine: engine!.engine,
+    reliability: engine!.reliability,
+  };
+  // The engineers and the mood are the same whoever signs.
+  const rest = { car, raceEngineer: 50, morale: 50 };
+  return drivers.reduce(
+    (sum, offer) =>
+      sum + paceDeficit({ ...rest, driver: offer!.driver }, AVERAGE_TRACK, 0),
+    0,
+  );
+}
+
+/** The fastest line-up that leaves enough money, or else the cheapest. */
+function pickLineUp(market: Market, policy: Policy): Choices {
+  const { offers, budgetFor } = market;
+  const sponsor = favorite(offers.sponsors, policy).id;
+  let fastest: Choices | null = null;
+  let cheapest: Choices | null = null;
+  let least = Infinity;
+  let most = -Infinity;
+  for (const { supplier } of offers.engines) {
+    for (const { name } of offers.directors) {
+      for (const { driver: first } of offers.drivers[0]) {
+        for (const { driver: second } of offers.drivers[1]) {
+          const choices: Choices = {
+            sponsor,
+            engine: supplier,
+            director: name,
+            drivers: [first.id, second.id],
+            numberOne: null,
+          };
+          const { balance, racesFunded } = budgetFor(choices);
+          if (balance > most) {
+            most = balance;
+            cheapest = choices;
+          }
+          if (balance < policy.keepAfterSigning || racesFunded < 1) continue;
+          const time = slowness(choices, market);
+          if (time < least) {
+            least = time;
+            fastest = choices;
+          }
+        }
+      }
+    }
+  }
+  return fastest ?? cheapest!;
+}
+
+/**
+ * Makes the choices one by one, as a player would. One that costs too much has
+ * to wait until another has saved money.
+ */
+function signAll<T extends Choices>(
+  start: T,
+  { sponsor, engine, director, drivers }: Choices,
+  sign: (now: T, change: Partial<Choices>) => T,
+): T {
+  let now = start;
+  let left: ((now: T) => Partial<Choices>)[] = [
+    () => ({ sponsor }),
+    () => ({ engine }),
+    () => ({ director }),
+    (now) => ({ drivers: [drivers[0], now.drivers[1]] }),
+    (now) => ({ drivers: [now.drivers[0], drivers[1]] }),
+  ];
+  while (left.length > 0) {
+    const refused = left.filter((change) => {
+      const next = sign(now, change(now));
+      if (next === now) return true;
+      now = next;
+      return false;
+    });
+    if (refused.length === left.length) {
+      throw new Error("The team cannot pay for the line-up it picked.");
+    }
+    left = refused;
+  }
+  return now;
+}
+
+const NOBODY: Choices = {
+  sponsor: null,
+  engine: null,
+  director: null,
+  drivers: [null, null],
+  numberOne: null,
+};
+
+/** The new season's flows so far: what signing everyone cost and brought in. */
+function signingFlows(choices: Choices, { budgetFor }: Market): Flows {
+  const after = (c: Choices) => budgetFor(c).balance;
+  const team = after({ ...choices, sponsor: null });
+  return {
+    sponsors: after(choices) - team,
+    prizes: 0,
+    payout: 0,
+    support: 0,
+    lineUp: team - after(NOBODY),
+    parts: 0,
+    facilities: 0,
+    training: 0,
+    races: 0,
+  };
+}
+
+interface Signed {
+  save: SaveGame;
+  flows: Flows;
+}
+
+function openGame(seed: number, policy: Policy): Signed {
+  const offers = createOffers(seed);
+  const market: Market = {
+    offers,
+    budgetFor: (choices) => budget(choices, offers),
+    aero: startingAero,
+  };
+  const opening = signAll(
+    createOpening(seed, "Autoplay Racing"),
+    pickLineUp(market, policy),
+    (now, change) => choose(now, change, offers),
+  );
+  return {
+    save: createSaveGame(opening),
+    flows: signingFlows(opening, market),
+  };
+}
+
+/** Signs everyone for the next season, in a winter that has begun. */
+export function playWinter(winter: SaveGame, policy: Policy): Signed {
+  const offers = winterOffers(winter);
+  const market: Market = {
+    offers,
+    budgetFor: (choices) =>
+      winterBudget({ ...winter, winter: choices }, offers),
+    aero: (skill) => nextAero(winter, skill),
+  };
+  let save = winter;
+  const choices = signAll(
+    winter.winter!,
+    pickLineUp(market, policy),
+    (now, change) => {
+      const next = chooseForWinter(save, change, offers);
+      if (next === save) return now;
+      save = next;
+      return save.winter!;
+    },
+  );
+  if (!winterDone(save, offers)) {
+    throw new Error("The winter cannot be finished.");
+  }
+  return {
+    save: startNextSeason(save),
+    flows: signingFlows(choices, market),
+  };
+}
+
+// Between races
+
+/** The offer a policy likes best, or the first if there is none it likes. */
+const favorite = <T extends { style: string }>(
+  offers: T[],
+  { sponsors }: Policy,
+): T =>
+  sponsors.flatMap((style) => offers.find((o) => o.style === style) ?? [])[0] ??
+  offers[0];
+
+/** Roughly what a rating point is worth: speed counts more than finishing. */
+const WORTH = { aero: 1, engine: 1, reliability: 0.4 };
+
+function buyPart(save: SaveGame, policy: Policy): SaveGame {
+  const value = (id: CarPart, raises: keyof CarRatings) => {
+    const { gain, risk, cost } = planPart(save, id);
+    return (gain * (1 - risk) * WORTH[raises]) / cost;
+  };
+  const [best] = CAR_PARTS.filter(({ id }) => {
+    const { cost, risk } = planPart(save, id);
+    return (
+      !partBlock(save, id) &&
+      risk <= policy.mostRisk &&
+      save.balance - cost >= policy.reserve
+    );
+  }).sort((a, b) => value(b.id, b.raises) - value(a.id, a.raises));
+  return best ? startPart(save, best.id) : save;
+}
+
+/** Starts the cheapest upgrade there is. */
+function buyUpgrade(save: SaveGame, policy: Policy): SaveGame {
+  const [best] = FACILITY_LIST.flatMap(({ id }) => {
+    const upgrade = nextUpgrade(save, id);
+    return upgrade &&
+      !upgradeBlock(save, id) &&
+      upgrade.level <= policy.highestFacility &&
+      save.balance - upgrade.cost >= policy.reserve
+      ? { id, cost: upgrade.cost }
+      : [];
+  }).sort((a, b) => a.cost - b.cost);
+  return best ? startUpgrade(save, best.id) : save;
+}
+
+/** Trains each driver in whatever they have trained least, pace first. */
+function train(save: SaveGame, policy: Policy): SaveGame {
+  const { driverIds } = ownTeam(save);
+  return driverIds.reduce((now, id) => {
+    const cost = (rating: (typeof TRAINED_RATINGS)[number]) =>
+      trainingCost(now, id, rating).money;
+    const [best] = TRAINED_RATINGS.filter(
+      (rating) =>
+        !trainingBlock(now, id, rating) &&
+        now.balance - cost(rating) >= policy.reserve,
+    ).sort((a, b) => cost(a) - cost(b));
+    return best ? startTraining(now, id, best) : now;
+  }, save);
+}
+
+const signSponsors = (save: SaveGame, policy: Policy): SaveGame =>
+  sponsorTalks(save).reduce(
+    (now, { id, offers }) => signSponsor(now, id, favorite(offers, policy).id),
+    save,
+  );
+
+// Seasons
+
+const ownTeam = (save: SaveGame) =>
+  save.teams.find((t) => t.id === save.playerTeamId)!;
+
+function carGap(save: SaveGame): number {
+  const { aeroWeight } = AVERAGE_TRACK;
+  const speed = ({ car }: Team) =>
+    car.aero * aeroWeight + car.engine * (1 - aeroWeight);
+  const rivals = save.teams.filter((t) => t.id !== save.playerTeamId);
+  return speed(ownTeam(save)) - average(rivals.map(speed));
+}
+
+function playSeason(
+  { save: start, flows: signing }: Signed,
+  policy: Policy,
+): { save: SaveGame; result: SeasonResult } {
+  const flows = { ...signing };
+  let save = start;
+  const act = (
+    flow: keyof Flows,
+    action: (save: SaveGame, policy: Policy) => SaveGame,
+  ) => {
+    const before = save.balance;
+    save = action(save, policy);
+    flows[flow] += save.balance - before;
+  };
+  while (!isSeasonOver(save)) {
+    act("sponsors", signSponsors);
+    act("facilities", buyUpgrade);
+    act("parts", buyPart);
+    act("training", train);
+    save = settleRace(save, simulateRace(nextRace(save)!));
+    const { money } = save.races.at(-1)!;
+    const sum = (test: (line: MoneyLine) => boolean) =>
+      total(money.filter(test));
+    const isPrize = (line: MoneyLine) => line.label === "Prize money";
+    flows.prizes += sum(isPrize);
+    flows.sponsors += sum((line) => line.amount > 0 && !isPrize(line));
+    flows.races += sum((line) => line.amount < 0);
+  }
+
+  const { teams, place } = championship(save);
+  const winter = startWinter(save);
+  flows.payout = placeMoney(place);
+  flows.support = total(
+    winterFunds(winter, winterOffers(winter)).filter(
+      (line) => line.label === "League support",
+    ),
+  );
+  return {
+    save: winter,
+    result: {
+      season: save.season,
+      place,
+      points: teams[place - 1].points,
+      balance: save.balance,
+      reputation: save.reputation,
+      carAtStart: carGap(start),
+      carAtEnd: carGap(save),
+      flows,
+    },
+  };
+}
+
+/** Plays a number of seasons in a row. The same seed gives the same game. */
+export function playGame(
+  seed: number,
+  policy: Policy,
+  seasons: number,
+): GameResult {
+  const results: SeasonResult[] = [];
+  try {
+    let signed = openGame(seed, policy);
+    while (results.length < seasons) {
+      const { save, result } = playSeason(signed, policy);
+      results.push(result);
+      if (results.length < seasons) signed = playWinter(save, policy);
+    }
+  } catch (error) {
+    const season = 2026 + results.length;
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new Error(
+      `Seed ${seed} got stuck in or just before season ${season}: ${reason}`,
+      { cause: error },
+    );
+  }
+  return { seed, seasons: results };
+}
+
+// Averages
+
+export interface SeasonStats {
+  season: number;
+  /** Games that got this far. */
+  games: number;
+  place: number;
+  points: number;
+  balance: { median: number; low: number; high: number };
+  /** Shares of the games, from 0 to 1. */
+  inDebt: number;
+  supported: number;
+  reputation: number;
+  carAtStart: number;
+  carAtEnd: number;
+  flows: Flows;
+}
+
+const average = (values: number[]) =>
+  values.reduce((sum, value) => sum + value, 0) / values.length;
+
+function median(values: number[]): number {
+  const sorted = values.toSorted((a, b) => a - b);
+  const middle = sorted.length / 2;
+  return average(sorted.slice(Math.ceil(middle) - 1, Math.floor(middle) + 1));
+}
+
+/** What a number of games have in common, season by season. */
+export function gameStats(games: GameResult[]): SeasonStats[] {
+  const longest = Math.max(0, ...games.map((g) => g.seasons.length));
+  return Array.from({ length: longest }, (_, i) => {
+    const played = games.flatMap((g) => g.seasons[i] ?? []);
+    const mean = (of: (result: SeasonResult) => number) =>
+      average(played.map(of));
+    const balances = played.map((r) => r.balance);
+    const flows = { ...played[0].flows };
+    for (const key of Object.keys(flows) as (keyof Flows)[]) {
+      flows[key] = mean((r) => r.flows[key]);
+    }
+    return {
+      season: played[0].season,
+      games: played.length,
+      place: mean((r) => r.place),
+      points: mean((r) => r.points),
+      balance: {
+        median: median(balances),
+        low: Math.min(...balances),
+        high: Math.max(...balances),
+      },
+      inDebt: mean((r) => Number(r.balance < 0)),
+      supported: mean((r) => Number(r.flows.support > 0)),
+      reputation: mean((r) => r.reputation),
+      carAtStart: mean((r) => r.carAtStart),
+      carAtEnd: mean((r) => r.carAtEnd),
+      flows,
+    };
+  });
+}
