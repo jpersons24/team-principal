@@ -1,10 +1,13 @@
 import type { ReactNode } from "react";
 import { formatMoney } from "@/game/money";
+import { ArtTile } from "../ui/pieces";
 import styles from "../game.module.css";
 
 export function OptionCard({
   group,
   many = false,
+  art,
+  tone,
   title,
   tag,
   price,
@@ -19,6 +22,10 @@ export function OptionCard({
   group: string;
   /** More than one can be picked, and a second click takes it back. */
   many?: boolean;
+  /** A picture of who or what is on offer. */
+  art?: ReactNode;
+  /** A color for the ground behind it. */
+  tone?: string;
   title: string;
   tag?: string;
   price: string;
@@ -33,7 +40,12 @@ export function OptionCard({
 }) {
   const blocked = (full || shortBy > 0) && !checked;
   return (
-    <label className={styles.option} data-blocked={blocked || undefined}>
+    <label
+      className={styles.option}
+      data-blocked={blocked || undefined}
+      data-art={art !== undefined || undefined}
+    >
+      {art && <ArtTile tone={tone}>{art}</ArtTile>}
       <input
         type={many ? "checkbox" : "radio"}
         name={group}
@@ -41,22 +53,24 @@ export function OptionCard({
         disabled={blocked}
         onChange={onSelect}
       />
-      <span className={styles.optionHead}>
-        <span>
-          <strong>{title}</strong>
-          {tag && <span className={styles.tag}>{tag}</span>}
+      <span className={styles.optionBody}>
+        <span className={styles.optionHead}>
+          <span>
+            <strong>{title}</strong>
+            {tag && <span className={styles.tag}>{tag}</span>}
+          </span>
+          <span className={styles.price}>
+            <strong>{price}</strong>
+            <span>{priceNote}</span>
+          </span>
         </span>
-        <span className={styles.price}>
-          <strong>{price}</strong>
-          <span>{priceNote}</span>
-        </span>
+        {children}
+        {blocked && !full && (
+          <span className={styles.short}>
+            {formatMoney(shortBy)} over your budget
+          </span>
+        )}
       </span>
-      {children}
-      {blocked && !full && (
-        <span className={styles.short}>
-          {formatMoney(shortBy)} over your budget
-        </span>
-      )}
     </label>
   );
 }

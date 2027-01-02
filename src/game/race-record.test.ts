@@ -114,7 +114,25 @@ describe("the record of a race", () => {
 // players' saves will not match their results any more.
 it("still runs races by the same rules", () => {
   const ends = [3, 8, 15].map((round) => {
-    const { results, laps } = simulateRace(nextRace(newSave(round, round))!);
+    const save = newSave(round, round);
+    const setup = nextRace({
+      ...save,
+      facilities: { development: 1, simulator: 0, practice: 0 },
+    })!;
+    // Written out, as what the buildings do can change without the rules.
+    const entries = setup.entries.map((entry) => {
+      const seat = setup.playerDriverIds!.indexOf(entry.driver.id);
+      if (seat < 0) return entry;
+      const { ratings } = entry.driver;
+      const consistency = ratings.consistency + 10;
+      return {
+        ...entry,
+        pitCrew: 85,
+        raceEngineer: [78, 76][seat],
+        driver: { ...entry.driver, ratings: { ...ratings, consistency } },
+      };
+    });
+    const { results, laps } = simulateRace({ ...setup, entries });
     return [
       results.map((r) => r.driverId).join(" "),
       Math.round(results[0].totalTime),

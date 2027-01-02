@@ -3,9 +3,9 @@
 
 export type Point = [x: number, y: number, z?: number];
 
-const UNIT_X = 26;
-const UNIT_Y = 15;
-const UNIT_Z = 28;
+export const UNIT_X = 26;
+export const UNIT_Y = 15;
+export const UNIT_Z = 28;
 
 export function project([x, y, z = 0]: Point): [number, number] {
   return [(x - y) * UNIT_X, (x + y) * UNIT_Y - z * UNIT_Z];

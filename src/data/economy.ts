@@ -8,8 +8,8 @@ export const MILLION = 1_000_000;
 /** What the financiers put in for their last year. */
 export const STARTING_BUDGET = 45 * MILLION;
 
-/** Travel, wages and running the factory, for each race. */
-export const RUNNING_COST_PER_RACE = 2.4 * MILLION;
+/** Travel and running the factory, for each race. Staff wages come on top. */
+export const RUNNING_COST_PER_RACE = 2.1 * MILLION;
 
 /** Prize money for each car, by finishing place. */
 export const PRIZE_MONEY = [

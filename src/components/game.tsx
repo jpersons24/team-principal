@@ -3,6 +3,10 @@
 import { useCallback, useMemo, useState } from "react";
 import { saveOpening, useOpening } from "@/db/local-opening";
 import { readSave, useSave, writeSave } from "@/db/local-save";
+import { swapDriver } from "@/game/driver-swap";
+import { answerMessage } from "@/game/events";
+import { acceptRescue, needsRescue } from "@/game/rescue";
+import { hire, trainCrew } from "@/game/staff";
 import { startPart } from "@/game/car-parts";
 import { startUpgrade } from "@/game/facilities";
 import { createOffers } from "@/game/offers";
@@ -122,7 +126,9 @@ function Season({ opening }: { opening: Opening }) {
     );
   }
   if (save.ended) return <SeasonWrap save={save} onRestart={restart} />;
-  if (atRace && (store || setup)) {
+  // A team without money has to take a deal first. A race that is under way
+  // or just over can still be seen.
+  if (atRace && (store || (setup && !needsRescue(save)))) {
     return (
       <RaceDay
         save={save}
@@ -155,6 +161,11 @@ function Season({ opening }: { opening: Opening }) {
       onTrain={train}
       onDevelop={develop}
       onSign={sign}
+      onHire={(role, name) => spend((now) => hire(now, role, name))}
+      onTrainCrew={() => spend(trainCrew)}
+      onSwap={(oldId, newId) => spend((now) => swapDriver(now, oldId, newId))}
+      onRescue={(kind) => spend((now) => acceptRescue(now, kind))}
+      onAnswer={(choice) => spend((now) => answerMessage(now, choice))}
       onContinue={() => {
         spend(startWinter);
         window.scrollTo({ top: 0 });

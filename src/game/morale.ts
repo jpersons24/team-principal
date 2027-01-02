@@ -18,6 +18,8 @@ import {
   type MoodEffect,
 } from "../data/morale.ts";
 import { CAR_PARTS } from "../data/car-parts.ts";
+import { PRACTICE, SIMULATOR } from "../data/facilities.ts";
+import { COOL_HEAD, CREW_TRAINING } from "../data/staff.ts";
 import { STARTING_MORALE } from "../data/economy.ts";
 import { CALENDAR_2026 } from "../data/tracks.ts";
 import { CONTACT, DISQUALIFIED, MISTAKES } from "../sim/race.ts";
@@ -33,6 +35,7 @@ import type {
   Rating,
   ResultRow,
   SaveGame,
+  StaffRole,
 } from "../sim/types.ts";
 import { partBlock, partInfo } from "./car-parts.ts";
 import { costPerRace } from "./facilities.ts";
@@ -57,21 +60,36 @@ export const moodEffect = (score: Rating, effect: MoodEffect): number =>
   score >= HAPPY ? effect.happy : score < UNHAPPY ? effect.unhappy : 0;
 
 /** One of the player's cars, with what the mood does to its race. */
-export function withMorale(entry: RaceEntry, morale: Morale): RaceEntry {
+export function withMorale(
+  entry: RaceEntry,
+  morale: Morale,
+  practice = 0,
+): RaceEntry {
   const moved = (rating: Rating, score: Rating, effect: MoodEffect) =>
     limit(rating + moodEffect(score, effect), 0, Math.max(rating, 99));
   return {
     ...entry,
     morale: morale.drivers[entry.driver.id] ?? entry.morale,
-    pitCrew: moved(entry.pitCrew, morale.pitCrew, CREW_MOOD),
+    pitCrew: moved(
+      entry.pitCrew,
+      morale.pitCrew,
+      practice >= PRACTICE.pressure.level
+        ? { ...CREW_MOOD, unhappy: 0 }
+        : CREW_MOOD,
+    ),
     strategist: moved(entry.strategist, morale.raceTeam, STRATEGIST_MOOD),
     raceEngineer: moved(entry.raceEngineer, morale.raceTeam, ENGINEER_MOOD),
   };
 }
 
 /** How fast a driver learns from good races, 1 being normal. */
-export const learningSpeed = (morale: Morale, driverId: string): number =>
+export const learningSpeed = (
+  morale: Morale,
+  driverId: string,
+  simulator = 0,
+): number =>
   1 +
+  (simulator >= SIMULATOR.learning.level ? SIMULATOR.learning.by : 0) +
   moodEffect(morale.drivers[driverId] ?? STARTING_MORALE, LEARNING_MOOD) +
   moodEffect(morale.raceTeam, TEACHING_MOOD);
 
@@ -262,6 +280,7 @@ function raceTeamReasons(
 }
 
 function pitCrewReasons(
+  save: SaveGame,
   own: ResultRow[],
   { report, finished }: RaceDay,
 ): MoraleReason[] {
@@ -286,6 +305,12 @@ function pitCrewReasons(
       by: crashes * PIT_CREW_MORALE.crash,
       reason:
         crashes === 1 ? "Has a car to rebuild" : "Has two cars to rebuild",
+    });
+  }
+  if (save.crewTraining > 0) {
+    reasons.push({
+      by: CREW_TRAINING.mood,
+      reason: "Had extra practice every evening",
     });
   }
   if (finished.includes("practice")) {
@@ -317,14 +342,14 @@ function officeReasons(
     });
   }
   const toGo = CALENDAR_2026.length - save.racesCompleted - 1;
-  const funded = racesFunded(
-    balance,
-    sponsors,
-    toGo,
-    costPerRace(save.facilities),
-  );
+  const funded = racesFunded(balance, sponsors, toGo, costPerRace(save));
   if (balance < 0) {
     reasons.push({ by: OFFICE_MORALE.debt, reason: "The team is in debt" });
+  } else if (save.rescue) {
+    reasons.push({
+      by: OFFICE_MORALE.debt,
+      reason: `Lives on money from ${save.rescue.investor}`,
+    });
   } else if (funded < Math.min(OFFICE_MORALE.races, toGo)) {
     reasons.push({
       by: OFFICE_MORALE.shortOfMoney,
@@ -358,6 +383,24 @@ function move(score: Rating, reasons: MoraleReason[]) {
   return { now, by: now - score, reasons: counted };
 }
 
+/** Someone with a cool head takes the edge off a bad race. */
+function calmed(
+  { people }: SaveGame,
+  roles: StaffRole[],
+  reasons: MoraleReason[],
+): MoraleReason[] {
+  const calm = roles.find((role) => people[role].trait === "steady");
+  const sum = reasons.reduce((total, { by }) => total + by, 0);
+  if (!calm || sum >= 0) return reasons;
+  return [
+    ...reasons,
+    {
+      by: Math.min(COOL_HEAD, -sum),
+      reason: `Kept calm by ${people[calm].name}`,
+    },
+  ];
+}
+
 /** What a race did to the mood of everyone in the team. */
 export function moraleAfterRace(
   save: SaveGame,
@@ -389,12 +432,16 @@ export function moraleAfterRace(
       raceTeam: after(
         { group: "raceTeam" },
         morale.raceTeam,
-        raceTeamReasons(own, day),
+        calmed(
+          save,
+          ["strategist", "engineer-1", "engineer-2"],
+          raceTeamReasons(own, day),
+        ),
       ),
       pitCrew: after(
         { group: "pitCrew" },
         morale.pitCrew,
-        pitCrewReasons(own, day),
+        calmed(save, ["pit-crew"], pitCrewReasons(save, own, day)),
       ),
       development: after(
         { group: "development" },

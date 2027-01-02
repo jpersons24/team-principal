@@ -56,13 +56,14 @@ There is no last season. Each winter repeats the pre-season checklist, with what
 | Technical director | Stays for another year, or makes way for one of five others |
 | Drivers | Stay while their contract lasts, and name a price to stay when it ends. Each can be replaced by one of five others |
 | Primary sponsor | Five new offers that follow reputation and results |
+| Race team and pit crew | Stay, and ask for more if they got better. Hired between races |
 | Research, facilities, reputation | Carry over. Upgrades and training that are not done yet continue |
 | Car | Keeps half of its gains. Engine gains are lost with a new supplier |
 
 - **Letting a driver go** who still has a contract costs half their pay for each season left. For a driver who brings money, the team pays back half of it.
 - **Rivals** keep their drivers, who get older: young ones improve and veterans slip. Their cars move up or down a little.
 - **Debt** comes out of the championship payout.
-- **Running costs** are $2.4M a race. In 56 simulated games of five seasons for each kind of player, no careful team ended, about 5% of balanced and free-spending teams did, and 73% of teams that also bet on high-stakes sponsors.
+- **Running costs** are $2.1M a race, plus the wages of the race team and the pit crew, $0.3M at first. In 288 simulated games of five seasons for each kind of player, no careful team ended, 2% of balanced and 14% of free-spending teams did, and 75% of teams that also bet on high-stakes sponsors (108 games). Free-spending teams nearly all need an investor in their first season.
 - **The end of a team:** before the winter begins, savings and payout are held against the cheapest engine, technical director and two drivers, including release fees, and the cost of the first race. The best sponsor’s signing fee counts as income. A team that falls short is over for good.
 - **The season wrap** closes a team that is over. The story of its last season rolls by like film credits, can be skipped, and ends with a way to start a new team.
 - **A warning** appears from race 3 when a team is heading for a winter it cannot pay for, going by its latest races and its place.
@@ -78,9 +79,9 @@ Version one is a full season with every system in its simplest form.
 | System | Version one | Later |
 | --- | --- | --- |
 | Money | Budget, wages, small sponsors | Bigger sponsor tiers, new investors |
-| Car | Aero, engine and reliability ratings, parts to develop | Designing next season’s car, rushing a part |
+| Car | Aero, engine and reliability ratings, parts to develop | Designing next season’s car |
 | People | Two drivers, key staff, pit crew, morale | Commercial director, reserve driver, driver market |
-| Events | About 10 written events | Chains of events with lasting effects |
+| Events | 15 written events | Chains of events with lasting effects |
 | Race | 2D track view, strategy, live decisions, incidents | Playable practice and qualifying, sprint races |
 
 ## Team finances
@@ -123,7 +124,17 @@ If the player signs nobody, a sponsor whose target was met renews on the same te
 
 ### Running out of money
 
-Running out of money does not end the game. An investor offers a rescue deal with strings attached, such as a share of future prize money, a results target, or a say in who drives.
+Running out of money does not end the game. An investor offers a rescue deal with strings attached. Before the next race can start, the player takes one of three:
+
+| Deal | String attached |
+| --- | --- |
+| A share of the prize money | 25% of it, for as long as money is owed |
+| Results | A number of finishes two places better than the car should manage. Missing it makes the debt 50% bigger |
+| A seat for a friend | Their driver replaces the weaker one for the rest of the season |
+
+- **The money:** the investor clears the debt and leaves the team $2M. They also pay any bill the team cannot pay until the season ends.
+- **Paying back:** everything they put in, plus 10%. After each race they take what the team has above $2M, and the rest comes out of the championship payout. Once they are paid back, the deal is over.
+- **The end of a team** works as before: a deal buys time, but a team that cannot fund the next season is still over.
 
 ## Drivers
 
@@ -141,7 +152,15 @@ The player chooses any two of ten real drivers, drawn from the pool below, with 
 | Midfield regular | Solid at everything | Average salary, little upside |
 | Fallen star | Very quick | Expensive, easily unhappy |
 
-Contracts run in seasons, with a salary, a results bonus, and number one or equal status. Number one status makes a driver cheaper to sign but lowers their teammate’s morale. A driver can be replaced in the winter, for a fee if their contract has not ended. Replacing one mid-season comes later.
+Contracts run in seasons, with a salary, a results bonus, and number one or equal status. Number one status makes a driver cheaper to sign but lowers their teammate’s morale. A driver can be replaced in the winter, for a fee if their contract has not ended.
+
+### Replacing a driver during the season
+
+Five drivers without a seat can step in between races, until the last two races. It costs more than waiting for the winter:
+
+- Half of what the old driver still had coming, and the new one's pay for the races that are left
+- 4 points of the teammate's mood, and number one status if the old driver had it
+- The bond between the old driver and their race engineer
 
 ### Driver pool
 
@@ -211,13 +230,25 @@ Staff are invented people. Four key roles and the pit crew each run one part of 
 
 ### Hiring
 
-The player picks the technical director before the first race. The team starts with a basic strategist, two race engineers and a pit crew, and can upgrade each one when money allows. As with drivers, there are five candidates per role, with different skill, salary and temperament.
+The player picks the technical director before the first race. The team starts with a basic strategist, two race engineers and a pit crew, and can upgrade each one when money allows. There are five candidates per role, from poor to very good, and new ones every four races.
+
+- **Wages** are paid after every race and grow faster than skill: 84 costs a bit over twice as much as 60. Signing someone costs four races of their wage.
+- **In the winter**, people who got better ask for what others would pay them.
+- **Letting someone go** costs the race team 3 points of mood. A new pit crew brings its own mood.
+
+| Temperament | What it does |
+| --- | --- |
+| Professional | Nothing special |
+| Quick learner | Gains skill twice as fast |
+| Loyal | Never leaves for a rival or asks for more |
+| People person | Engineers only: gets close to a driver twice as fast |
+| Cool head | Takes the edge off a bad race for the people around them |
 
 ### Skill and chemistry
 
-Each person, and the pit crew as a group, has one skill rating from 0 to 100 that grows with experience. Race engineers also build chemistry with their driver. It rises with every race together and resets if either one leaves, so replacing an engineer has a cost.
+Each person, and the pit crew as a group, has one skill rating from 0 to 100 that grows with experience. Race engineers also build chemistry with their driver. It rises with every race together and resets if either one leaves, so replacing an engineer has a cost. A full bond adds 6 to the engineer's skill, and drivers with good feedback are quicker to get to know.
 
-Money can also go to pit crew training, which raises their skill but adds to their workload.
+Money can also go to pit crew training, which raises their skill but adds to their workload: $0.3M and two races for 2 points of skill, at 3 points of mood a race.
 
 ## Car development
 
@@ -275,8 +306,8 @@ The practice center is a fifth building on the campus map. The simulator sits in
 Each facility also gives a simpler bonus that grows with every level:
 
 - **Development building:** the car gains a little aero after every race, on top of its parts
-- **Driver simulator:** more consistent drivers and better race engineers
-- **Pit crew practice center:** a more skilled pit crew
+- **Driver simulator:** more consistent drivers and better race engineers, 4 and 5 points a level
+- **Pit crew practice center:** a more skilled pit crew, 6 points a level
 
 ### Research points
 
@@ -327,7 +358,28 @@ Every score moves after each race, and the race summary and the buildings say by
 - **Money:** the office likes sponsor bonuses, and worries about debt, a shrinking budget and races without a bonus.
 - **Advice:** the race team likes a player who follows it, and minds one who mostly does not.
 - **Feelings fade:** each score moves back towards 60 after every race, faster from below, and halfway over the winter. A losing streak has a floor because of it, and a few normal races end it.
-- **Later:** wages, staffing and blame after errors, with staff hiring and events. People quitting comes with those too.
+- **People:** letting someone go, extra practice and the answers to events move moods too. A cool head softens a bad race.
+
+## Events
+
+After half of the races, someone writes to the player. The message waits in the inbox at HQ, with two or three answers that show what each one does and how likely it is to go wrong. If the next race comes first, the last answer happens by itself. It never costs money.
+
+There are fifteen events. Some follow from how the team is doing, and are more likely when they fit:
+
+| Event | When |
+| --- | --- |
+| A driver wants a word | Their mood is low |
+| A wheel gunner hands in their notice | The pit crew's mood is low |
+| A rival calls one of your people | They are good, or the race team is unhappy |
+| What went wrong with the part? | A part just failed |
+| Everyone asks about a pit stop | One was botched in the last race |
+| A sponsor is not amused | Three races without a bonus |
+| A party | A finish well above the car |
+| The drivers are not speaking | They finished close together |
+| A photo of your new part, the flu | Parts are under way |
+| An open day, a bargain, a film crew, the heating, a letter from a fan | At any time |
+
+The same event does not come back within twelve races.
 
 ## Race day
 
@@ -541,10 +593,10 @@ The work runs in nine phases, from an empty project to the live site. Each phase
 ### Phase 6: Management depth
 
 - [x] Car development
-- [ ] Staff hiring, skill and chemistry
-- [ ] Morale and between-race events
+- [x] Staff hiring, skill and chemistry
+- [x] Morale and between-race events
 - [x] Facility upgrades
-- [ ] Sponsor renewals, secondary sponsors and the rescue deal
+- [x] Sponsor renewals, secondary sponsors and the rescue deal
 - [x] Driver improvement and the move to a new season
 
 **Done when:** every version one system in this doc is playable.

@@ -9,6 +9,7 @@ import {
   type DriverType,
   type EngineOffer,
 } from "../data/economy.ts";
+import { PAID_BACK, TOP_UP } from "../data/rescue.ts";
 import { RIVAL_TEAMS } from "../data/teams.ts";
 import {
   AGING,
@@ -61,7 +62,8 @@ import {
 } from "./opening.ts";
 import { prices, salaryAt } from "./prices.ts";
 import { between, roundTo, shuffle } from "./random.ts";
-import { championship, isSeasonOver, racesToGo, total } from "./settle.ts";
+import { championship, isSeasonOver, racesToGo } from "./settle.ts";
+import { winterWages } from "./staff.ts";
 import { rested } from "./morale.ts";
 import { appeal, primaryOffers } from "./sponsors.ts";
 
@@ -116,6 +118,8 @@ function openWinter(save: SaveGame): SaveGame & { winter: Choices } {
   return {
     ...save,
     version: save.version + 1,
+    people: winterWages(save),
+    crewTraining: 0,
     // The player's own drivers change with their results instead.
     drivers: save.drivers.map((driver, i) =>
       driverIds.includes(driver.id)
@@ -190,6 +194,35 @@ function salaryOf(driver: Driver, type: DriverType, rng: Rng): number {
     400_000,
     roundTo(salaryAt(usual * share * between(rng, 0.92, 1.08)), 100_000),
   );
+}
+
+/** Drivers without a seat who talk to the team, from worst to best. */
+export function freeDrivers(
+  save: SaveGame,
+  seed: number,
+  /** The season they would race in. */
+  season: number,
+  count: number,
+): DriverOffer[] {
+  const rng = rngFor(seed, 250);
+  const racing = new Set(save.teams.flatMap((t) => t.driverIds));
+  return shuffle(
+    save.drivers.filter((d) => !racing.has(d.id)),
+    rng,
+  )
+    .slice(0, count)
+    .sort((a, b) => ability(a) - ability(b))
+    .map((driver) => {
+      const type = typeOf(driver, season);
+      return {
+        driver,
+        type,
+        salary: salaryOf(driver, type, rng),
+        seasons: 1,
+        pointsBonus: roundTo(between(rng, 100_000, 300_000), 50_000),
+        potential: guessPotential(driver, rng),
+      };
+    });
 }
 
 /** What a driver would get without the promise of number one status. */
@@ -319,6 +352,10 @@ export function winterFunds(save: SaveGame, offers: Offers): MoneyLine[] {
     { label: save.balance < 0 ? "Debt" : "Savings", amount: save.balance },
     { label: "Championship payout", amount: placeMoney(place) },
   ];
+  if (save.rescue) {
+    const { investor, owed } = save.rescue;
+    lines.push({ label: `Paying back ${investor}`, amount: -owed });
+  }
   const signed = chosen(save.winter!, offers).drivers.flatMap((o) => o ?? []);
   for (const { offer, fee } of releaseFees(offers, signed).fees) {
     lines.push({ label: `Releasing ${offer.driver.name}`, amount: -fee });
@@ -327,12 +364,7 @@ export function winterFunds(save: SaveGame, offers: Offers): MoneyLine[] {
 }
 
 export const winterBudget = (save: SaveGame, offers: Offers): Budget =>
-  budget(
-    save.winter!,
-    offers,
-    winterFunds(save, offers),
-    costPerRace(save.facilities),
-  );
+  budget(save.winter!, offers, winterFunds(save, offers), costPerRace(save));
 
 /**
  * The most a team can have left once everyone is signed and the first race is
@@ -345,7 +377,7 @@ function leftAfterWinter(save: SaveGame & { winter: Choices }): number {
     list.reduce((best, item) => (cost(item) < cost(best) ? item : best));
   const engine = cheapest(offers.engines, (o) => o.cost).supplier;
   const director = cheapest(offers.directors, (o) => o.salary).name;
-  const firstRace = costPerRace(save.facilities);
+  const firstRace = costPerRace(save);
   let most = -Infinity;
   for (const { id: sponsor, contract } of offers.sponsors) {
     for (const [first, second] of driverPairs(offers)) {
@@ -382,7 +414,11 @@ export function winterOutlook(save: SaveGame): number | null {
   if (isSeasonOver(save) || save.races.length < RACES_TO_TELL) return null;
   const recent = save.races.slice(-RECENT_RACES);
   const perRace =
-    recent.reduce((sum, race) => sum + total(race.money), 0) / recent.length;
+    recent
+      .flatMap((race) => race.money)
+      // Neither changes what the team is worth, as it owes the rest.
+      .filter(({ label }) => label !== TOP_UP && label !== PAID_BACK)
+      .reduce((sum, line) => sum + line.amount, 0) / recent.length;
   const balance = save.balance + perRace * racesToGo(save);
   return leftForNextSeason({ ...save, balance });
 }
@@ -476,6 +512,8 @@ export function startNextSeason(save: SaveGame): SaveGame {
   const offers = winterOffers(save);
   if (!winterDone(save, offers)) return save;
   const { winter, ...old } = save;
+  // The investor has been paid back, and goes.
+  delete old.rescue;
   const { sponsor, engine, director, drivers } = chosen(winter, offers);
   const signed = drivers as [DriverOffer, DriverOffer];
   const season = save.season + 1;

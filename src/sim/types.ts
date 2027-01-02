@@ -103,6 +103,13 @@ export interface RaceEntry {
   raceEngineer: Rating;
   pitCrew: Rating;
   morale: Rating;
+  /** What a practice center does for the stops. Missing if it does nothing. */
+  practiced?: {
+    /** Seconds off every stop. */
+    faster: number;
+    /** What is left of the chance of a slow stop, from 0 to 1. */
+    errors: number;
+  };
 }
 
 // Sponsors
@@ -142,6 +149,27 @@ export interface TechnicalDirector {
   experience?: number;
 }
 
+/** The jobs on race day. Each engineer works with the driver in their seat. */
+export type StaffRole = "strategist" | "engineer-1" | "engineer-2" | "pit-crew";
+
+export type StaffTrait = "none" | "learner" | "loyal" | "warm" | "steady";
+
+/** Someone with a job on race day. Their skill is in `Team.staff`. */
+export interface StaffMember {
+  name: string;
+  /** For each race. */
+  wage: number;
+  trait: StaffTrait;
+  /** From 0 to 1, on the way to the next point of skill. */
+  experience: number;
+}
+
+/** How well a race engineer knows a driver. */
+export interface Bond {
+  driverId: string;
+  value: Rating;
+}
+
 export interface DriverContract {
   /** For a season. Negative when the driver's backers pay the team. */
   salary: number;
@@ -149,6 +177,76 @@ export interface DriverContract {
   /** Paid to the driver for each points finish. */
   pointsBonus: number;
   status: "equal" | "number-one";
+}
+
+// Running out of money
+
+/** The string attached to an investor's money, until it is paid back. */
+export type RescueTerms =
+  | { kind: "share"; /** Of the prize money, from 0 to 1. */ share: number }
+  | { kind: "target"; target: SponsorTarget }
+  | { kind: "driver"; driverId: string; /** Who has to go. */ instead: string };
+
+export interface Rescue {
+  investor: string;
+  terms: RescueTerms;
+  /** Finishes that count towards a target so far. */
+  hits: number;
+  /** What is left after the last race comes out of the payout. */
+  owed: number;
+  /** The target was missed, which made it more. */
+  missed?: true;
+}
+
+// Events between races
+
+/** What a choice does. Everything in here happens at once. */
+export interface EventEffects {
+  money?: number;
+  reputation?: number;
+  research?: number;
+  /** Moods that move, by group. */
+  mood?: Partial<Record<Exclude<MoraleGroup, "driver">, number>>;
+  /** The moods of single drivers, by id. */
+  drivers?: Record<string, number>;
+  /** What happens to one of the people. */
+  staff?: {
+    role: StaffRole;
+    skill?: number;
+    /** What is left of or added to the wage, 1 being no change. */
+    wage?: number;
+    /** They leave, and someone with a lower skill stands in. */
+    leaves?: true;
+  };
+  /** Races that the parts under way take longer. */
+  delay?: number;
+}
+
+export interface EventChoice {
+  label: string;
+  effects: EventEffects;
+  /** What came of it, told afterwards. */
+  result: string;
+  /** With a chance from 0 to 1, this happens instead. */
+  risk?: { chance: number; effects: EventEffects; result: string };
+}
+
+/** Something that happened between two races, waiting for an answer or not. */
+export interface InboxMessage {
+  /** Which event it is, so that it does not come back too soon. */
+  event: string;
+  season: number;
+  /** Races completed when it came in. */
+  round: number;
+  from: string;
+  title: string;
+  text: string;
+  /** The last one is what happens if the player does not answer. */
+  choices: EventChoice[];
+  /** What was done about it, and what came of that. */
+  answer?: { choice: number; effects: EventEffects; result: string };
+  /** The race came first, so the last choice was made for the player. */
+  ignored?: true;
 }
 
 // Season
@@ -221,6 +319,12 @@ export interface RatingChange {
   rating: LearnedRating;
   by: number;
   reason: string;
+}
+
+/** Skill that changed after a race. */
+export interface StaffChange {
+  role: StaffRole;
+  by: number;
 }
 
 /** Everyone with a mood of their own. */
@@ -310,6 +414,8 @@ export interface CompletedRace {
   ratingChanges: RatingChange[];
   /** Car parts that were finished. Missing in races from older saves. */
   partResults?: PartResult[];
+  /** People who got better. Missing in races from older saves. */
+  staffChanges?: StaffChange[];
   /** Moods that moved. Missing in races from older saves. */
   moraleChanges?: MoraleChange[];
   /** What it takes to run the race again. Missing in races from older saves. */
@@ -338,7 +444,7 @@ export interface Choices {
 
 export interface SaveGame {
   /** Shape of the save, so old saves can be upgraded. */
-  schema: 3;
+  schema: 4;
   /** Goes up with every save, so an old tab cannot overwrite newer progress. */
   version: number;
   seed: number;
@@ -351,6 +457,11 @@ export interface SaveGame {
   teams: Team[];
   drivers: Driver[];
   technicalDirector: TechnicalDirector;
+  people: Record<StaffRole, StaffMember>;
+  /** Between each engineer and their driver. Counts only for that driver. */
+  bonds: [Bond | null, Bond | null];
+  /** Races left of the pit crew's extra practice, or 0. */
+  crewTraining: number;
   /** The player's drivers, by driver id. */
   driverContracts: Record<string, DriverContract>;
   morale: {
@@ -377,6 +488,10 @@ export interface SaveGame {
   partBuilds: PartBuild[];
   /** How each part went this season. */
   parts: Record<CarPart, PartRecord>;
+  /** Newest first. Only the first can still wait for an answer. */
+  inbox: InboxMessage[];
+  /** The investor who keeps the team going until they are paid back. */
+  rescue?: Rescue;
   /** This season so far, first race first. */
   races: CompletedRace[];
   /** Seasons before this one, first season first. */

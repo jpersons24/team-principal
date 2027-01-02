@@ -3,9 +3,13 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { CALENDAR_2026 } from "@/data/tracks";
 import { formatMoney } from "@/game/money";
+import type { Rating } from "@/sim/types";
 import styles from "../game.module.css";
 import { BUILDINGS, buildingById, type BuildingId } from "./buildings";
+import { Backdrop, type Sky } from "./backdrop";
 import { CampusMap } from "./campus-map";
+import { DockIcon } from "./dock-icon";
+import { RoomView } from "./rooms";
 import { useBuilding } from "./use-building";
 
 export interface DockItem {
@@ -39,7 +43,11 @@ export function CampusLayout({
   items,
   mapTitle,
   mapText,
+  mapArt,
   mapExtra,
+  sky,
+  levels,
+  moods,
   corner,
   renderBuilding,
 }: {
@@ -55,7 +63,14 @@ export function CampusLayout({
   items: DockItem[];
   mapTitle: string;
   mapText?: string;
+  /** A picture over the title. */
+  mapArt?: ReactNode;
   mapExtra?: ReactNode;
+  sky: Sky;
+  /** How far each building has been built up. */
+  levels?: Partial<Record<BuildingId, number>>;
+  /** How the people in each building feel. */
+  moods?: Partial<Record<BuildingId, Rating[]>>;
   /** Something rarely needed, kept out of the way at the bottom left. */
   corner?: ReactNode;
   renderBuilding: (id: BuildingId) => {
@@ -85,17 +100,18 @@ export function CampusLayout({
 
   return (
     <div className={styles.shell} data-inside={current !== null || undefined}>
+      <Backdrop sky={sky} />
       <header className={styles.bar}>
         <h1>{teamName}</h1>
         <dl aria-live="polite">
           <div>
             <dt>Balance</dt>
-            <dd>{formatMoney(balance)}</dd>
+            <dd key={balance}>{formatMoney(balance)}</dd>
           </div>
           {research !== undefined && (
             <div>
               <dt>Research</dt>
-              <dd>{research}</dd>
+              <dd key={research}>{research}</dd>
             </div>
           )}
           {racesToGo > 0 && (
@@ -119,6 +135,9 @@ export function CampusLayout({
                 aria-current={building === current ? "page" : undefined}
                 data-done={done}
               >
+                <span className={styles.dockIcon}>
+                  <DockIcon id={building} />
+                </span>
                 <span className={styles.dockShort}>
                   {buildingById(building).short}
                 </span>
@@ -131,17 +150,37 @@ export function CampusLayout({
         </ul>
       </nav>
 
-      {/* Zoomed in, the map is only a backdrop; the dock does the moving. */}
+      {/* Zoomed in, the map gives way to the room; the dock does the moving. */}
       <div className={styles.stage} inert={current !== null}>
-        <CampusMap status={status} building={building} focus={current} />
+        <CampusMap
+          status={status}
+          building={building}
+          focus={current}
+          levels={levels}
+          teamName={teamName}
+          winter={sky === "snow"}
+        />
       </div>
+      {current && (
+        <div key={`${current}-room`} className={styles.inside}>
+          <RoomView id={current} moods={moods?.[current]} />
+        </div>
+      )}
 
       {current && place ? (
         <main key={current} className={styles.panel}>
-          <a href="#campus" className={styles.back}>
-            Back to campus
-          </a>
-          <p className={styles.place}>{buildingById(current).name}</p>
+          <div className={styles.panelTop}>
+            <a
+              href="#campus"
+              className={styles.back}
+              aria-label="Back to campus"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden>
+                <path d="M11 4L3 12L11 20M4 12H21" />
+              </svg>
+            </a>
+            <p className={styles.place}>{buildingById(current).name}</p>
+          </div>
           <h2 ref={heading} tabIndex={-1}>
             {place.title}
           </h2>
@@ -150,6 +189,7 @@ export function CampusLayout({
         </main>
       ) : (
         <main className={styles.intro}>
+          {mapArt}
           <h2 ref={heading} tabIndex={-1}>
             {mapTitle}
           </h2>

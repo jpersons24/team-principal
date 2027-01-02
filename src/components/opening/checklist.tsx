@@ -3,7 +3,6 @@
 import { useMemo, type ReactNode } from "react";
 import type { Offers } from "@/game/offers";
 import type { Choices } from "@/sim/types";
-import { RUNNING_COST_PER_RACE } from "@/data/economy";
 import { formatMoney } from "@/game/money";
 import { createOffers } from "@/game/offers";
 import {
@@ -11,11 +10,13 @@ import {
   choose,
   chosen,
   isComplete,
+  newTeamCost,
   shortfall,
   type Budget,
   type Opening,
 } from "@/game/opening";
 import { buildingById, type BuildingId } from "../campus/buildings";
+import type { Sky } from "../campus/backdrop";
 import { CampusLayout, type DockItem } from "../campus/campus-layout";
 import { leaveBuilding } from "../campus/use-building";
 import styles from "../game.module.css";
@@ -71,6 +72,8 @@ export function SigningChecklist({
   welcome,
   onChoose,
   onStart,
+  sky = "dusk",
+  levels,
   corner,
 }: Pick<
   StepProps,
@@ -85,6 +88,9 @@ export function SigningChecklist({
   label: string;
   welcome: { title: string; text: string };
   onStart: () => void;
+  sky?: Sky;
+  /** How far each building has been built up. */
+  levels?: Partial<Record<BuildingId, number>>;
   corner: ReactNode;
 }) {
   const picks = chosen(choices, offers);
@@ -181,6 +187,8 @@ export function SigningChecklist({
           ? "Everyone is signed. You can still change your mind until the season starts."
           : welcome.text
       }
+      sky={sky}
+      levels={levels}
       renderBuilding={renderBuilding}
       mapExtra={
         <>
@@ -229,7 +237,7 @@ export function Checklist({
       season={2026}
       shortBy={(change: Partial<Choices>) => shortfall(opening, change, offers)}
       budget={budget(opening, offers)}
-      costPerRace={RUNNING_COST_PER_RACE}
+      costPerRace={newTeamCost()}
       label="Pre-season checklist"
       welcome={{
         title: "Welcome to your campus",

@@ -12,6 +12,7 @@ import {
   upgradeSave,
 } from "./save-upgrades";
 import { settleRace } from "./settle";
+import { startingPeople } from "./staff";
 import { playWinter, POLICIES } from "./autoplay";
 import { winterBudget, winterOffers } from "./winter";
 
@@ -42,11 +43,19 @@ function newSave(): SaveGame {
 const raceOnce = (save: SaveGame) =>
   settleRace(save, simulateRace(nextRace(save)!));
 
+/** What schema 4 brought. */
+const added = {
+  people: startingPeople(),
+  bonds: [null, null],
+  crewTraining: 0,
+  inbox: [],
+};
+
 describe("upgrading a save", () => {
   it("plays on from the middle of a season", () => {
     const old = fixture("schema-1-season");
     const save = upgraded(old);
-    expect(save).toEqual({ ...old, schema: SAVE_SCHEMA });
+    expect(save).toEqual({ ...old, ...added, schema: SAVE_SCHEMA });
     expect(save.partBuilds).toHaveLength(1);
     const next = raceOnce(save);
     expect(next.racesCompleted).toBe(4);
@@ -56,7 +65,7 @@ describe("upgrading a save", () => {
   it("plays on from the middle of a winter", () => {
     const old = fixture("schema-1-winter");
     const save = upgraded(old);
-    expect(save).toEqual({ ...old, schema: SAVE_SCHEMA });
+    expect(save).toEqual({ ...old, ...added, schema: SAVE_SCHEMA });
     expect(save.winter!.sponsor).not.toBeNull();
     const offers = winterOffers(save);
     expect(offers.sponsors.map((o) => o.id)).toContain(save.winter!.sponsor);
@@ -66,7 +75,7 @@ describe("upgrading a save", () => {
   it("leaves a season from before teams could end as it was", () => {
     const old = fixture("schema-2-season");
     const save = upgraded(old);
-    expect(save).toEqual({ ...old, schema: SAVE_SCHEMA });
+    expect(save).toEqual({ ...old, ...added, schema: SAVE_SCHEMA });
     expect(raceOnce(save).racesCompleted).toBe(3);
   });
 
@@ -76,11 +85,24 @@ describe("upgrading a save", () => {
     expect(save.balance).toBeGreaterThan(old.balance);
     expect(save).toEqual({
       ...old,
+      ...added,
       schema: SAVE_SCHEMA,
       balance: save.balance,
     });
     const { save: next } = playWinter(save, POLICIES.careful);
     expect(next).toMatchObject({ season: 2027, racesCompleted: 0 });
+  });
+
+  it("gives the people of an older save their names, at the same cost", () => {
+    const old = fixture("schema-3-season");
+    const save = upgraded(old);
+    expect(save).toEqual({ ...old, ...added, schema: SAVE_SCHEMA });
+    const bill = ({ money }: SaveGame["races"][number]) =>
+      money
+        .filter((m) => ["Running costs", "Staff wages"].includes(m.label))
+        .reduce((sum, m) => sum + m.amount, 0);
+    const { races } = raceOnce(save);
+    expect(bill(races[3])).toBeCloseTo(bill(races[2]), 0);
   });
 
   it("fills in what the first saves did not have", () => {
@@ -89,6 +111,7 @@ describe("upgrading a save", () => {
     const added = new Set([
       ...["facilities", "builds", "research", "driverForm", "training"],
       ...["trained", "parts", "partBuilds", "history"],
+      ...["people", "bonds", "crewTraining", "inbox"],
     ]);
     const first = Object.fromEntries(
       Object.entries(save).filter(([key]) => !added.has(key)),

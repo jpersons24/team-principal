@@ -17,6 +17,7 @@ import type {
   SponsorTarget,
   EngineSupplier,
 } from "@/sim/types";
+import { EngineArt, Helmet, Portrait, SponsorMark } from "../ui/art";
 import styles from "../game.module.css";
 import { Facts, OptionCard, Ratings } from "./option-card";
 
@@ -86,6 +87,7 @@ export function SponsorStep({ choices, offers, shortBy, onChoose }: StepProps) {
         <OptionCard
           key={id}
           group="sponsor"
+          art={<SponsorMark name={id} />}
           title={id}
           tag={style}
           price={formatMoney(contract.payPerRace)}
@@ -115,6 +117,7 @@ export function EngineStep({
         <OptionCard
           key={offer.supplier}
           group="engine"
+          art={<EngineArt supplier={offer.supplier} />}
           title={offer.supplier}
           tag={now?.engine === offer.supplier ? "Your supplier" : undefined}
           price={formatMoney(offer.cost)}
@@ -150,6 +153,7 @@ export function DirectorStep({
         <OptionCard
           key={person.name}
           group="director"
+          art={<Portrait name={person.name} />}
           title={person.name}
           tag={now?.director === person.name ? "Your director" : undefined}
           price={formatMoney(person.salary)}
@@ -192,6 +196,7 @@ function DriverOption({
   return (
     <OptionCard
       group="driver"
+      art={<Helmet id={driver.id} />}
       many
       title={driver.name}
       tag={offer.current ? "Your driver" : type.label}

@@ -31,7 +31,7 @@ export const METRICS = [
   { id: "lowest", label: "Lowest after a season ($M)", group: "money" },
   {
     id: "debt",
-    label: "Teams that ended a season in debt",
+    label: "Teams that ran out of money in a season",
     group: "money",
     percent: true,
     yesNo: true,
@@ -241,7 +241,7 @@ export function summarize(
     metrics.played = game.seasons.length;
     metrics.money = last.balance / MILLION;
     metrics.lowest = Math.min(...balances);
-    metrics.debt = balances.some((b) => b < 0) ? 1 : 0;
+    metrics.debt = game.seasons.some((s) => s.balance < 0 || s.rescued) ? 1 : 0;
     metrics.reputation = last.reputation;
     metrics.bestPlace = Math.min(...game.seasons.map((s) => s.place));
   }

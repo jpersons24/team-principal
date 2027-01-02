@@ -10,6 +10,7 @@ import {
 import { formatMoney } from "@/game/money";
 import type { CarPart, CarRatings, PartResult, SaveGame } from "@/sim/types";
 import styles from "../game.module.css";
+import { ChanceRing } from "./car-blueprint";
 import { races } from "./facility-panel";
 
 const RATING: Record<keyof CarRatings, string> = {
@@ -105,6 +106,7 @@ export function PartsPanel({
                 </span>
               </div>
               <div className={styles.program}>
+                <ChanceRing chance={1 - risk} />
                 <div>
                   <p className={styles.partPlan}>
                     {points(gain)} {RATING[raises]},{" "}

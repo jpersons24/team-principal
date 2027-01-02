@@ -10,6 +10,7 @@ import {
   winterShortfall,
 } from "@/game/winter";
 import type { Choices, SaveGame } from "@/sim/types";
+import { levelsOf } from "../campus/buildings";
 import { SigningChecklist } from "./checklist";
 import { RestartButton } from "./restart-button";
 
@@ -43,9 +44,11 @@ export function WinterChecklist({
       }}
       shortBy={(change) => winterShortfall(save, change, offers)}
       budget={winterBudget(save, offers)}
-      costPerRace={costPerRace(save.facilities)}
+      costPerRace={costPerRace(save)}
       research={save.research}
       label="Winter checklist"
+      sky="snow"
+      levels={levelsOf(save)}
       help={{
         development: `Engines and prices change every year. Your new car keeps ${share(CAR_KEEPS)} of what you gained, but engine updates are lost if you change supplier.`,
         staff:

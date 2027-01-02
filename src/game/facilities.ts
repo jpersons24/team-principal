@@ -6,13 +6,16 @@ import {
   FACILITY_LIST,
   HIGHEST_LEVEL,
   MOST_BUILDS,
+  PRACTICE,
   PRACTICE_BONUS,
   RESEARCH,
   RESEARCH_COST,
+  SIMULATOR,
   SIMULATOR_BONUS,
 } from "../data/facilities.ts";
 import { roomLeft } from "./car-parts.ts";
 import { prices, runningCost } from "./prices.ts";
+import { wageBill } from "./staff.ts";
 import { CALENDAR_2026 } from "../data/tracks.ts";
 import type {
   CompletedRace,
@@ -162,8 +165,9 @@ export function buildOn(save: Pick<SaveGame, "facilities" | "builds">): {
 export const facilityUpkeep = (facilities: Record<FacilityId, number>) =>
   FACILITY_LIST.reduce((sum, f) => sum + f.upkeep * facilities[f.id], 0);
 
-export const costPerRace = (facilities: Record<FacilityId, number>) =>
-  runningCost() + facilityUpkeep(facilities);
+/** The bill for every race: running costs, wages and facilities. */
+export const costPerRace = (save: Pick<SaveGame, "facilities" | "people">) =>
+  runningCost() + wageBill(save) + facilityUpkeep(save.facilities);
 
 /** The workshop makes the car a little better after every race. */
 export function developCar(team: Team, level: number): Team {
@@ -178,10 +182,18 @@ export const practicedCrew = (skill: Rating, level: number) =>
   raise(skill, level * PRACTICE_BONUS);
 
 export const trainedEngineer = (skill: Rating, level: number) =>
-  raise(skill, level * SIMULATOR_BONUS.raceEngineer);
+  raise(
+    skill,
+    level * SIMULATOR_BONUS.raceEngineer +
+      (level >= SIMULATOR.setups.level ? SIMULATOR.setups.raceEngineer : 0),
+  );
 
 export const trainedConsistency = (rating: Rating, level: number) =>
-  raise(rating, level * SIMULATOR_BONUS.consistency);
+  raise(
+    rating,
+    level * SIMULATOR_BONUS.consistency +
+      (level >= SIMULATOR.motion.level ? SIMULATOR.motion.consistency : 0),
+  );
 
 /** One of the player's cars, with all that the facilities do for its race. */
 export const withFacilities = (
@@ -191,6 +203,12 @@ export const withFacilities = (
   ...entry,
   pitCrew: practicedCrew(entry.pitCrew, practice),
   raceEngineer: trainedEngineer(entry.raceEngineer, simulator),
+  ...(practice > 0 && {
+    practiced: {
+      faster: practice >= PRACTICE.quicker.level ? PRACTICE.quicker.seconds : 0,
+      errors: practice >= PRACTICE.cleaner.level ? PRACTICE.cleaner.errors : 1,
+    },
+  }),
   driver: {
     ...entry.driver,
     ratings: {

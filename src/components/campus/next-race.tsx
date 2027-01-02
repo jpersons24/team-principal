@@ -1,11 +1,13 @@
 import type { ReactNode } from "react";
 import { RATING_NAMES } from "@/game/driver-form";
 import { FACILITIES, FACILITY_LIST } from "@/data/facilities";
+import { CIRCUITS } from "@/data/circuits";
 import { CALENDAR_2026 } from "@/data/tracks";
 import { raceDate } from "@/game/race-date";
 import { researchTotal } from "@/game/facilities";
 import type { FacilityId, SaveGame } from "@/sim/types";
 import styles from "../game.module.css";
+import { Helmet } from "../ui/art";
 import { ordinal } from "../ordinal";
 import { RatingChanges } from "../rating-changes";
 import { effect, races } from "./facility-panel";
@@ -18,7 +20,7 @@ const BUILDING_OF: Record<FacilityId, string> = {
   practice: "Pit Crew Practice Center",
 };
 
-const longDate = (date: string, season: number) =>
+export const longDate = (date: string, season: number) =>
   raceDate(date, season).toLocaleDateString("en-US", {
     month: "long",
     day: "numeric",
@@ -26,32 +28,68 @@ const longDate = (date: string, season: number) =>
     timeZone: "UTC",
   });
 
-/** Where the season stands, next to the button that starts the next race. */
+/** The circuit of the next race, with a car on its way around it. */
+export function RaceArt({ save }: { save: SaveGame }) {
+  const race = CALENDAR_2026.at(save.racesCompleted);
+  if (!race) return null;
+  const { height, outline } = CIRCUITS[race.id];
+  const path = `path("M${outline.split(" ").join("L")}Z")`;
+  return (
+    <figure className={styles.raceArt}>
+      <svg viewBox={`-50 -50 1100 ${height + 100}`} aria-hidden>
+        <polygon points={outline} className={styles.raceArtGlow} />
+        <polygon points={outline} className={styles.raceArtRoad} />
+        <circle
+          r="24"
+          className={styles.raceArtCar}
+          style={{ offsetPath: path }}
+        />
+      </svg>
+      <figcaption>{race.circuit}</figcaption>
+    </figure>
+  );
+}
+
+/** Every race of the season as a small mark, to see how far along it is. */
+function SeasonStrip({ save }: { save: SaveGame }) {
+  return (
+    <span className={styles.strip} aria-hidden>
+      {CALENDAR_2026.map(({ id }, i) => {
+        const own = save.races
+          .at(i)
+          ?.results.filter((row) => row.teamId === save.playerTeamId);
+        const state = own
+          ? own.some((row) => row.points > 0)
+            ? "points"
+            : own.every((row) => row.retired)
+              ? "out"
+              : "finished"
+          : i === save.racesCompleted
+            ? "next"
+            : undefined;
+        return <span key={id} data-state={state} />;
+      })}
+    </span>
+  );
+}
+
+/** Where the season stands, under the button that starts the next race. */
 export function NextRace({
   save,
   place,
-  sponsors,
+  news,
 }: {
   save: SaveGame;
   place: number;
-  /** Sponsor offers that are waiting, if any. */
-  sponsors: ReactNode;
+  /** Messages and offers that are waiting, if any. */
+  news: ReactNode;
 }) {
-  const race = CALENDAR_2026.at(save.racesCompleted);
   return (
     <div className={styles.briefing}>
-      {race && (
-        <section>
-          <p>{race.circuit}</p>
-          <p>
-            Race {save.racesCompleted + 1} of {CALENDAR_2026.length} |{" "}
-            {longDate(race.date, save.season)}
-          </p>
-        </section>
-      )}
+      <SeasonStrip save={save} />
       <WinterWarning save={save} />
+      {news}
       <LastRace save={save} place={place} />
-      {sponsors}
       <DriverNews save={save} />
       <Training save={save} />
       <Parts save={save} />
@@ -68,18 +106,23 @@ function LastRace({ save, place }: { save: SaveGame; place: number }) {
   return (
     <section>
       <h3>Last Race: {track.grandPrix}</h3>
-      <p>{track.circuit}</p>
-      <p>
+      <ul className={styles.finishes}>
         {last.results
           .filter((row) => row.teamId === save.playerTeamId)
-          .map(
-            (row) =>
-              `${names.get(row.driverId)}: ${row.retired ? "out" : ordinal(row.position)}`,
-          )
-          .join(" | ")}
+          .map((row) => (
+            <li key={row.driverId}>
+              <Helmet id={row.driverId} />
+              <span>{names.get(row.driverId)}</span>
+              <strong data-points={row.points > 0 || undefined}>
+                {row.retired ? "out" : ordinal(row.position)}
+              </strong>
+            </li>
+          ))}
+      </ul>
+      <p>
+        {ordinal(place)} in the championship. {researchTotal(last.research)}{" "}
+        research points earned.
       </p>
-      <p>{researchTotal(last.research)} research points earned</p>
-      <p>{ordinal(place)} in the championship</p>
     </section>
   );
 }

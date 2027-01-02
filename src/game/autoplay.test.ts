@@ -56,7 +56,7 @@ describe("playing a game", () => {
     const [careful, spender] = (["careful", "spender"] as const).map(
       (name) => playGame(3, POLICIES[name], 1).seasons[0].flows,
     );
-    for (const key of ["lineUp", "parts", "facilities"] as const) {
+    for (const key of ["lineUp", "parts", "staff"] as const) {
       expect(careful[key]).toBeLessThanOrEqual(0);
       expect(spender[key]).toBeLessThan(careful[key]);
     }

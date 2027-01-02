@@ -8,13 +8,18 @@ import { moodFor, moodMeans } from "@/game/mood";
 import {
   costPerRace,
   directorBoost,
-  practicedCrew,
   trainedConsistency,
-  trainedEngineer,
 } from "@/game/facilities";
-import { LEARNED_RATINGS, outlook, RATING_NAMES } from "@/game/driver-form";
+import {
+  LEARNED_RATINGS,
+  outlook,
+  overall,
+  RATING_NAMES,
+} from "@/game/driver-form";
 import { racesFunded } from "@/game/opening";
 import { championship, racesToGo } from "@/game/settle";
+import { openMessage } from "@/game/events";
+import { needsRescue } from "@/game/rescue";
 import { sponsorTalks } from "@/game/sponsors";
 import type {
   CarPart,
@@ -25,7 +30,9 @@ import type {
   MoraleChange,
   MoraleGroup,
   Rating,
+  RescueTerms,
   SaveGame,
+  StaffRole,
   TrainedRating,
 } from "@/sim/types";
 import styles from "../game.module.css";
@@ -33,18 +40,27 @@ import { MoneyLines } from "../money-lines";
 import { MoraleReasons } from "../morale-changes";
 import { Ratings } from "../opening/option-card";
 import { ratingList } from "../opening/steps";
-import type { BuildingId } from "./buildings";
+import { skyAfter } from "./backdrop";
+import { FACILITY_IN, levelsOf, type BuildingId } from "./buildings";
 import { CampusLayout, DEPARTMENTS } from "./campus-layout";
+import { CarBlueprint } from "./car-blueprint";
 import { FacilityPanel, facilityStatus } from "./facility-panel";
-import { NextRace } from "./next-race";
+import { longDate, NextRace, RaceArt } from "./next-race";
 import { partName, PartsPanel } from "./parts-panel";
-import { SeasonReview } from "./season-review";
+import { SeasonArt, SeasonReview } from "./season-review";
 import { Schedule } from "./schedule";
 import { ordinal } from "../ordinal";
 import { signed } from "../rating-changes";
+import { DriverSwap } from "./driver-swap";
+import { Inbox, InboxNews } from "./inbox";
+import { RescueDeal, RescueStatus } from "./rescue-deal";
+import { CrewTraining, StaffPanel } from "./staff-panel";
 import { SponsorNews, SponsorPanel } from "./sponsor-panel";
 import { TrainingPanel } from "./training-panel";
 import { Standings } from "../standings";
+import { Helmet, Portrait } from "../ui/art";
+import { Card, Figures, MoodFace, ProfileCard } from "../ui/pieces";
+import { BalanceChart } from "./balance-chart";
 import { WinterWarning } from "./winter-warning";
 
 /** A mood as it is shown in a building. */
@@ -62,10 +78,15 @@ function MoodMeter({ label, score, effect, change }: MoodInfo) {
   const { word, meaning } = moodFor(score);
   return (
     <div className={styles.mood} data-low={score < 40 || undefined}>
-      <Ratings items={[[label, score]]} />
-      <p>
-        <strong>{word}.</strong> {meaning} {effect}
-      </p>
+      <div className={styles.moodHead}>
+        <MoodFace score={score} />
+        <div>
+          <Ratings items={[[label, score]]} />
+          <p>
+            <strong>{word}.</strong> {meaning} {effect}
+          </p>
+        </div>
+      </div>
       {change && (
         <div className={styles.lastMood}>
           <h4>
@@ -81,18 +102,29 @@ function MoodMeter({ label, score, effect, change }: MoodInfo) {
 
 function Rows({
   title,
+  art,
+  role,
+  score,
+  scoreLabel,
   ratings,
   rows = [],
   mood,
+  children,
 }: {
   title?: string;
+  /** A picture of the person this is about. */
+  art?: ReactNode;
+  /** What they do, and how good they are at it overall. */
+  role?: string;
+  score?: number;
+  scoreLabel?: string;
   ratings?: [string, number][];
   rows?: [string, string][];
   mood?: MoodInfo;
+  children?: ReactNode;
 }) {
-  return (
-    <section className={styles.rows}>
-      {title && <h3>{title}</h3>}
+  const body = (
+    <>
       {ratings && <Ratings items={ratings} />}
       {rows.length > 0 && (
         <dl className={styles.summary}>
@@ -105,7 +137,25 @@ function Rows({
         </dl>
       )}
       {mood && <MoodMeter {...mood} />}
-    </section>
+      {children}
+    </>
+  );
+  return (
+    <div className={styles.rows}>
+      {art && title ? (
+        <ProfileCard
+          art={art}
+          title={title}
+          role={role}
+          score={score}
+          scoreLabel={scoreLabel}
+        >
+          {body}
+        </ProfileCard>
+      ) : (
+        <Card title={title}>{body}</Card>
+      )}
+    </div>
   );
 }
 
@@ -137,13 +187,18 @@ function Tabs<T extends string>({
   );
 }
 
-type HqPage = "money" | "sponsors" | "standings" | "schedule";
+type HqPage = "money" | "inbox" | "sponsors" | "standings" | "schedule";
 
 const HQ_PAGES: Record<HqPage, { tab: string; title: string; text: string }> = {
   money: {
     tab: "Money",
     title: "Money",
     text: "After the last race, your championship place pays out. That and your savings have to cover next season. If they cannot, your team is over.",
+  },
+  inbox: {
+    tab: "Inbox",
+    title: "Your inbox",
+    text: "People write to you between races. What you answer has a price, one way or another.",
   },
   sponsors: {
     tab: "Sponsors",
@@ -238,6 +293,11 @@ export function SeasonCampus({
   onTrain,
   onDevelop,
   onSign,
+  onHire,
+  onTrainCrew,
+  onSwap,
+  onRescue,
+  onAnswer,
   onContinue,
   start,
   corner,
@@ -246,6 +306,12 @@ export function SeasonCampus({
   onUpgrade: (id: FacilityId) => void;
   onTrain: (driverId: string, rating: TrainedRating) => void;
   onDevelop: (part: CarPart, rushed: boolean) => void;
+  onHire: (role: StaffRole, name: string) => void;
+  onTrainCrew: () => void;
+  onSwap: (oldId: string, newId: string) => void;
+  onRescue: (kind: RescueTerms["kind"]) => void;
+  /** Answers the message that waits in the inbox. */
+  onAnswer: (choice: number) => void;
   /** Leaves the finished season behind. */
   onContinue: () => void;
   onSign: (talksId: string, offerId: string) => void;
@@ -262,17 +328,11 @@ export function SeasonCampus({
   const last = save.races.at(-1);
   const table = useMemo(() => championship(save), [save]);
   const funded = useMemo(
-    () =>
-      racesFunded(
-        save.balance,
-        save.sponsors,
-        toGo,
-        costPerRace(save.facilities),
-      ),
+    () => racesFunded(save.balance, save.sponsors, toGo, costPerRace(save)),
     [save, toGo],
   );
   const talks = useMemo(() => sponsorTalks(save), [save]);
-  const { simulator, practice } = save.facilities;
+  const { simulator } = save.facilities;
   const boost = directorBoost(save.technicalDirector.skill);
   const facility = (id: FacilityId) => (
     <FacilityPanel id={id} save={save} onUpgrade={onUpgrade} />
@@ -293,50 +353,62 @@ export function SeasonCampus({
       ),
     };
   };
-  /** Where each facility is, for the dock and the cranes on the map. */
-  const sites: Partial<Record<BuildingId, FacilityId>> = {
-    development: "development",
-    drivers: "simulator",
-    practice: "practice",
+  const { drivers: driverMoods, raceTeam, office } = save.morale;
+  const moods: Partial<Record<BuildingId, Rating[]>> = {
+    development: [save.morale.development],
+    staff: [raceTeam, office],
+    drivers: team.driverIds.map((id) => driverMoods[id]),
+    practice: [save.morale.pitCrew],
   };
 
   const money = (
     <>
-      <Rows
-        title="Budget"
-        rows={[
-          ["Balance", formatMoney(save.balance)],
-          ...(toGo > 0
-            ? [
-                ["Money lasts", `${funded} of the ${toGo} races left`] as [
-                  string,
-                  string,
-                ],
-              ]
-            : []),
-          [
-            "Running costs",
-            `${formatMoney(costPerRace(save.facilities))} a race`,
-          ],
-          ["Reputation", String(save.reputation)],
-        ]}
-      />
-      {save.balance < 0 && toGo > 0 && (
+      <div className={styles.rows}>
+        <Card title="Budget">
+          <Figures
+            items={[
+              {
+                label: "Balance",
+                value: formatMoney(save.balance),
+                low: save.balance < 0,
+              },
+              ...(toGo > 0
+                ? [
+                    {
+                      label: "Money lasts",
+                      value: `${funded} of the ${toGo} races left`,
+                      low: funded < Math.min(10, toGo),
+                    },
+                  ]
+                : []),
+              {
+                label: "Running costs",
+                value: `${formatMoney(costPerRace(save))} a race`,
+              },
+              { label: "Reputation", value: save.reputation },
+            ]}
+          />
+          <BalanceChart save={save} />
+        </Card>
+      </div>
+      {needsRescue(save) && (
         <p className={styles.debt}>
-          You are in debt. It comes out of your championship payout after the
-          last race.
+          You are in debt. Before you can race again, an investor has to step
+          in. <a href="#campus">See their offers</a>
         </p>
       )}
+      {save.rescue && <RescueStatus save={save} rescue={save.rescue} />}
       <WinterWarning save={save} />
       {last && (
-        <section className={styles.rows}>
-          <h3>Money from the last race</h3>
-          <MoneyLines
-            money={last.money}
-            balance={last.balance}
-            now={save.balance}
-          />
-        </section>
+        <div className={styles.rows}>
+          <Card title="Money from the last race">
+            <MoneyLines
+              money={last.money}
+              balance={last.balance}
+              now={save.balance}
+            />
+          </Card>
+        </div>
       )}
     </>
   );
@@ -375,6 +447,7 @@ export function SeasonCampus({
           )}
           {hqPage === "schedule" && <Schedule save={save} />}
           {hqPage === "money" && money}
+          {hqPage === "inbox" && <Inbox save={save} onAnswer={onAnswer} />}
           {hqPage === "sponsors" && (
             <SponsorPanel save={save} talks={talks} onSign={onSign} />
           )}
@@ -415,7 +488,10 @@ export function SeasonCampus({
             />
           )}
           {carPage === "parts" && (
-            <PartsPanel save={save} onDevelop={onDevelop} />
+            <>
+              <CarBlueprint save={save} />
+              <PartsPanel save={save} onDevelop={onDevelop} />
+            </>
           )}
           {carPage === "workshop" && facility("development")}
         </>
@@ -427,8 +503,11 @@ export function SeasonCampus({
       body: (
         <>
           <Rows
-            title={`${save.technicalDirector.name}, technical director`}
-            ratings={[["Skill", save.technicalDirector.skill]]}
+            art={<Portrait name={save.technicalDirector.name} />}
+            title={save.technicalDirector.name}
+            role="Technical director"
+            score={save.technicalDirector.skill}
+            scoreLabel="Skill"
             rows={[
               ["Temperament", save.technicalDirector.temperament],
               [
@@ -441,21 +520,12 @@ export function SeasonCampus({
               ],
             ]}
           />
-          <Rows
-            title="Race team"
-            ratings={[
-              ["Strategist", team.staff.strategist],
-              [
-                "Race engineer 1",
-                trainedEngineer(team.staff.raceEngineers[0], simulator),
-              ],
-              [
-                "Race engineer 2",
-                trainedEngineer(team.staff.raceEngineers[1], simulator),
-              ],
-            ]}
-            mood={mood("raceTeam")}
+          <StaffPanel
+            save={save}
+            roles={["strategist", "engineer-1", "engineer-2"]}
+            onHire={onHire}
           />
+          <Rows title="Race team" mood={mood("raceTeam")} />
           <Rows title="Office" mood={mood("office")} />
         </>
       ),
@@ -482,6 +552,9 @@ export function SeasonCampus({
                 <Rows
                   key={id}
                   title={driver.name}
+                  art={<Helmet id={id} />}
+                  role={DRIVER_TYPES[DRIVER_POOL_TYPES[id]].label}
+                  score={Math.round(overall(driver.ratings))}
                   ratings={ratingList({
                     ...driver.ratings,
                     consistency: trainedConsistency(
@@ -490,7 +563,6 @@ export function SeasonCampus({
                     ),
                   })}
                   rows={[
-                    ["Signed as", DRIVER_TYPES[DRIVER_POOL_TYPES[id]].label],
                     [
                       "Status",
                       contract.status === "number-one" ? "Number one" : "Equal",
@@ -499,7 +571,9 @@ export function SeasonCampus({
                     ...formRows(driver, save.driverForm[id]),
                   ]}
                   mood={mood("driver", "Mood", id)}
-                />
+                >
+                  <DriverSwap save={save} driverId={id} onSwap={onSwap} />
+                </Rows>
               );
             })}
           {driverPage === "training" && (
@@ -520,10 +594,9 @@ export function SeasonCampus({
       text: "Skilled crews are quicker and make fewer mistakes.",
       body: (
         <>
-          <Rows
-            ratings={[["Skill", practicedCrew(team.staff.pitCrew, practice)]]}
-            mood={mood("pitCrew")}
-          />
+          <StaffPanel save={save} roles={["pit-crew"]} onHire={onHire} />
+          <Rows title="How they feel" mood={mood("pitCrew")} />
+          <CrewTraining save={save} onTrain={onTrainCrew} />
           {facility("practice")}
         </>
       ),
@@ -538,7 +611,7 @@ export function SeasonCampus({
       racesToGo={toGo}
       dockLabel="Campus"
       items={DEPARTMENTS.map((item) => {
-        const id = sites[item.building];
+        const id = FACILITY_IN[item.building];
         if (id === "development" && save.partBuilds.length > 0) {
           const [{ part, racesLeft }] = save.partBuilds;
           return {
@@ -547,36 +620,62 @@ export function SeasonCampus({
           };
         }
         if (id) return { ...item, detail: facilityStatus(save, id) };
-        return item.building === "hq" && talks.length > 0
+        if (item.building !== "hq") return item;
+        if (openMessage(save)) return { ...item, detail: "New message" };
+        return talks.length > 0
           ? { ...item, detail: "Sponsor offers waiting" }
           : item;
       })}
       research={save.research}
-      building={(Object.keys(sites) as BuildingId[]).filter((place) =>
-        save.builds.some((b) => b.facility === sites[place]),
+      sky={skyAfter(save.racesCompleted)}
+      levels={levelsOf(save)}
+      moods={moods}
+      building={(Object.keys(FACILITY_IN) as BuildingId[]).filter((place) =>
+        save.builds.some((b) => b.facility === FACILITY_IN[place]),
       )}
       mapTitle={
         race
           ? `Next Race: ${race.grandPrix}`
           : `The ${save.season} season is over`
       }
+      mapText={
+        race &&
+        `Race ${save.racesCompleted + 1} of ${CALENDAR_2026.length} | ${longDate(race.date, save.season)}`
+      }
+      mapArt={
+        race ? (
+          <RaceArt save={save} />
+        ) : (
+          <SeasonArt place={table.place} teams={table.teams.length} />
+        )
+      }
       mapExtra={
         race ? (
           <>
+            {needsRescue(save) ? (
+              <RescueDeal save={save} onAccept={onRescue} />
+            ) : (
+              start
+            )}
             <NextRace
               save={save}
               place={table.place}
-              sponsors={
-                <SponsorNews
-                  talks={talks}
-                  onOpen={() => setHqPage("sponsors")}
-                />
+              news={
+                <>
+                  <InboxNews save={save} onOpen={() => setHqPage("inbox")} />
+                  <SponsorNews
+                    talks={talks}
+                    onOpen={() => setHqPage("sponsors")}
+                  />
+                </>
               }
             />
-            {start}
           </>
         ) : (
-          <SeasonReview save={save} table={table} onContinue={onContinue} />
+          <>
+            <SeasonReview save={save} table={table} onContinue={onContinue} />
+            {save.rescue && <RescueStatus save={save} rescue={save.rescue} />}
+          </>
         )
       }
       corner={corner}

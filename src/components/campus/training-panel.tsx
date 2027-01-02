@@ -8,6 +8,7 @@ import {
   type TrainingBlock,
 } from "@/game/training";
 import type { Driver, SaveGame, TrainedRating } from "@/sim/types";
+import { Helmet } from "../ui/art";
 import styles from "../game.module.css";
 import { races } from "./facility-panel";
 
@@ -54,6 +55,9 @@ function DriverTraining({
       aria-label={`${driver.name}, training`}
     >
       <header>
+        <span className={styles.headArt}>
+          <Helmet id={driver.id} />
+        </span>
         <h3>{driver.name}</h3>
         <span>{now ? "In training" : "Free to train"}</span>
       </header>

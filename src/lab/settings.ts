@@ -317,6 +317,7 @@ export const PRICE_CONTROLS: Control<keyof Prices>[] = [
   {
     key: "runningCost",
     label: "Running cost per race",
+    help: "Without wages, which start at $0.3M.",
     min: 0,
     max: 6,
     step: 0.05,
@@ -329,7 +330,7 @@ export const PRICE_CONTROLS: Control<keyof Prices>[] = [
   {
     key: "salaries",
     label: "Salaries",
-    help: "Drivers and technical directors.",
+    help: "Drivers, technical directors and staff.",
     ...multiple,
   },
   { key: "parts", label: "Car part prices", ...multiple },

@@ -21,6 +21,7 @@ import type {
 import { newForm } from "./driver-form.ts";
 import { noParts } from "./car-parts.ts";
 import { sponsorPay } from "./sponsors.ts";
+import { startingPeople, wageBill } from "./staff.ts";
 import { runningCost, startingBudget } from "./prices.ts";
 import { createOffers, type DriverOffer, type Offers } from "./offers.ts";
 
@@ -88,12 +89,16 @@ export interface Budget {
   racesFunded: number;
 }
 
+/** What a new team pays for each race. */
+export const newTeamCost = () =>
+  runningCost() + wageBill({ people: startingPeople() });
+
 /** Races a balance covers with no prize money and no new sponsor. */
 export function racesFunded(
   balance: number,
   sponsors: SponsorContract[],
   racesToGo = CALENDAR_2026.length,
-  costPerRace = runningCost(),
+  costPerRace = newTeamCost(),
 ): number {
   let left = balance;
   let races = 0;
@@ -243,7 +248,7 @@ export function createSaveGame(opening: Opening): SaveGame {
   };
 
   return {
-    schema: 3,
+    schema: 4,
     version: 1,
     seed: opening.seed,
     season: 2026,
@@ -254,6 +259,10 @@ export function createSaveGame(opening: Opening): SaveGame {
     teams: [...RIVAL_TEAMS, team],
     drivers: [...RACE_DRIVERS, ...DRIVER_POOL],
     technicalDirector: director,
+    people: startingPeople(),
+    bonds: [null, null],
+    crewTraining: 0,
+    inbox: [],
     driverContracts: {
       [first.driver.id]: contract(first, 0),
       [second.driver.id]: contract(second, 1),
