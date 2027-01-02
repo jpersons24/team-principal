@@ -43,7 +43,7 @@ export function WinterChecklist({
       }}
       shortBy={(change) => winterShortfall(save, change, offers)}
       budget={winterBudget(save, offers)}
-      costPerRace={costPerRace(save.facilities)}
+      costPerRace={costPerRace(save)}
       research={save.research}
       label="Winter checklist"
       help={{

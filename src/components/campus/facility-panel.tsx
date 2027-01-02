@@ -90,7 +90,7 @@ export function FacilityPanel({
       save.balance - next.cost,
       save.sponsors,
       toGo,
-      costPerRace(save.facilities) + upkeep,
+      costPerRace(save) + upkeep,
     );
 
   return (

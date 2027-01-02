@@ -262,13 +262,7 @@ export function SeasonCampus({
   const last = save.races.at(-1);
   const table = useMemo(() => championship(save), [save]);
   const funded = useMemo(
-    () =>
-      racesFunded(
-        save.balance,
-        save.sponsors,
-        toGo,
-        costPerRace(save.facilities),
-      ),
+    () => racesFunded(save.balance, save.sponsors, toGo, costPerRace(save)),
     [save, toGo],
   );
   const talks = useMemo(() => sponsorTalks(save), [save]);
@@ -314,10 +308,7 @@ export function SeasonCampus({
                 ],
               ]
             : []),
-          [
-            "Running costs",
-            `${formatMoney(costPerRace(save.facilities))} a race`,
-          ],
+          ["Running costs", `${formatMoney(costPerRace(save))} a race`],
           ["Reputation", String(save.reputation)],
         ]}
       />

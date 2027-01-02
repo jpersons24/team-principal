@@ -828,13 +828,15 @@ function pitStop(state: RaceState, car: RaceCar, safetyCar: boolean): number {
   const { seed, track } = state.setup;
   const rng = rngFor(seed, STREAM.pitStop, car.index, state.lap);
   const weakness = 100 - car.entry.pitCrew;
-  const error = rng() < (0.015 + weakness * 0.0012) * tuning.slowStops;
+  const { faster = 0, errors = 1 } = car.entry.practiced ?? {};
+  const error = rng() < (0.015 + weakness * 0.0012) * tuning.slowStops * errors;
   const lapsLeft = track.laps - state.lap;
   const fixing = car.repairAsked || isWorthwhile(car.wounds, lapsLeft);
   const repairTime = fixing ? possibleRepair(car.wounds).seconds : 0;
   const stopTime =
     2.1 +
-    weakness * 0.012 +
+    weakness * 0.012 -
+    faster +
     Math.abs(gaussian(rng)) * 0.3 +
     (error ? 3 + rng() * 9 : 0) +
     repairTime;

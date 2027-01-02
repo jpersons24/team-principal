@@ -158,10 +158,16 @@ describe("a whole season, race by race", () => {
       calendar: CALENDAR_2026,
       playerTeamId: start.playerTeamId,
     });
-    // There, results change neither the drivers nor the moods.
+    // There, results change neither the people nor the moods.
     let now = start;
     while (!isSeasonOver(now)) {
-      now = raceOnce({ ...now, drivers: start.drivers, morale: start.morale });
+      const teams = now.teams.map((t) =>
+        t.id === now.playerTeamId
+          ? { ...t, staff: start.teams.at(-1)!.staff }
+          : t,
+      );
+      const { drivers, morale, bonds } = start;
+      now = raceOnce({ ...now, teams, drivers, morale, bonds });
     }
     // Moods can differ from the default when a driver is number one.
     expect(now.races.map((r) => r.results)).toEqual(

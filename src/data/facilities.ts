@@ -109,7 +109,27 @@ export const FACILITY_LIST = Object.values(FACILITIES);
 export const AERO_PER_RACE = [0, 0.2, 0.3, 0.4, 0.5];
 
 /** Points each simulator level adds to both drivers and both engineers. */
-export const SIMULATOR_BONUS = { consistency: 5, raceEngineer: 8 };
+export const SIMULATOR_BONUS = { consistency: 4, raceEngineer: 5 };
+
+/** What the simulator does on top of that, from the level that brings it. */
+export const SIMULATOR = {
+  /** Added to how fast drivers learn from good races. */
+  learning: { level: 1, by: 0.15 },
+  motion: { level: 2, consistency: 4 },
+  setups: { level: 3, raceEngineer: 10 },
+  /** New parts are tried out first, so fewer of them fail. */
+  parts: { level: 4, risk: 0.7 },
+};
 
 /** Points each practice center level adds to the pit crew's skill. */
-export const PRACTICE_BONUS = 9;
+export const PRACTICE_BONUS = 6;
+
+/** What the practice center does on top of that. */
+export const PRACTICE = {
+  quicker: { level: 1, seconds: 0.15 },
+  cleaner: { level: 2, errors: 0.7 },
+  /** How fast the crew gains skill from races. */
+  learning: { level: 3, speed: 2 },
+  /** From here on, a bad mood no longer shows in the stops. */
+  pressure: { level: 4 },
+};

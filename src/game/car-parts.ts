@@ -1,3 +1,4 @@
+import { SIMULATOR } from "../data/facilities.ts";
 import {
   AFTER_FAILURE,
   AGAIN,
@@ -115,7 +116,11 @@ export function planPart(
     research: info.research,
     races: rushed ? Math.ceil(races * RUSH.races) : races,
     risk: limit(
-      risk * (level >= WORKSHOP.safer.level ? WORKSHOP.safer.risk : 1),
+      risk *
+        (level >= WORKSHOP.safer.level ? WORKSHOP.safer.risk : 1) *
+        (save.facilities.simulator >= SIMULATOR.parts.level
+          ? SIMULATOR.parts.risk
+          : 1),
       RISK_LIMITS,
     ),
   };

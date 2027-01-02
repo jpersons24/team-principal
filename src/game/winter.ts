@@ -62,6 +62,7 @@ import {
 import { prices, salaryAt } from "./prices.ts";
 import { between, roundTo, shuffle } from "./random.ts";
 import { championship, isSeasonOver, racesToGo, total } from "./settle.ts";
+import { winterWages } from "./staff.ts";
 import { rested } from "./morale.ts";
 import { appeal, primaryOffers } from "./sponsors.ts";
 
@@ -116,6 +117,8 @@ function openWinter(save: SaveGame): SaveGame & { winter: Choices } {
   return {
     ...save,
     version: save.version + 1,
+    people: winterWages(save),
+    crewTraining: 0,
     // The player's own drivers change with their results instead.
     drivers: save.drivers.map((driver, i) =>
       driverIds.includes(driver.id)
@@ -190,6 +193,35 @@ function salaryOf(driver: Driver, type: DriverType, rng: Rng): number {
     400_000,
     roundTo(salaryAt(usual * share * between(rng, 0.92, 1.08)), 100_000),
   );
+}
+
+/** Drivers without a seat who talk to the team, from worst to best. */
+export function freeDrivers(
+  save: SaveGame,
+  seed: number,
+  /** The season they would race in. */
+  season: number,
+  count: number,
+): DriverOffer[] {
+  const rng = rngFor(seed, 250);
+  const racing = new Set(save.teams.flatMap((t) => t.driverIds));
+  return shuffle(
+    save.drivers.filter((d) => !racing.has(d.id)),
+    rng,
+  )
+    .slice(0, count)
+    .sort((a, b) => ability(a) - ability(b))
+    .map((driver) => {
+      const type = typeOf(driver, season);
+      return {
+        driver,
+        type,
+        salary: salaryOf(driver, type, rng),
+        seasons: 1,
+        pointsBonus: roundTo(between(rng, 100_000, 300_000), 50_000),
+        potential: guessPotential(driver, rng),
+      };
+    });
 }
 
 /** What a driver would get without the promise of number one status. */
@@ -327,12 +359,7 @@ export function winterFunds(save: SaveGame, offers: Offers): MoneyLine[] {
 }
 
 export const winterBudget = (save: SaveGame, offers: Offers): Budget =>
-  budget(
-    save.winter!,
-    offers,
-    winterFunds(save, offers),
-    costPerRace(save.facilities),
-  );
+  budget(save.winter!, offers, winterFunds(save, offers), costPerRace(save));
 
 /**
  * The most a team can have left once everyone is signed and the first race is
@@ -345,7 +372,7 @@ function leftAfterWinter(save: SaveGame & { winter: Choices }): number {
     list.reduce((best, item) => (cost(item) < cost(best) ? item : best));
   const engine = cheapest(offers.engines, (o) => o.cost).supplier;
   const director = cheapest(offers.directors, (o) => o.salary).name;
-  const firstRace = costPerRace(save.facilities);
+  const firstRace = costPerRace(save);
   let most = -Infinity;
   for (const { id: sponsor, contract } of offers.sponsors) {
     for (const [first, second] of driverPairs(offers)) {

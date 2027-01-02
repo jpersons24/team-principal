@@ -3,7 +3,6 @@
 import { useMemo, type ReactNode } from "react";
 import type { Offers } from "@/game/offers";
 import type { Choices } from "@/sim/types";
-import { RUNNING_COST_PER_RACE } from "@/data/economy";
 import { formatMoney } from "@/game/money";
 import { createOffers } from "@/game/offers";
 import {
@@ -11,6 +10,7 @@ import {
   choose,
   chosen,
   isComplete,
+  newTeamCost,
   shortfall,
   type Budget,
   type Opening,
@@ -229,7 +229,7 @@ export function Checklist({
       season={2026}
       shortBy={(change: Partial<Choices>) => shortfall(opening, change, offers)}
       budget={budget(opening, offers)}
-      costPerRace={RUNNING_COST_PER_RACE}
+      costPerRace={newTeamCost()}
       label="Pre-season checklist"
       welcome={{
         title: "Welcome to your campus",

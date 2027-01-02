@@ -103,6 +103,13 @@ export interface RaceEntry {
   raceEngineer: Rating;
   pitCrew: Rating;
   morale: Rating;
+  /** What a practice center does for the stops. Missing if it does nothing. */
+  practiced?: {
+    /** Seconds off every stop. */
+    faster: number;
+    /** What is left of the chance of a slow stop, from 0 to 1. */
+    errors: number;
+  };
 }
 
 // Sponsors
@@ -140,6 +147,27 @@ export interface TechnicalDirector {
   temperament: string;
   /** From 0 to 1, on the way to the next point of skill. */
   experience?: number;
+}
+
+/** The jobs on race day. Each engineer works with the driver in their seat. */
+export type StaffRole = "strategist" | "engineer-1" | "engineer-2" | "pit-crew";
+
+export type StaffTrait = "none" | "learner" | "loyal" | "warm" | "steady";
+
+/** Someone with a job on race day. Their skill is in `Team.staff`. */
+export interface StaffMember {
+  name: string;
+  /** For each race. */
+  wage: number;
+  trait: StaffTrait;
+  /** From 0 to 1, on the way to the next point of skill. */
+  experience: number;
+}
+
+/** How well a race engineer knows a driver. */
+export interface Bond {
+  driverId: string;
+  value: Rating;
 }
 
 export interface DriverContract {
@@ -221,6 +249,12 @@ export interface RatingChange {
   rating: LearnedRating;
   by: number;
   reason: string;
+}
+
+/** Skill that changed after a race. */
+export interface StaffChange {
+  role: StaffRole;
+  by: number;
 }
 
 /** Everyone with a mood of their own. */
@@ -310,6 +344,8 @@ export interface CompletedRace {
   ratingChanges: RatingChange[];
   /** Car parts that were finished. Missing in races from older saves. */
   partResults?: PartResult[];
+  /** People who got better. Missing in races from older saves. */
+  staffChanges?: StaffChange[];
   /** Moods that moved. Missing in races from older saves. */
   moraleChanges?: MoraleChange[];
   /** What it takes to run the race again. Missing in races from older saves. */
@@ -338,7 +374,7 @@ export interface Choices {
 
 export interface SaveGame {
   /** Shape of the save, so old saves can be upgraded. */
-  schema: 3;
+  schema: 4;
   /** Goes up with every save, so an old tab cannot overwrite newer progress. */
   version: number;
   seed: number;
@@ -351,6 +387,11 @@ export interface SaveGame {
   teams: Team[];
   drivers: Driver[];
   technicalDirector: TechnicalDirector;
+  people: Record<StaffRole, StaffMember>;
+  /** Between each engineer and their driver. Counts only for that driver. */
+  bonds: [Bond | null, Bond | null];
+  /** Races left of the pit crew's extra practice, or 0. */
+  crewTraining: number;
   /** The player's drivers, by driver id. */
   driverContracts: Record<string, DriverContract>;
   morale: {

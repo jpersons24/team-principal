@@ -307,7 +307,10 @@ export function learn(
 
 /** What a race did to the player's drivers. */
 export function learnFromRace(
-  save: Pick<SaveGame, "drivers" | "driverForm" | "season" | "morale">,
+  save: Pick<
+    SaveGame,
+    "drivers" | "driverForm" | "season" | "morale" | "facilities"
+  >,
   report: RaceReport,
   driverIds: string[],
   track: Track,
@@ -323,7 +326,7 @@ export function learnFromRace(
       driverForm[driver.id] ?? newForm(),
       evidenceFrom(report, driver.id, track),
       save.season,
-      learningSpeed(save.morale, driver.id),
+      learningSpeed(save.morale, driver.id, save.facilities.simulator),
     );
     driverForm[driver.id] = learned.form;
     ratingChanges.push(...learned.changes);

@@ -27,6 +27,7 @@ import {
 import { moraleAfterRace, type Calls } from "./morale.ts";
 import { prices, runningCost } from "./prices.ts";
 import { finishesWithin, sponsorsAfterRace } from "./sponsors.ts";
+import { staffAfterRace, wageBill } from "./staff.ts";
 import { trainOn } from "./training.ts";
 
 /** The last place that scores points. */
@@ -77,6 +78,7 @@ export function settleRace(
     }
   }
   money.push({ label: "Running costs", amount: -runningCost() });
+  money.push({ label: "Staff wages", amount: -wageBill(save) });
   const upkeep = facilityUpkeep(save.facilities);
   if (upkeep > 0) money.push({ label: "Facilities", amount: -upkeep });
   const repairBill = repairs(own, report);
@@ -105,6 +107,7 @@ export function settleRace(
       ? developCar({ ...team, car }, save.facilities.development)
       : team,
   );
+  const { staffChanges, ...staffed } = staffAfterRace({ ...save, teams });
   const { ratingChanges, ...learned } = learnFromRace(
     save,
     report,
@@ -139,6 +142,7 @@ export function settleRace(
     }),
     ratingChanges: [...ratingChanges, ...fromTraining],
     partResults,
+    staffChanges,
     moraleChanges,
     ...(record && { record }),
   };
@@ -147,6 +151,7 @@ export function settleRace(
     ...trained,
     ...sponsored,
     ...developed,
+    ...staffed,
     morale,
     version: save.version + 1,
     racesCompleted: round,
@@ -157,12 +162,12 @@ export function settleRace(
     teams:
       round < CALENDAR_2026.length
         ? developRivals(
-            teams,
+            staffed.teams,
             yearSeed(save.seed, save.season),
             round,
             save.playerTeamId,
           )
-        : teams,
+        : staffed.teams,
     races: [...save.races, race],
   };
 }

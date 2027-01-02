@@ -2,6 +2,7 @@ import type { SaveGame } from "../sim/types.ts";
 import { addParts } from "./car-parts.ts";
 import { addDriverForm } from "./driver-form.ts";
 import { addFacilities } from "./facilities.ts";
+import { addStaff } from "./staff.ts";
 import { addTraining } from "./training.ts";
 import { addSeasons, finishOldWinters } from "./winter.ts";
 
@@ -9,7 +10,7 @@ import { addSeasons, finishOldWinters } from "./winter.ts";
  * To change the shape of a save: raise this and the number in `SaveGame`, and
  * add a step to the end of the list below. Steps that are out never change.
  */
-export const SAVE_SCHEMA = 3 satisfies SaveGame["schema"];
+export const SAVE_SCHEMA = 4 satisfies SaveGame["schema"];
 
 /**
  * Each step brings a save to the next schema, starting from schema 1. What
@@ -20,7 +21,9 @@ const STEPS: ((save: SaveGame) => SaveGame)[] = [
   (save) =>
     addParts(addSeasons(addTraining(addDriverForm(addFacilities(save))))),
   // Teams can end since schema 3, but not in a winter that is under way.
-  finishOldWinters,
+  (save) => finishOldWinters(addStaff(save)),
+  // The people on race day have names and wages since schema 4.
+  addStaff,
 ];
 
 /** A save from a version of the game that is newer than this one. */
