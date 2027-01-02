@@ -258,7 +258,7 @@ const box = (w: number, h: number, d: number, round = 0.02) =>
   new RoundedBoxGeometry(w, h, d, 4, round);
 
 /** A helmet with its visor, around the middle of the head. */
-function buildHead(accent: string, light: Light, matte: THREE.Material) {
+export function buildHead(accent: string, light: Light, matte: THREE.Material) {
   const head = new THREE.Group();
   put(
     head,

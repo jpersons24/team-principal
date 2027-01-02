@@ -12,6 +12,7 @@ import * as THREE from "three";
 import { CIRCUITS } from "@/data/circuits";
 import { CALENDAR_2026 } from "@/data/tracks";
 import { buildLap, momentAt, type Moment } from "./lap";
+import { film, floatOver, quiet, type Shot } from "../three/camera";
 import { Stage } from "../three/stage";
 import { buildRig, buildTeammate } from "./rig";
 import { buildRoom } from "./room";
@@ -19,15 +20,6 @@ import { buildScreen } from "./screen";
 import { buildWorld } from "./world";
 
 export type View = "tour" | "behind" | "side" | "face" | "driver" | "free";
-
-interface Shot {
-  from: [number, number, number];
-  to: [number, number, number];
-  /** What the camera looks at. */
-  at: [number, number, number];
-  /** Angle that a square picture would cover, top to bottom. */
-  angle: number;
-}
 
 // Each shot drifts from one place to another while it lasts.
 const SHOTS: Record<Exclude<View, "tour" | "free">, Shot> = {
@@ -59,8 +51,6 @@ const SHOTS: Record<Exclude<View, "tour" | "free">, Shot> = {
 const TOUR: (keyof typeof SHOTS)[] = ["behind", "side", "driver", "face"];
 const SHOT_SECONDS = 8;
 
-const quiet = (share: number) => share * share * (3 - 2 * share);
-
 /** Places the camera, and returns false when the player moves it. */
 function aim(
   camera: THREE.PerspectiveCamera,
@@ -76,24 +66,9 @@ function aim(
     ];
   const phase =
     view === "tour"
-      ? (clock % SHOT_SECONDS) / SHOT_SECONDS
+      ? quiet((clock % SHOT_SECONDS) / SHOT_SECONDS)
       : 0.5 - 0.5 * Math.cos((clock * Math.PI) / SHOT_SECONDS);
-  const share = view === "tour" ? quiet(phase) : phase;
-  camera.position.set(
-    ...(shot.from.map((value, i) => value + (shot.to[i] - value) * share) as [
-      number,
-      number,
-      number,
-    ]),
-  );
-  // A tall box would cut off the sides, so it gets a wider angle.
-  const half = Math.tan(THREE.MathUtils.degToRad(shot.angle / 2));
-  const high = camera.aspect >= 1.15 ? half : (half * 1.15) / camera.aspect;
-  camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.min(high, 1.1)));
-  camera.near = 0.1;
-  camera.far = 40;
-  camera.updateProjectionMatrix();
-  camera.lookAt(...shot.at);
+  film(camera, shot, phase);
   return true;
 }
 
@@ -112,24 +87,6 @@ export interface SceneProps {
   /** Called once when the device cannot keep up. */
   onSlow?: () => void;
   onReady?: () => void;
-}
-
-/** Keeps something on the page over a head, or hides it out of sight. */
-function floatOver(
-  item: HTMLElement,
-  head: THREE.Object3D,
-  camera: THREE.Camera,
-  { width, height }: { width: number; height: number },
-) {
-  const at = head.getWorldPosition(new THREE.Vector3());
-  at.y += 0.26;
-  const away = at.distanceTo(camera.position);
-  at.project(camera);
-  const seen = at.z < 1 && Math.abs(at.x) < 0.92 && at.y > -0.9 && at.y < 0.98;
-  item.style.opacity = seen && away > 1 ? "1" : "0";
-  const left = ((at.x + 1) / 2) * width;
-  const top = ((1 - at.y) / 2) * height;
-  item.style.transform = `translate(${left.toFixed(1)}px, ${top.toFixed(1)}px) translate(-50%, -100%)`;
 }
 
 function Hall({

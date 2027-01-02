@@ -11,6 +11,9 @@ without a graphics card. Reduced motion gets a still 3D picture.
 `campus-3d` is the campus in 3D. `layout.ts` says where everything stands. The
 page `/campus` has every sky and level within reach.
 
+`rooms-3d` has the other rooms: a file for each of them, and the people and the
+racing car they share. `campus/room.tsx` shows a room, in 3D or drawn.
+
 `simulator` is the drivers' room in 3D, shown in their building. The page
 `/simulator` has every circuit within reach.
 

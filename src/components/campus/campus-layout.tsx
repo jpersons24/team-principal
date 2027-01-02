@@ -5,12 +5,11 @@ import { CALENDAR_2026 } from "@/data/tracks";
 import { formatMoney } from "@/game/money";
 import type { Rating } from "@/sim/types";
 import styles from "../game.module.css";
-import { DriverRoom } from "../simulator/driver-room";
 import { BUILDINGS, buildingById, type BuildingId } from "./buildings";
 import { CampusView } from "../campus-3d/campus-view";
 import { Backdrop, type Sky } from "./backdrop";
 import { DockIcon } from "./dock-icon";
-import { RoomView } from "./rooms";
+import { Room } from "./room";
 import { useBuilding } from "./use-building";
 
 export interface DockItem {
@@ -73,7 +72,7 @@ export function CampusLayout({
   levels?: Partial<Record<BuildingId, number>>;
   /** How the people in each building feel. */
   moods?: Partial<Record<BuildingId, Rating[]>>;
-  /** The next circuit, which the drivers practice in the simulator. */
+  /** The next circuit, which some of the rooms show. */
   trackId?: string;
   /** Something rarely needed, kept out of the way at the bottom left. */
   corner?: ReactNode;
@@ -167,11 +166,12 @@ export function CampusLayout({
       </div>
       {current && (
         <div key={`${current}-room`} className={styles.inside}>
-          {current === "drivers" ? (
-            <DriverRoom trackId={trackId} moods={moods?.drivers} />
-          ) : (
-            <RoomView id={current} moods={moods?.[current]} />
-          )}
+          <Room
+            id={current}
+            trackId={trackId}
+            sky={sky}
+            moods={moods?.[current]}
+          />
         </div>
       )}
 
