@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { seasonWrap } from "@/game/season-wrap";
 import type { SaveGame } from "@/sim/types";
+import { Backdrop } from "../campus/backdrop";
 import game from "../game.module.css";
 import styles from "./season-wrap.module.css";
 
@@ -58,6 +59,7 @@ export function SeasonWrap({
   if (rolling) {
     return (
       <main className={styles.screen}>
+        <Backdrop sky="night" />
         <div className={styles.frame}>
           <div
             className={styles.roll}
@@ -82,6 +84,7 @@ export function SeasonWrap({
   }
   return (
     <main className={styles.still}>
+      <Backdrop sky="night" />
       <div className={styles.end}>
         <h1 ref={end} tabIndex={-1}>
           The End

@@ -1,0 +1,183 @@
+/* Pictures in the building pages */
+
+.balance {
+  margin-top: 1.25rem;
+}
+
+.balance > div {
+  display: flex;
+  gap: 4px;
+  height: 7rem;
+}
+
+.balance > div > span {
+  position: relative;
+  flex: 1;
+  background: #ffffff08;
+}
+
+.balance > div > span > span {
+  position: absolute;
+  right: 0;
+  left: 0;
+  min-height: 2px;
+  background: linear-gradient(var(--light), #6d93b0);
+}
+
+.balance > div > [data-last] > span {
+  background: var(--accent);
+}
+
+.balance [data-debt] {
+  background: var(--warning);
+}
+
+.balance figcaption {
+  margin-top: 0.5rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.blueprint {
+  display: block;
+  width: 100%;
+  margin-top: 1.5rem;
+  padding: 1.25rem;
+  border-radius: var(--radius);
+  background:
+    linear-gradient(#ffffff0a 1px, transparent 1px) 0 0 / 24px 24px,
+    linear-gradient(90deg, #ffffff0a 1px, transparent 1px) 0 0 / 24px 24px,
+    linear-gradient(150deg, #173a57, #0f2133);
+}
+
+.blueprintBody {
+  fill: #0e2031;
+  stroke: #7fb0d2;
+  stroke-width: 2;
+}
+
+.area {
+  fill: #2b5776;
+  stroke: #a9d2ef;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+}
+
+.area[data-state="better"] {
+  fill: #2f8f58;
+  stroke: #b8f5cb;
+}
+
+.area[data-state="failed"] {
+  fill: #80621a;
+  stroke: #ffdf94;
+}
+
+.area[data-state="building"] {
+  fill: var(--accent);
+  stroke: #ffd5c2;
+  animation: working 1.8s ease-in-out infinite;
+}
+
+@keyframes working {
+  50% {
+    fill: #8f3311;
+  }
+}
+
+.cockpit {
+  fill: #08121c;
+  stroke: #a9d2ef;
+  stroke-width: 1.8;
+}
+
+.blueprint text {
+  fill: #bfdcf0;
+  font-size: 13px;
+  font-weight: 600;
+  text-anchor: middle;
+}
+
+.blueprint [data-state="building"]:is(text) {
+  fill: #ffb294;
+}
+
+.blueprint [data-state="better"]:is(text) {
+  fill: #a5efbb;
+}
+
+.blueprint [data-state="failed"]:is(text) {
+  fill: #ffdf94;
+}
+
+.ring {
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+}
+
+.ring circle {
+  fill: none;
+  stroke: var(--groove);
+  stroke-width: 7;
+}
+
+.ring circle + circle {
+  stroke: var(--light);
+}
+
+.ring [data-grade="high"] {
+  stroke: var(--good);
+}
+
+.ring [data-grade="low"] {
+  stroke: var(--warning);
+}
+
+/* The result of a season, over its summary */
+
+.seasonArt {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: end;
+  gap: 0.25rem 1rem;
+  margin: -1.5rem -1.5rem 1.25rem;
+  padding: 1.5rem 1.5rem 1.1rem;
+  border-radius: 12px 12px 0 0;
+  background: linear-gradient(150deg, #ff6a2f, #c93a08 75%);
+  color: #1d0700;
+}
+
+.seasonArt strong {
+  font-size: 5rem;
+  font-weight: 800;
+  font-stretch: 125%;
+  letter-spacing: -0.04em;
+  line-height: 0.85;
+}
+
+.seasonArt span {
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+@media (max-width: 40rem) {
+  .blueprint {
+    padding: 0.6rem;
+  }
+
+  .blueprint text {
+    font-size: 19px;
+  }
+
+  /* Too close to its neighbors at this size. */
+  .blueprint text:nth-of-type(4n) {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .area[data-state="building"] {
+    animation: none;
+  }
+}

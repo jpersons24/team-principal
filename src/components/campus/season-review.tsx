@@ -8,7 +8,18 @@ import type { SaveGame } from "@/sim/types";
 import styles from "../game.module.css";
 import { signed as signedMoney } from "../money-lines";
 import { ordinal } from "../ordinal";
+import panels from "./panels.module.css";
 import { signed } from "../rating-changes";
+
+/** The place in the championship, large. The summary says it in words. */
+export function SeasonArt({ place, teams }: { place: number; teams: number }) {
+  return (
+    <div className={panels.seasonArt} aria-hidden>
+      <strong>{ordinal(place)}</strong>
+      <span>of {teams} teams</span>
+    </div>
+  );
+}
 
 /** How the season went, and the way to the next one. */
 export function SeasonReview({

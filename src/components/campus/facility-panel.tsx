@@ -17,6 +17,7 @@ import { formatMoney } from "@/game/money";
 import { racesFunded } from "@/game/opening";
 import { racesToGo } from "@/game/settle";
 import type { FacilityId, SaveGame } from "@/sim/types";
+import { LevelDots } from "../ui/pieces";
 import styles from "../game.module.css";
 
 export const races = (count: number) =>
@@ -98,7 +99,8 @@ export function FacilityPanel({
       <header>
         <h3>{name}</h3>
         <span>
-          Level {level} of {HIGHEST_LEVEL}
+          Level {level} of {HIGHEST_LEVEL}{" "}
+          <LevelDots level={level} of={HIGHEST_LEVEL} />
         </span>
       </header>
       <ol>

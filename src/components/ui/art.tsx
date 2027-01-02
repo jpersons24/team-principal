@@ -235,11 +235,10 @@ export function SponsorMark({
     <svg
       viewBox="0 0 120 112"
       className={`${styles.art} ${styles.fill} ${className ?? ""}`}
-      preserveAspectRatio="xMidYMid slice"
       aria-hidden
     >
-      <rect x="-120" y="-120" width="360" height="360" fill={ground} />
-      <path d="M-120 240L240 -120V240z" fill="#000" opacity=".14" />
+      <rect x="-400" y="-400" width="920" height="920" fill={ground} />
+      <path d="M-400 520L520 -400V520z" fill="#000" opacity=".14" />
       <g fill={ink}>{pick(MARKS, seed, 11)}</g>
     </svg>
   );

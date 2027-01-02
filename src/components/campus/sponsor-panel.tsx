@@ -11,6 +11,7 @@ import {
 } from "@/game/sponsors";
 import type { SaveGame, SponsorContract } from "@/sim/types";
 import { SponsorMark } from "../ui/art";
+import { Card, Meter, ProfileCard } from "../ui/pieces";
 import styles from "../game.module.css";
 import { OptionCard } from "../opening/option-card";
 import { describeBonus, describeTarget, SponsorTerms } from "../opening/steps";
@@ -57,24 +58,24 @@ function Appeal({ save }: { save: SaveGame }) {
   }
   rows.push(["Pay from new sponsors", percent(pay - 1)]);
   return (
-    <section className={styles.rows}>
-      <h3>What sponsors think of you</h3>
-      <dl className={styles.summary}>
-        {rows.map(([label, value]) => (
-          <div key={label}>
-            <dt>{label}</dt>
-            <dd>{value}</dd>
-          </div>
-        ))}
-      </dl>
-    </section>
+    <div className={styles.rows}>
+      <Card title="What sponsors think of you">
+        <dl className={styles.summary}>
+          {rows.map(([label, value]) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+        </dl>
+      </Card>
+    </div>
   );
 }
 
 function Contract({ contract }: { contract: SponsorContract }) {
   const { renewalCondition, targetHits, racesLeft, next, slot } = contract;
   const rows: [string, string][] = [
-    ["Place", slot === "primary" ? "Primary sponsor" : "Secondary sponsor"],
     ["Pays", `${formatMoney(contract.payPerRace)} a race`],
     ["Bonus", describeBonus(contract.bonus)],
     ["Races left", `${racesLeft} of ${contract.lengthInRaces}`],
@@ -94,17 +95,23 @@ function Contract({ contract }: { contract: SponsorContract }) {
     ]);
   }
   return (
-    <section className={styles.rows}>
-      <h3>{contract.sponsor}</h3>
-      <dl className={styles.summary}>
-        {rows.map(([label, value]) => (
-          <div key={label}>
-            <dt>{label}</dt>
-            <dd>{value}</dd>
-          </div>
-        ))}
-      </dl>
-    </section>
+    <div className={styles.rows}>
+      <ProfileCard
+        art={<SponsorMark name={contract.sponsor} />}
+        title={contract.sponsor}
+        role={slot === "primary" ? "Primary sponsor" : "Secondary sponsor"}
+      >
+        <Meter share={1 - racesLeft / contract.lengthInRaces} />
+        <dl className={styles.summary}>
+          {rows.map(([label, value]) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+        </dl>
+      </ProfileCard>
+    </div>
   );
 }
 

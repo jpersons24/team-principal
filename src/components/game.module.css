@@ -181,7 +181,7 @@
   display: flex;
   flex-direction: column;
   min-height: 100dvh;
-  padding-block: var(--bar) var(--dock);
+  padding-top: calc(var(--bar) + var(--dock));
   /* The panel slides in from the side; keep that from widening the page. */
   overflow-x: clip;
 }
@@ -269,7 +269,7 @@
 
 .stage {
   position: fixed;
-  inset: calc(var(--bar) + 0.5rem) min(27rem, 34vw) calc(var(--dock) + 0.5rem) 0;
+  inset: calc(var(--bar) + var(--dock) + 0.5rem) min(27rem, 34vw) 0.5rem 0;
   z-index: 0;
   transition: opacity 260ms 160ms;
 }
@@ -283,8 +283,8 @@
 /* The room, once the camera has reached the building. */
 .inside {
   position: fixed;
-  inset: calc(var(--bar) + 1rem) calc(var(--panel) + 1rem)
-    calc(var(--dock) + 1rem) 1rem;
+  inset: calc(var(--bar) + var(--dock) + 1rem) calc(var(--panel) + 1rem) 1rem
+    1rem;
   z-index: 0;
   animation: enter 520ms 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
@@ -474,7 +474,7 @@
 
 .corner {
   position: fixed;
-  bottom: calc(var(--dock) + 1rem);
+  bottom: 1.25rem;
   left: clamp(1rem, 2.5vw, 2.25rem);
   z-index: 1;
 }
@@ -511,7 +511,7 @@
   flex: 1;
   margin-left: auto;
   padding: 1.5rem clamp(1.25rem, 3vw, 3rem) 3rem;
-  background: #0d1117f7;
+  background: #0d1117;
   box-shadow: -20px 0 50px #0007;
   animation: arrive 420ms cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -523,35 +523,78 @@
   }
 }
 
+/* Stays in reach while the page scrolls under it. */
+.panelTop {
+  position: sticky;
+  top: calc(var(--bar) + var(--dock));
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  margin: -1.5rem calc(-1 * clamp(1.25rem, 3vw, 3rem)) 0.75rem;
+  padding: 1rem clamp(1.25rem, 3vw, 3rem) 0.9rem;
+  background: linear-gradient(#0d1117 82%, transparent);
+}
+
 .back {
-  display: inline-block;
-  margin-bottom: 1.5rem;
-  color: var(--muted);
-  text-decoration-color: var(--line-strong);
-  text-underline-offset: 0.25em;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 3.25rem;
+  height: 2.75rem;
+  border-radius: 8px;
+  background: linear-gradient(#3d4a5a, #2b3541);
+  box-shadow:
+    inset 0 1px #ffffff2e,
+    0 3px #05070a;
+  color: var(--text);
+  transition:
+    transform 90ms,
+    box-shadow 90ms;
+}
+
+.back svg {
+  width: 1.5rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 160ms;
 }
 
 .back:hover {
-  color: var(--text);
+  background: linear-gradient(#ff7440, #f54d12);
+  color: var(--on-accent);
+}
+
+.back:hover svg {
+  transform: translateX(-3px);
+}
+
+.back:active {
+  box-shadow: inset 0 1px #ffffff2e;
+  transform: translateY(3px);
 }
 
 .place {
-  margin-bottom: 0.25rem;
   color: var(--accent-text);
-  font-weight: 600;
+  font-size: 1.1rem;
+  font-weight: 650;
 }
 
-/* Dock: the way around the campus, always at hand along the bottom. */
+/* Dock: the way around the campus, always at hand under the money. */
 
 .dock {
   position: fixed;
-  inset: auto 0 0;
+  inset: var(--bar) 0 auto;
   z-index: 3;
   height: var(--dock);
-  padding: 0.55rem clamp(0.5rem, 1.5vw, 1.25rem)
-    max(0.55rem, env(safe-area-inset-bottom));
-  background: #090b0fe8;
-  box-shadow: 0 -1px #ffffff1a;
+  padding: 0.6rem clamp(0.5rem, 1.5vw, 1.25rem) 0.75rem;
+  background: #090b0fe0;
+  box-shadow:
+    0 1px #ffffff1a,
+    0 12px 24px #0005;
 }
 
 .dock ul {
@@ -590,7 +633,7 @@
 
 .dock a:hover {
   filter: brightness(1.25);
-  transform: translateY(-3px);
+  transform: translateY(-2px);
 }
 
 .dockIcon {
@@ -699,7 +742,11 @@
 /* Department pages */
 
 .rows {
-  margin-top: 2.25rem;
+  margin-top: 1.25rem;
+}
+
+.rows + .rows {
+  margin-top: 0.9rem;
 }
 
 .rows h3,
@@ -716,12 +763,24 @@
   margin-bottom: 1rem;
 }
 
-.summary {
-  border-top: 1px solid var(--line);
+.summary > div:last-child,
+.moneyLines > div:last-child {
+  border-bottom: 0;
 }
 
 .mood {
-  margin-top: 1.25rem;
+  margin-top: 1rem;
+}
+
+.moodHead {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 1rem;
+}
+
+.moodHead > svg {
+  width: 2.75rem;
+  height: 2.75rem;
 }
 
 .mood p {
@@ -760,6 +819,10 @@
   color: var(--muted);
 }
 
+.moraleReasons li:last-child {
+  border-bottom: 0;
+}
+
 .moraleReasons li > span:last-child {
   color: var(--text);
   font-weight: 600;
@@ -771,9 +834,16 @@
 
 .moraleChanges {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
-  gap: 1.75rem 3rem;
-  margin-top: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 1rem;
+  margin-top: 0.5rem;
+}
+
+.moraleChanges > section {
+  padding: 1rem 1.2rem;
+  border-radius: var(--radius);
+  background: var(--card);
+  box-shadow: var(--lift);
 }
 
 .moraleChanges h3 {
@@ -782,6 +852,9 @@
 }
 
 .moraleChanges p {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
   font-size: 1.3rem;
   font-weight: 650;
   font-variant-numeric: tabular-nums;
@@ -803,9 +876,9 @@
 
 .summary > div {
   display: grid;
-  grid-template-columns: minmax(8rem, 1fr) 2fr;
+  grid-template-columns: minmax(7rem, 1fr) 2fr;
   gap: 0.25rem 1rem;
-  padding-block: 0.7rem;
+  padding-block: 0.55rem;
   border-bottom: 1px solid var(--line);
 }
 
@@ -814,7 +887,6 @@
 }
 
 .moneyLines {
-  border-top: 1px solid var(--line);
   font-variant-numeric: tabular-nums;
 }
 
@@ -852,17 +924,20 @@
 
 .tabs {
   display: flex;
-  gap: 1.75rem;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  width: fit-content;
   margin-top: 1.5rem;
-  border-bottom: 1px solid var(--line);
+  padding: 0.3rem;
+  border-radius: 10px;
+  background: #05070a;
 }
 
 .tabs button {
   min-height: 2.75rem;
-  margin-bottom: -1px;
-  padding: 0;
+  padding: 0 1.15rem;
   border: 0;
-  border-bottom: 3px solid transparent;
+  border-radius: 7px;
   background: none;
   color: var(--muted);
   font-weight: 650;
@@ -874,7 +949,8 @@
 }
 
 .tabs button[aria-pressed="true"] {
-  border-color: var(--accent);
+  background: linear-gradient(#333e4c, #252e39);
+  box-shadow: inset 0 1px #ffffff24;
   color: var(--text);
 }
 
@@ -895,9 +971,16 @@
 .teamColor {
   display: inline-block;
   width: 4px;
-  height: 1em;
+  height: 1.4em;
   margin-right: 0.6rem;
-  vertical-align: -0.12em;
+  vertical-align: middle;
+}
+
+.tableArt {
+  display: inline-block;
+  width: 1.5rem;
+  margin-right: 0.6rem;
+  vertical-align: middle;
 }
 
 .schedule {
@@ -909,23 +992,52 @@
 
 .schedule li {
   display: grid;
-  grid-template-columns: 1.75rem minmax(0, 1.3fr) 4.5rem minmax(0, 1.4fr);
-  gap: 0.75rem;
-  padding: 0.65rem 0.5rem;
-  border-bottom: 1px solid var(--line);
+  grid-template-columns: 1.75rem 4rem minmax(0, 1.3fr) 4.5rem minmax(0, 1.4fr);
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0.6rem 0.9rem;
+  border-radius: 6px;
+}
+
+.schedule li:nth-child(odd) {
+  background: #ffffff08;
+}
+
+.schedule svg {
+  width: 100%;
+  height: 2.5rem;
+  overflow: visible;
+}
+
+.schedule polygon {
+  fill: none;
+  stroke: #7d93a6;
+  stroke-width: 44;
+  stroke-linejoin: round;
+}
+
+.schedule [data-next] polygon {
+  stroke: #fff4ee;
 }
 
 .schedule li > :first-child {
   color: var(--muted);
 }
 
-.schedule [data-next] {
-  background: #ff5a1f26;
+.schedule li[data-next] {
+  background: linear-gradient(90deg, #8f3311, #4a2012);
 }
 
 .schedule [data-next] > :last-child {
-  color: var(--accent-text);
-  font-weight: 650;
+  font-weight: 700;
+}
+
+.schedule [data-next] :is(.scheduleNote, :first-child) {
+  color: #ffd5c2;
+}
+
+.whole {
+  white-space: nowrap;
 }
 
 .scheduleNote {
@@ -976,7 +1088,17 @@
 /* Facilities */
 
 .facility {
-  margin-top: 2.5rem;
+  margin-top: 1.75rem;
+}
+
+.headArt {
+  flex: none;
+  align-self: center;
+  width: 3rem;
+}
+
+.facility header .headArt + h3 {
+  flex: 1;
 }
 
 .facility header,
@@ -1000,28 +1122,32 @@
 }
 
 .facility ol {
-  margin-top: 0.75rem;
+  display: grid;
+  gap: 0.6rem;
+  margin-top: 0.9rem;
   padding: 0;
-  border-top: 1px solid var(--line);
   list-style: none;
   font-variant-numeric: tabular-nums;
 }
 
 .facility li {
-  padding: 0.8rem 0 0.8rem 1rem;
-  border-bottom: 1px solid var(--line);
-  border-left: 4px solid #333d4a;
+  padding: 1rem 1.2rem 1.1rem;
+  border-radius: var(--radius);
+  background: var(--card);
+  box-shadow: var(--lift);
 }
 
-.facility li:is([data-state="past"], [data-state="now"]) {
-  border-left-color: var(--light);
+.facility li[data-state="now"] {
+  background: linear-gradient(#25384a, #1a2735);
 }
 
 .facility li:is([data-state="next"], [data-state="building"]) {
-  border-left-color: var(--accent);
+  background: linear-gradient(#37251f, #241a18);
 }
 
 .facility li:is([data-state="past"], [data-state="later"]) {
+  background: #ffffff0a;
+  box-shadow: none;
   color: var(--muted);
 }
 
@@ -1030,7 +1156,7 @@
 }
 
 .facility [data-state="next"] {
-  padding-block: 1rem 1.25rem;
+  padding-bottom: 1.35rem;
 }
 
 .facility .primary {
@@ -1076,8 +1202,9 @@
 .progress span {
   flex: 1;
   max-width: 4rem;
-  height: 6px;
-  background: #333d4a;
+  height: 0.55rem;
+  background: var(--groove);
+  transform: skewX(-18deg);
 }
 
 .progress [data-on] {
@@ -1087,9 +1214,13 @@
 .program {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 0.5rem 1rem;
-  margin-top: 0.3rem;
+  margin-top: 0.5rem;
+}
+
+.program > :is(div, p) {
+  flex: 1;
+  min-width: 0;
 }
 
 .program p {
@@ -1107,25 +1238,28 @@
 
 .program button {
   flex: none;
-  min-width: 6rem;
+  min-width: 6.5rem;
   min-height: 2.75rem;
   padding: 0 1rem;
-  border: 1px solid var(--accent);
-  border-radius: 3px;
-  background: none;
+  border: 0;
+  border-radius: 6px;
+  background: linear-gradient(#3d4a5a, #2b3541);
+  box-shadow:
+    inset 0 1px #ffffff2e,
+    0 3px #10151b;
   color: var(--text);
-  font-weight: 650;
+  font-weight: 680;
   cursor: pointer;
 }
 
 .program button:hover {
-  background: var(--accent);
+  background: linear-gradient(#ff7440, #f54d12);
   color: var(--on-accent);
 }
 
 .program button:disabled {
-  border-color: var(--line);
-  background: none;
+  background: #ffffff0d;
+  box-shadow: none;
   color: var(--muted);
   cursor: not-allowed;
 }
@@ -1174,6 +1308,17 @@
   box-shadow:
     var(--lift),
     0 0 0 2px var(--accent);
+}
+
+/* Whoever was just signed gives a small nod. */
+.option:has(input:checked) > span:first-child > svg {
+  animation: nod 420ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes nod {
+  from {
+    transform: scale(0.8) rotate(-8deg);
+  }
 }
 
 .option:has(input:focus-visible) {
@@ -1349,10 +1494,26 @@
   margin-top: 2rem;
 }
 
+/* Keeps what has the focus clear of the bars at the top and bottom. */
+.panel :is(a, button, input) {
+  scroll-margin-block: 15rem 2rem;
+}
+
+/* Long names take a second line before they are cut off. */
+@media (max-width: 78rem) {
+  .dockTitle {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-height: 1.2;
+    white-space: normal;
+  }
+}
+
 /* Tablets and phones: the campus sits above the words instead of behind them. */
 @media (max-width: 56rem) {
   .shell {
-    --dock: calc(4.25rem + env(safe-area-inset-bottom));
+    --dock: 4.5rem;
   }
 
   .stage,
@@ -1440,6 +1601,21 @@
 }
 
 @media (max-width: 40rem) {
+  .raceArt svg {
+    height: 8rem;
+  }
+
+  .tabs {
+    flex-wrap: nowrap;
+    width: auto;
+  }
+
+  .tabs button {
+    flex: 1 1 auto;
+    padding: 0 0.3rem;
+    font-size: 0.9375rem;
+  }
+
   .shell {
     --bar: 6rem;
   }
@@ -1472,11 +1648,11 @@
   }
 
   .schedule li {
-    grid-template-columns: 1.4rem minmax(0, 1fr) auto;
+    grid-template-columns: 1.4rem 2.75rem minmax(0, 1fr) auto;
   }
 
   .schedule li > :last-child {
-    grid-column: 2 / -1;
+    grid-column: 3 / -1;
   }
 
   .schedule li > :last-child:empty {
@@ -1488,7 +1664,8 @@
   .panel,
   .inside,
   .bar dd,
-  .raceArtCar {
+  .raceArtCar,
+  .option:has(input:checked) > span:first-child > svg {
     animation: none;
   }
 
@@ -1496,6 +1673,8 @@
   .meter span,
   .primary,
   .option,
+  .back,
+  .back svg,
   .dock a {
     transition: none;
   }
