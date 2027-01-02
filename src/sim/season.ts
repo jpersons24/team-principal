@@ -1,6 +1,7 @@
-import type { RaceReport } from "./race-types.ts";
+import type { RaceReport, RaceSetup } from "./race-types.ts";
 import { simulateRace } from "./race.ts";
 import { gaussian, rngFor } from "./rng.ts";
+import { tuning } from "./tuning.ts";
 import type { Driver, RaceEntry, Team, Track } from "./types.ts";
 
 export interface SeasonSetup {
@@ -9,6 +10,8 @@ export interface SeasonSetup {
   drivers: Driver[];
   calendar: Track[];
   playerTeamId?: string;
+  /** Runs each race, for a team that does not just follow the advice. */
+  runRace?: (setup: RaceSetup) => RaceReport;
 }
 
 export interface Standing {
@@ -66,7 +69,11 @@ export function developRivals(
     if (team.id === playerTeamId) return team;
     const rng = rngFor(seed, 101, round, index);
     const improve = (rating: number) =>
-      Math.min(99, rating + Math.max(0, 0.12 + gaussian(rng) * 0.25));
+      Math.min(
+        99,
+        rating +
+          Math.max(0, tuning.rivalGain + gaussian(rng) * tuning.rivalSpread),
+      );
     const { aero, engine, reliability } = team.car;
     return {
       ...team,
@@ -105,9 +112,10 @@ export function standings(
 export function simulateSeason(setup: SeasonSetup): SeasonReport {
   let { teams } = setup;
   const player = teams.find((team) => team.id === setup.playerTeamId);
+  const runRace = setup.runRace ?? simulateRace;
   const races = setup.calendar.map((track, i) => {
     if (i > 0) teams = developRivals(teams, setup.seed, i, setup.playerTeamId);
-    return simulateRace({
+    return runRace({
       seed: raceSeed(setup.seed, i + 1),
       track,
       entries: createEntries(teams, setup.drivers),

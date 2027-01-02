@@ -1,3 +1,4 @@
+import { tuning } from "./tuning.ts";
 import type { Driver, RaceEntry, Track } from "./types.ts";
 
 export const isLow = (morale: number) => morale < 40;
@@ -15,8 +16,8 @@ export function paceDeficit(
   const morale = entry.morale >= 70 ? -0.04 : isLow(entry.morale) ? 0.12 : 0;
   return (
     (track.baseLap / 90) *
-      ((100 - car) * 0.045 +
-        (100 - entry.driver.ratings.pace) * 0.022 +
+      ((100 - car) * tuning.carPace +
+        (100 - entry.driver.ratings.pace) * tuning.driverPace +
         (100 - entry.raceEngineer) * 0.003) +
     (100 - entry.driver.ratings.wetWeather) * 0.04 * wetness +
     morale
@@ -38,4 +39,4 @@ export const passChance = (
 
 /** The chance that a failed attempt to pass ends in contact. */
 export const contactChance = (racecraft: number): number =>
-  0.002 + (100 - racecraft) * 0.0001;
+  (0.002 + (100 - racecraft) * 0.0001) * tuning.contact;

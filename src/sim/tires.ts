@@ -1,3 +1,4 @@
+import { tuning } from "./tuning.ts";
 import type { Compound, DryCompound, Pace, RaceEntry, Track } from "./types.ts";
 
 export const DRY_COMPOUNDS: DryCompound[] = ["soft", "medium", "hard"];
@@ -8,26 +9,40 @@ export const ALL_COMPOUNDS: Compound[] = [
 ];
 
 /** Distance until a tire is worn out, at an average track and hold pace. */
-const LIFE_KM: Record<Compound, number> = {
-  soft: 105,
-  medium: 165,
-  hard: 240,
-  intermediate: 170,
-  wet: 190,
+const lifeKm = (compound: Compound): number => {
+  switch (compound) {
+    case "soft":
+      return tuning.softLife;
+    case "medium":
+      return tuning.mediumLife;
+    case "hard":
+      return tuning.hardLife;
+    case "intermediate":
+      return 170;
+    case "wet":
+      return 190;
+  }
 };
 
 /** Seconds per lap slower than a fresh soft tire on a dry track. */
-const OFFSET: Record<DryCompound, number> = {
-  soft: 0,
-  medium: 0.45,
-  hard: 0.8,
-};
+const offset = (compound: DryCompound): number =>
+  compound === "soft"
+    ? 0
+    : compound === "medium"
+      ? tuning.mediumOffset
+      : tuning.hardOffset;
 
-const PACE_WEAR: Record<Pace, number> = {
-  push: 1.3,
-  hold: 1,
-  save: 0.72,
-  defend: 1.15,
+const paceWear = (pace: Pace): number => {
+  switch (pace) {
+    case "push":
+      return tuning.pushWear;
+    case "hold":
+      return 1;
+    case "save":
+      return tuning.saveWear;
+    case "defend":
+      return 1.15;
+  }
 };
 
 export function isDry(compound: Compound): compound is DryCompound {
@@ -46,11 +61,11 @@ export function wearPerLap(
   // Wet-weather tires overheat on a drying track; slicks barely wear in rain.
   const surface = isDry(compound) ? 1 - wetness * 0.5 : wetness < 0.2 ? 2.5 : 1;
   return (
-    (track.lengthKm / LIFE_KM[compound]) *
+    (track.lengthKm / lifeKm(compound)) *
     track.tireWear *
     care *
     surface *
-    PACE_WEAR[pace]
+    paceWear(pace)
   );
 }
 
@@ -58,12 +73,14 @@ export function wearPerLap(
 export function compoundPenalty(compound: Compound, wetness: number): number {
   if (compound === "wet") return 1 + (1 - wetness) * 7;
   if (compound === "intermediate") return 1 + Math.abs(wetness - 0.45) * 6;
-  return OFFSET[compound] + wetness * 14;
+  return offset(compound) + wetness * 14;
 }
 
 /** Seconds per lap lost to wear. Past 1 the tire falls off a cliff. */
 export function wearPenalty(wear: number): number {
-  return 0.7 * wear + 1.3 * wear ** 2 + Math.max(0, wear - 1) * 8;
+  return (
+    (0.7 * wear + 1.3 * wear ** 2 + Math.max(0, wear - 1) * 8) * tuning.wearCost
+  );
 }
 
 /** Wetter than this, intermediates beat slicks. */

@@ -22,7 +22,11 @@ export function createLocalStore<T>(
     } catch {
       // Not JSON, so there is no value.
     }
-    return understand(value);
+    try {
+      return understand(value);
+    } catch {
+      return null;
+    }
   }
 
   function read(): T | null {
