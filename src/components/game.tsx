@@ -13,12 +13,19 @@ import {
   type Opening,
 } from "@/game/opening";
 import { nextRace } from "@/game/race-day";
+import { NEWER_SAVE, type SaveProblem } from "@/game/save-upgrades";
 import { settleRace } from "@/game/settle";
 import { signSponsor } from "@/game/sponsors";
 import { chooseForWinter, startNextSeason, startWinter } from "@/game/winter";
 import { startTraining } from "@/game/training";
 import type { RaceReport } from "@/sim/race-types";
-import type { CarPart, FacilityId, SaveGame, TrainedRating } from "@/sim/types";
+import type {
+  CarPart,
+  FacilityId,
+  RaceRecord,
+  SaveGame,
+  TrainedRating,
+} from "@/sim/types";
 import { SeasonCampus } from "./campus/season-campus";
 import { leaveBuilding, useAtRace } from "./campus/use-building";
 import styles from "./game.module.css";
@@ -37,6 +44,19 @@ function restart(): void {
   saveOpening(null);
 }
 
+/**
+ * The save to play on with. None if what is stored cannot be read, so that
+ * nothing is written on top of it.
+ */
+function current(
+  stored: SaveGame | SaveProblem | null,
+  opening: Opening,
+  start: SaveGame | null,
+): SaveGame | null {
+  if (typeof stored === "string") return null;
+  return stored?.seed === opening.seed ? stored : start;
+}
+
 function Season({ opening }: { opening: Opening }) {
   const stored = useSave();
   const start = useMemo(
@@ -46,25 +66,26 @@ function Season({ opening }: { opening: Opening }) {
         : null,
     [opening],
   );
-  const save = stored?.seed === opening.seed ? stored : start;
+  const problem = typeof stored === "string" ? stored : null;
+  const save = current(stored ?? null, opening, start);
   const setup = useMemo(() => save && nextRace(save), [save]);
   const atRace = useAtRace();
   // Kept here so a trip back to the campus does not end the race.
   const [store, setStore] = useState<RaceStore | null>(null);
   const finish = useCallback(
-    (round: number, report: RaceReport) => {
+    (round: number, report: RaceReport, record: RaceRecord) => {
       // Read again, as another tab may have finished this race already.
-      const latest = readSave();
-      const now = latest?.seed === opening.seed ? latest : start;
-      if (now?.racesCompleted === round - 1) writeSave(settleRace(now, report));
+      const now = current(readSave(), opening, start);
+      if (now?.racesCompleted === round - 1) {
+        writeSave(settleRace(now, report, record));
+      }
     },
     [opening, start],
   );
 
   const spend = (change: (save: SaveGame) => SaveGame) => {
     // Read again, so two tabs cannot spend the same points.
-    const latest = readSave();
-    const now = latest?.seed === opening.seed ? latest : start;
+    const now = current(readSave(), opening, start);
     if (now) writeSave(change(now));
   };
   const upgrade = (id: FacilityId) => spend((now) => startUpgrade(now, id));
@@ -80,9 +101,19 @@ function Season({ opening }: { opening: Opening }) {
       <main className={styles.title}>
         <h1>{opening.teamName}</h1>
         <p className={styles.lead}>
-          This team was saved by an older version of the game and can no longer
-          be loaded.
+          {problem === NEWER_SAVE
+            ? "This team was saved by a newer version of the game. Load the page again to get that version."
+            : "This team’s save cannot be read, so it can no longer be loaded."}
         </p>
+        {problem === NEWER_SAVE && (
+          <button
+            type="button"
+            className={styles.primary}
+            onClick={() => location.reload()}
+          >
+            Load again
+          </button>
+        )}
         <RestartButton onRestart={restart} />
       </main>
     );

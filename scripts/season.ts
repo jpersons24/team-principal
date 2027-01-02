@@ -2,22 +2,49 @@ import { parseArgs } from "node:util";
 import { DRIVER_POOL, RACE_DRIVERS } from "../src/data/drivers.ts";
 import { RIVAL_TEAMS, SAMPLE_PLAYER_TEAM } from "../src/data/teams.ts";
 import { CALENDAR_2026 } from "../src/data/tracks.ts";
+import {
+  gameStats,
+  playGame,
+  POLICIES,
+  POLICY_NAMES,
+  type PolicyName,
+} from "../src/game/autoplay.ts";
 import type { RaceReport } from "../src/sim/race-types.ts";
 import { simulateSeason, standings } from "../src/sim/season.ts";
 
-const { values } = parseArgs({
-  options: {
-    seed: { type: "string", default: "2026" },
-    race: { type: "string" },
-    stats: { type: "string" },
-  },
-});
+function fail(message: string): never {
+  console.error(message);
+  process.exit(1);
+}
 
-function wholeNumber(name: string, text: string, max = 2 ** 32 - 1): number {
+function readOptions() {
+  try {
+    return parseArgs({
+      options: {
+        seed: { type: "string", default: "2026" },
+        race: { type: "string" },
+        stats: { type: "string" },
+        manage: { type: "string" },
+        seasons: { type: "string" },
+        games: { type: "string" },
+      },
+    }).values;
+  } catch (error) {
+    return fail((error as Error).message);
+  }
+}
+
+const values = readOptions();
+
+function wholeNumber(
+  name: string,
+  text: string,
+  max = 2 ** 32 - 1,
+  min = 0,
+): number {
   const value = Number(text);
-  if (!Number.isInteger(value) || value < 0 || value > max) {
-    console.error(`--${name} must be a whole number from 0 to ${max}.`);
-    process.exit(1);
+  if (!Number.isInteger(value) || value < min || value > max) {
+    fail(`--${name} must be a whole number from ${min} to ${max}.`);
   }
   return value;
 }
@@ -122,7 +149,81 @@ function printStats(seasons: number): void {
   printStandings(races, seasons);
 }
 
-if (values.stats !== undefined) {
+const millions = (dollars: number) => Number((dollars / 1_000_000).toFixed(1));
+const percent = (share: number) => `${Math.round(share * 100)}%`;
+
+/** Plays the same games with each policy, and compares how they went. */
+function printManaged(names: PolicyName[], games: number, seasons: number) {
+  const rows = names.flatMap((name) =>
+    gameStats(
+      Array.from({ length: games }, (_, i) =>
+        playGame(seed + i, POLICIES[name], seasons),
+      ),
+    ).map((stats) => ({ name, ...stats })),
+  );
+  console.log(
+    `Games for each policy: ${games}. Seasons in each game: ${seasons}. Money in millions.`,
+  );
+  console.table(
+    rows.map((r) => ({
+      policy: r.name,
+      season: r.season,
+      games: r.games,
+      place: Number(r.place.toFixed(1)),
+      points: Math.round(r.points),
+      money: millions(r.balance.median),
+      low: millions(r.balance.low),
+      high: millions(r.balance.high),
+      "in debt": percent(r.inDebt),
+      "league support": percent(r.supported),
+      reputation: Math.round(r.reputation),
+      "car at start": Number(r.carAtStart.toFixed(1)),
+      "car at end": Number(r.carAtEnd.toFixed(1)),
+    })),
+  );
+  console.log(
+    "Place, points, reputation and car are averages, and money is the median after the last race. Car is in rating points above the average rival.",
+  );
+  console.log("\nWhere the money came from and went, on average");
+  console.table(
+    rows.map(({ name, season, flows }) => ({
+      policy: name,
+      season,
+      sponsors: millions(flows.sponsors),
+      prizes: millions(flows.prizes),
+      "line-up": millions(flows.lineUp),
+      parts: millions(flows.parts),
+      facilities: millions(flows.facilities),
+      training: millions(flows.training),
+      races: millions(flows.races),
+      "payout after": millions(flows.payout),
+      "support after": millions(flows.support),
+    })),
+  );
+}
+
+function manage(policy: string): void {
+  if (values.race !== undefined || values.stats !== undefined) {
+    fail("--manage does not go together with --race or --stats.");
+  }
+  const names = POLICY_NAMES.filter((n) => policy === "all" || policy === n);
+  if (names.length === 0) {
+    fail(`--manage must be ${POLICY_NAMES.join(", ")} or all.`);
+  }
+  const games = wholeNumber("games", values.games ?? "10", 1000, 1);
+  const seasons = wholeNumber("seasons", values.seasons ?? "3", 50, 1);
+  try {
+    printManaged(names, games, seasons);
+  } catch (error) {
+    fail((error as Error).message);
+  }
+}
+
+if (values.manage !== undefined) {
+  manage(values.manage);
+} else if (values.seasons !== undefined || values.games !== undefined) {
+  fail("--seasons and --games only work with --manage.");
+} else if (values.stats !== undefined) {
   printStats(Math.max(1, wholeNumber("stats", values.stats, 1000)));
 } else {
   const { races } = runSeason(seed);

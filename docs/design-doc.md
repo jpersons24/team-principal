@@ -460,6 +460,8 @@ The game is a Next.js app on Vercel, with Supabase for login and saves, so the p
 - **Security:** row level security on every table, so a player can only reach their own data
 - **Saving:** the game saves after every race and every decision between races; a race in progress restarts if the player changes device
 - **Conflicts:** each save has a version number, so an old tab cannot overwrite newer progress
+- **Older saves:** each save has a schema number, and one upgrade step for each change of its shape. A save from a newer version of the game is left alone
+- **Race records:** a save keeps the seed, the ratings at the start, the plans and the player's orders for each race of the season. That is enough to run the race again and see every lap, for as long as the simulation's rules stay the same. The saved results always count
 
 ### Cost and limits
 
@@ -548,7 +550,7 @@ The work runs in nine phases, from an empty project to the live site. Each phase
 - [ ] Refine the campus artwork and animations
 - [ ] Balance money, difficulty and incident rates over many simulated seasons
 - [ ] Test on laptop, tablet and phone
-- [ ] Add automated tests that play from team creation through the first race
+- [x] Add automated tests that play from team creation through the first race
 - [ ] Add save download and restore as a backup
 
 **Done when:** a full season plays through with no serious bugs.

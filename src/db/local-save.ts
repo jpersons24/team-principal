@@ -1,28 +1,21 @@
 "use client";
 
-import { addParts } from "../game/car-parts.ts";
-import { addDriverForm } from "../game/driver-form.ts";
-import { addFacilities } from "../game/facilities.ts";
-import { addTraining } from "../game/training.ts";
-import { addSeasons } from "../game/winter.ts";
+import { upgradeSave, type SaveProblem } from "../game/save-upgrades.ts";
 import type { SaveGame } from "../sim/types.ts";
 import { createLocalStore } from "./local-store.ts";
 
-/** The season as kept in this browser, from the first finished race on. */
-const store = createLocalStore<SaveGame>(
+/**
+ * The season as kept in this browser, from the first finished race on. The
+ * first version of the game cannot read later saves, and would start over and
+ * write on top of them. So it keeps its own copy, which is only read until there
+ * is a newer one.
+ */
+const store = createLocalStore<SaveGame | SaveProblem>(
+  "team-principal:save",
+  upgradeSave,
   "team-principal:save:v1",
-  (save) =>
-    save.schema === 1 &&
-    Number.isInteger(save.seed) &&
-    Number.isFinite(save.balance) &&
-    Array.isArray(save.sponsors) &&
-    Array.isArray(save.teams) &&
-    Array.isArray(save.races) &&
-    save.races.length === save.racesCompleted,
-  (save) =>
-    addParts(addSeasons(addTraining(addDriverForm(addFacilities(save))))),
 );
 
 export const readSave = store.read;
-export const writeSave = store.write;
+export const writeSave = (save: SaveGame | null) => store.write(save);
 export const useSave = store.useValue;

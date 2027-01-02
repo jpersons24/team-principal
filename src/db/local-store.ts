@@ -3,9 +3,10 @@ import { useSyncExternalStore } from "react";
 /** One value kept in this browser, shared by every tab. */
 export function createLocalStore<T>(
   key: string,
-  isValid: (value: T) => boolean,
-  /** Adds what a value from an older version of the game lacks. */
-  upgrade: (value: T) => T = (value) => value,
+  /** Makes sense of what is stored, which is undefined if it is not JSON. */
+  understand: (value: unknown) => T | null,
+  /** Where an older version of the game kept it. Read if there is nothing new. */
+  oldKey?: string,
 ) {
   const listeners = new Set<() => void>();
   let cachedText: string | null = null;
@@ -15,18 +16,20 @@ export function createLocalStore<T>(
 
   function parse(text: string | null): T | null {
     if (!text) return null;
+    let value: unknown;
     try {
-      const value = JSON.parse(text) as T;
-      return isValid(value) ? upgrade(value) : null;
+      value = JSON.parse(text);
     } catch {
-      return null;
+      // Not JSON, so there is no value.
     }
+    return understand(value);
   }
 
   function read(): T | null {
     let text = memoryText;
     try {
       text = memoryText ?? localStorage.getItem(key);
+      if (text === null && oldKey) text = localStorage.getItem(oldKey);
     } catch {
       // Storage is blocked; the copy in memory still works.
     }
@@ -41,7 +44,10 @@ export function createLocalStore<T>(
     memoryText = value && JSON.stringify(value);
     try {
       if (memoryText) localStorage.setItem(key, memoryText);
-      else localStorage.removeItem(key);
+      else {
+        localStorage.removeItem(key);
+        if (oldKey) localStorage.removeItem(oldKey);
+      }
       // The browser has it now, so another tab can change or delete it.
       memoryText = null;
     } catch {
