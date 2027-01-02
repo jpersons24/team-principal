@@ -35,6 +35,7 @@ import { WinterChecklist } from "./opening/winter-checklist";
 import { TeamNameForm } from "./opening/team-name-form";
 import { RaceDay } from "./race/race-day";
 import type { RaceStore } from "./race/race-store";
+import { SeasonWrap } from "./wrap/season-wrap";
 
 const newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
 
@@ -118,6 +119,7 @@ function Season({ opening }: { opening: Opening }) {
       </main>
     );
   }
+  if (save.ended) return <SeasonWrap save={save} onRestart={restart} />;
   if (atRace && (store || setup)) {
     return (
       <RaceDay

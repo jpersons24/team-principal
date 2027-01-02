@@ -10,6 +10,7 @@ import { ordinal } from "../ordinal";
 import { RatingChanges } from "../rating-changes";
 import { effect, races } from "./facility-panel";
 import { partName, partNews } from "./parts-panel";
+import { WinterWarning } from "./winter-warning";
 
 const BUILDING_OF: Record<FacilityId, string> = {
   development: "Development Building",
@@ -48,6 +49,7 @@ export function NextRace({
           </p>
         </section>
       )}
+      <WinterWarning save={save} />
       <LastRace save={save} place={place} />
       {sponsors}
       <DriverNews save={save} />

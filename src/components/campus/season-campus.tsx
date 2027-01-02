@@ -42,6 +42,7 @@ import { signed } from "../rating-changes";
 import { SponsorNews, SponsorPanel } from "./sponsor-panel";
 import { TrainingPanel } from "./training-panel";
 import { Standings } from "../standings";
+import { WinterWarning } from "./winter-warning";
 
 /** A score with a bar, and what it says about how people feel. */
 function MoodMeter({ label, score }: { label: string; score: Rating }) {
@@ -120,7 +121,7 @@ const HQ_PAGES: Record<HqPage, { tab: string; title: string; text: string }> = {
   money: {
     tab: "Money",
     title: "Money",
-    text: "After the last race, your championship place pays out. That and your savings have to cover next season.",
+    text: "After the last race, your championship place pays out. That and your savings have to cover next season. If they cannot, your team is over.",
   },
   sponsors: {
     tab: "Sponsors",
@@ -284,10 +285,11 @@ export function SeasonCampus({
       />
       {save.balance < 0 && toGo > 0 && (
         <p className={styles.debt}>
-          You are in debt. It is written off after the last race, but that costs
-          you reputation.
+          You are in debt. It comes out of your championship payout after the
+          last race.
         </p>
       )}
+      <WinterWarning save={save} />
       {last && (
         <section className={styles.rows}>
           <h3>Money from the last race</h3>

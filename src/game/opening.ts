@@ -207,7 +207,7 @@ export function createSaveGame(opening: Opening): SaveGame {
   };
 
   return {
-    schema: 2,
+    schema: 3,
     version: 1,
     seed: opening.seed,
     season: 2026,

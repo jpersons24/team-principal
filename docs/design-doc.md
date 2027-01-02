@@ -61,8 +61,10 @@ There is no last season. Each winter repeats the pre-season checklist, with what
 
 - **Letting a driver go** who still has a contract costs half their pay for each season left. For a driver who brings money, the team pays back half of it.
 - **Rivals** keep their drivers, who get older: young ones improve and veterans slip. Their cars move up or down a little.
-- **Debt** is written off, which costs 20 reputation.
-- **League support** tops up a team that cannot pay for the cheapest line-up, so a save never gets stuck.
+- **Debt** comes out of the championship payout.
+- **The end of a team:** before the winter begins, savings and payout are held against the cheapest engine, technical director and two drivers, including release fees, and the cost of the first race. The best sponsor’s signing fee counts as income. A team that falls short is over for good.
+- **The season wrap** closes a team that is over. The story of its last season rolls by like film credits, can be skipped, and ends with a way to start a new team.
+- **A warning** appears from race 3 when a team is heading for a winter it cannot pay for, going by its latest races and its place.
 
 ### Later: a changing calendar
 
