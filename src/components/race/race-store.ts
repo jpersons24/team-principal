@@ -1,5 +1,6 @@
 import {
   answer,
+  bothOut,
   callIn,
   cancelCall,
   currentPlan,
@@ -8,6 +9,7 @@ import {
   placeOf,
   planStart,
   playOn,
+  runToEnd,
   type PlanChoice,
   setPace,
   setStints,
@@ -37,6 +39,8 @@ export type Speed = (typeof SPEEDS)[number];
 const RACE_LENGTH = 600;
 /** The dots move every frame; the tables only need a few updates a second. */
 const VIEW_INTERVAL = 200;
+/** Milliseconds the news that both cars are out stays up before the results. */
+const BOTH_OUT = 2500;
 
 export interface RaceSnapshot extends RaceView {
   paused: boolean;
@@ -45,6 +49,8 @@ export interface RaceSnapshot extends RaceView {
   lights: StartLights;
   /** What the strategist thinks of a call. The race waits for the answer. */
   doubt: DecisionCard<CallAnswer> | null;
+  /** Both of the player's cars are out, so the results come next. */
+  bothOut: boolean;
 }
 
 /** Makes a finished race count. */
@@ -73,6 +79,8 @@ export class RaceStore {
   /** Milliseconds since the cars lined up, until the lights are gone. */
   private onGrid = 0;
   private lights: StartLights = 0;
+  /** Milliseconds since both of the player's cars were out, or null. */
+  private outFor: number | null = null;
   private doubt: {
     id: string;
     card: DecisionCard<CallAnswer>;
@@ -129,10 +137,14 @@ export class RaceStore {
       const elapsed = Math.min(100, now - last) / 1000;
       last = now;
       if (!this.paused) this.runLights(elapsed * 1000);
-      if (this.running()) {
+      if (this.outFor !== null) {
+        this.endEarly(elapsed * 1000);
+      } else if (this.running()) {
         playOn(this.race, elapsed * rate * this.speed);
         this.frameListeners.forEach((listener) => listener(this.place));
-        const stopped = this.race.over || this.waiting();
+        if (!this.race.over && bothOut(this.race)) this.outFor = 0;
+        const stopped =
+          this.race.over || this.outFor !== null || this.waiting();
         if (stopped || now - viewed > VIEW_INTERVAL) {
           viewed = now;
           this.update();
@@ -227,6 +239,13 @@ export class RaceStore {
     if (lights !== this.lights) this.change(() => (this.lights = lights));
   }
 
+  /** With nobody left to manage, the rest of the race takes no time at all. */
+  private endEarly(elapsed: number): void {
+    if (this.outFor === null || this.race.over) return;
+    this.outFor += elapsed;
+    if (this.outFor >= BOTH_OUT) this.change(() => runToEnd(this.race));
+  }
+
   private running = () =>
     !this.paused &&
     typeof this.lights !== "number" &&
@@ -242,6 +261,7 @@ export class RaceStore {
     speed: this.speed,
     lights: this.lights,
     doubt: this.doubt?.card ?? null,
+    bothOut: this.outFor !== null,
   });
 
   private change(action: () => void): void {

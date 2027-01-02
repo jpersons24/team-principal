@@ -391,6 +391,22 @@ export function placeOf(race: LiveRace, car: RaceCar): Place {
   return { distance: i + share - slot, status: "racing" };
 }
 
+/** True once the player has seen both of their cars stop for good. */
+export const bothOut = (race: LiveRace): boolean =>
+  race.state.cars
+    .filter((car) => car.isPlayer)
+    .every((car) => ["stopped", "gone"].includes(placeOf(race, car).status));
+
+/** Plays the rest of the race at once. The team's advice settles any decision. */
+export function runToEnd(race: LiveRace): void {
+  while (!race.over) {
+    playOn(race, Infinity);
+    for (const { id, advice } of openDecisions(race)) {
+      answer(race, id, advice!);
+    }
+  }
+}
+
 /** When a car was at a point on the road, for the gaps between cars. */
 export function timeAt(
   race: LiveRace,

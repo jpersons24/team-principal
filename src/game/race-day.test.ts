@@ -11,6 +11,7 @@ import type { Compound } from "@/sim/types";
 import { createWeather } from "@/sim/weather";
 import {
   answer,
+  bothOut,
   callIn,
   cancelCall,
   carOf,
@@ -26,11 +27,13 @@ import {
   switchPlan,
   planStart,
   recentStop,
+  runToEnd,
   setPace,
   setStints,
   startRace,
   strategyChoices,
   tireLives,
+  tryOut,
   underSafetyCar,
   type LiveRace,
 } from "./race-day";
@@ -869,5 +872,40 @@ describe("race maps", () => {
 
   it("has a color for every rival", () => {
     for (const team of RIVAL_TEAMS) expect(TEAM_COLORS[team.id]).toBeTruthy();
+  });
+});
+
+describe("with both of the player's cars out", () => {
+  it("runs to the same end as watching the rest would", () => {
+    let early = 0;
+    for (let seed = 1; seed <= 150; seed++) {
+      const race = startRace(setup(seed), {});
+      while (!race.over && !bothOut(race)) {
+        playOn(race, 7);
+        for (const { id, options, advice } of openDecisions(race)) {
+          answer(race, id, options.includes("retire") ? "retire" : advice!);
+        }
+      }
+      if (race.over) continue;
+      early++;
+      // Nothing is given away: both have been seen to stop.
+      const out = raceView(race).drivers.map((driver) => driver.out);
+      expect(out).not.toContain(null);
+
+      const watched = play(tryOut(race, () => {}));
+      runToEnd(race);
+      expect(race.over).toBe(true);
+      expect(createReport(race.state)).toEqual(createReport(watched.state));
+      expect(race.orders).toEqual(watched.orders);
+      expect(raceView(race).results).not.toBeNull();
+    }
+    expect(early).toBeGreaterThan(3);
+  });
+
+  it("goes on for as long as one of them is running", () => {
+    const race = startRace(setup(1), {});
+    expect(bothOut(race)).toBe(false);
+    carOf(race, race.state.setup.playerDriverIds![0]).retired = "Engine";
+    play(race, 60, () => expect(bothOut(race)).toBe(false));
   });
 });

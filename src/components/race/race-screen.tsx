@@ -203,6 +203,15 @@ export function RaceScreen({
           <PitWallCard key={driver.driverId} driver={driver} store={store} />
         ))}
       </div>
+
+      {view.bothOut && (
+        <div className={styles.curtain} role="status">
+          <p>
+            <strong>Both cars are out</strong>
+            <span>Running the race to the end</span>
+          </p>
+        </div>
+      )}
     </div>
   );
 }
