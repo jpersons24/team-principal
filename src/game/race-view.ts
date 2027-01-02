@@ -3,13 +3,7 @@ import { isWorthwhile, lossAfter, type DamagedPart } from "../sim/repairs.ts";
 import { createReport, replan, SWAP_GAP } from "../sim/race.ts";
 import { readTrack } from "../sim/forecast.ts";
 import { bestCompoundClass } from "../sim/tires.ts";
-import type {
-  Compound,
-  Pace,
-  PlanStyle,
-  ResultRow,
-  Stint,
-} from "../sim/types.ts";
+import type { Compound, Pace, ResultRow, Stint } from "../sim/types.ts";
 import {
   fastestRest,
   nextRejoin,
@@ -17,20 +11,21 @@ import {
   type Rejoin,
 } from "./fastest.ts";
 import { asSeen, describeConditions, type Conditions } from "./conditions.ts";
-import { checkPlan, stopsByStyle } from "./pit-advice.ts";
+import { checkPlan } from "./pit-advice.ts";
 import { MOST_STINTS } from "./plan-editor.ts";
 import {
   canCallIn,
   comingStop,
   currentPlan,
-  currentStyle,
   hasShown,
   homeAt,
   lapsDone,
+  lastLine,
   nextCall,
   openDecisions,
   placeOf,
-  timeAt,
+  SECTORS,
+  timeAtLine,
   underSafetyCar,
   type ComingStop,
   type LiveRace,
@@ -88,15 +83,11 @@ export interface DriverCard {
   /** Percent. */
   tireLife: number;
   pace: Pace;
-  /** Null while on a plan the player has edited. */
-  plan: PlanStyle | null;
   /** The rest of the race as planned, from the tires on the car. */
   stints: PlanRow[];
   /** Why the plan breaks the rules, if it does. */
   planProblem: string | null;
   canAddStop: boolean;
-  /** Stops still to come on each of the strategist's plans, if known. */
-  styleStops: Record<PlanStyle, number> | null;
   /** The whole race on tires: what has been, then the plan. */
   tireHistory: Stint[];
   /** A stop that is on its way. */
@@ -118,8 +109,13 @@ export interface DriverCard {
   /** The last lap the driver was seen to finish. */
   lastLap: {
     time: string;
-    /** Seconds slower than the lap before, or quicker if below 0. */
+    /**
+     * Seconds slower than the lap before, or quicker if below 0. After a sector
+     * of the next lap it is about that one, up to there.
+     */
     change: number | null;
+    /** Sectors done of the lap the driver is on. */
+    sector: number;
   } | null;
   /** The fastest way to finish the race from here, and how the plan compares. */
   fastest: FastestFromHere | null;
@@ -170,44 +166,68 @@ interface Spot {
   place: Place;
 }
 
-/** The time between two cars on the road, or laps if it is that far. */
-function gapBetween(race: LiveRace, front: Spot, rear: Spot): string {
-  const apart = front.place.distance - rear.place.distance;
-  if (apart >= 1) {
-    const laps = Math.floor(apart);
-    return `${laps} ${laps === 1 ? "lap" : "laps"}`;
-  }
-  const home = rear.place.status === "home" ? homeAt(race, rear.car) : null;
-  const passed =
-    home === null
-      ? timeAt(race, front.car, rear.place.distance)
-      : homeAt(race, front.car);
-  if (passed === null) return "0.0";
-  return Math.max(0, (home ?? race.clock) - passed).toFixed(1);
+/** What the timing screens show until a car has passed a first line. */
+const NO_TIME = "–";
+
+/** Seconds between two cars at a line that the one behind has passed. */
+function gapAt(
+  race: LiveRace,
+  front: RaceCar,
+  rear: RaceCar,
+  line: number,
+): number | null {
+  const [a, b] = [timeAtLine(race, front, line), timeAtLine(race, rear, line)];
+  // Cars that swapped places since then are as good as side by side.
+  return a === null || b === null ? null : Math.max(0, b - a);
 }
+
+/** The gap between two cars when the one behind last passed a line. */
+function gapBetween(race: LiveRace, front: Spot, rear: Spot): string {
+  const inLaps = (laps: number) => `${laps} ${laps === 1 ? "lap" : "laps"}`;
+  if (rear.place.status === "home") {
+    const laps = Math.floor(front.place.distance - rear.place.distance);
+    if (laps >= 1) return inLaps(laps);
+    const [a, b] = [front, rear].map(({ car }) => homeAt(race, car) ?? 0);
+    return Math.max(0, b - a).toFixed(1);
+  }
+  const line = lastLine(rear.place);
+  if (line === 0) return NO_TIME;
+  const now = timeAtLine(race, rear.car, line)!;
+  let laps = 0;
+  while (line + laps + 1 <= front.place.distance) {
+    const passed = timeAtLine(race, front.car, line + laps + 1);
+    if (passed === null || passed > now) break;
+    laps++;
+  }
+  if (laps > 0) return inLaps(laps);
+  return (gapAt(race, front.car, rear.car, line) ?? 0).toFixed(1);
+}
+
+const plus = (gap: string) => (gap === NO_TIME ? gap : `+${gap}`);
 
 const TREND_LAPS = 3;
 
 /**
- * How much the gap has changed per lap lately, from laps both cars have been
- * seen to finish. Pit stops say nothing about pace, so it starts after those.
+ * How much the gap has changed per lap lately, from one line to the same line
+ * some laps before. Pit stops say nothing about pace, so it starts after those.
  */
-function gapTrend(
-  race: LiveRace,
-  front: RaceCar,
-  rear: RaceCar,
-): number | null {
-  const [a, b] = [front, rear].map((car) => race.legs[car.entry.driver.id]);
-  const last = b.findLastIndex(
-    (leg, i) => leg.end <= race.clock && a[i]?.end <= race.clock,
-  );
-  let from = last;
-  while (from > 0 && last - from < TREND_LAPS && !a[from].pit && !b[from].pit) {
-    from--;
+function gapTrend(race: LiveRace, front: RaceCar, rear: Spot): number | null {
+  const line = lastLine(rear.place);
+  const [a, b] = [front, rear.car].map((c) => race.legs[c.entry.driver.id]);
+  // Stops are made where one lap turns into the next.
+  const hadStop = (lap: number) => Boolean(a[lap - 1]?.pit || b[lap - 1]?.pit);
+  let laps = 0;
+  while (
+    laps < TREND_LAPS &&
+    line - laps - 1 > 0 &&
+    !hadStop(Math.floor(line) - laps)
+  ) {
+    laps++;
   }
-  if (last < 1 || from === last) return null;
-  const gapAfter = (i: number) => b[i].end - a[i].end;
-  return (gapAfter(last) - gapAfter(from)) / (last - from);
+  if (laps === 0) return null;
+  const now = gapAt(race, front, rear.car, line);
+  const before = gapAt(race, front, rear.car, line - laps);
+  return now === null || before === null ? null : (now - before) / laps;
 }
 
 /** 81.234 seconds as 1:21.2, the way a pit board shows it. */
@@ -217,16 +237,27 @@ const lapTime = (seconds: number): string => {
   return `${Math.floor(tenths / 600)}:${rest}`;
 };
 
-function lastLapOf(race: LiveRace, driverId: string): DriverCard["lastLap"] {
-  const legs = race.legs[driverId];
-  const last = legs.findLastIndex(
-    (leg) => leg.end <= race.clock && leg.stoppedAt === null,
-  );
-  if (last < 0) return null;
-  const time = (i: number) => legs[i].end - legs[i].start;
+function lastLapOf(
+  race: LiveRace,
+  { car, place }: Spot,
+): DriverCard["lastLap"] {
+  const line = lastLine(place);
+  const lap = Math.floor(line);
+  if (lap < 1) return null;
+  const at = (distance: number) => timeAtLine(race, car, distance);
+  const time = (from: number, to: number) => {
+    const [a, b] = [at(from), at(to)];
+    return a === null || b === null ? null : b - a;
+  };
+  // Once a sector of the next lap is done, that says more than the last lap.
+  const sector = Math.round((line - lap) * SECTORS);
+  const from = sector > 0 ? lap : lap - 1;
+  const now = time(from, line);
+  const before = from > 0 ? time(from - 1, line - 1) : null;
   return {
-    time: lapTime(time(last)),
-    change: last > 0 ? time(last) - time(last - 1) : null,
+    time: lapTime(at(lap)! - at(lap - 1)!),
+    change: now === null || before === null ? null : now - before,
+    sector,
   };
 }
 
@@ -303,11 +334,11 @@ export function raceView(race: LiveRace): RaceView {
           ? "Pits"
           : i === 0
             ? "Leader"
-            : `+${gapBetween(race, leader, entry)}`,
+            : plus(gapBetween(race, leader, entry)),
       interval:
         i === 0 || isOut(place) || place.status === "pits"
           ? ""
-          : `+${gapBetween(race, order[i - 1], entry)}`,
+          : plus(gapBetween(race, order[i - 1], entry)),
       tires: lastLap(car)?.compound ?? car.compoundsUsed[0],
     };
   });
@@ -329,7 +360,7 @@ export function raceView(race: LiveRace): RaceView {
           code,
           name: rivalName,
           gap: gapBetween(race, front, rear),
-          trend: gapTrend(race, front.car, rear.car),
+          trend: gapTrend(race, front.car, rear),
           inPits: other.place.status === "pits",
         };
       };
@@ -348,11 +379,10 @@ export function raceView(race: LiveRace): RaceView {
         tireAge: row?.tireAge ?? 0,
         tireLife: Math.round(Math.max(0, 1 - (row?.tireWear ?? 0)) * 100),
         pace: race.queued.pace[id] ?? car.pace,
-        plan: currentStyle(race, id),
         ...pitWall(race, car, place),
         damage: knownDamage(race, car),
         letPast: teamOrder(race, entry, running),
-        lastLap: lastLapOf(race, id),
+        lastLap: lastLapOf(race, entry),
       };
     });
 
@@ -410,7 +440,6 @@ function pitWall(race: LiveRace, car: RaceCar, place: Place) {
     canAddStop:
       plan.length < MOST_STINTS &&
       plan.some((stint, i) => stint.endLap - from(i) >= 2),
-    styleStops: racing ? stopsByStyle(race, id) : null,
     tireHistory: [...past, ...stints],
     box: stop && {
       ...stop,

@@ -41,19 +41,29 @@ export interface Rejoin {
   ahead: { car: RaceCar; gap: number } | null;
 }
 
+/** When a car starts its next lap, which should take that many seconds. */
+type StartAt = (car: RaceCar, nextLap: number) => number;
+
 /** Runs one car on from where it is, a lap at a time, with nobody in the way. */
-function projector(state: RaceState, car: RaceCar, wetness: number) {
+function projector(
+  state: RaceState,
+  car: RaceCar,
+  wetness: number,
+  startAt: StartAt = () => car.totalTime,
+) {
   const { track } = state.setup;
   const scale = track.baseLap / 90;
   const base = paceDeficit(car.entry, track, wetness) + car.form + car.damage;
-  let { compound, tireWear: wear, totalTime: time } = car;
+  let { compound, tireWear: wear } = car;
+  const nextLap = () =>
+    base +
+    scale * (compoundPenalty(compound, wetness) + wearPenalty(wear)) +
+    track.baseLap;
+  let time = startAt(car, nextLap());
   return {
     time: () => time,
     lap() {
-      const lap =
-        base +
-        scale * (compoundPenalty(compound, wetness) + wearPenalty(wear)) +
-        track.baseLap;
+      const lap = nextLap();
       wear += wearPerLap(compound, track, car.entry, "hold", wetness);
       time += lap;
       return lap;
@@ -71,7 +81,8 @@ function projector(state: RaceState, car: RaceCar, wetness: number) {
 
 /**
  * Where a car comes out if it stops at the end of a lap, and what the cars it
- * finds there cost it. `done` is the number of laps the race has run.
+ * finds there cost it. `done` is the number of laps the race has run. Pass
+ * `startAt` to go by newer times than those at the end of that lap.
  */
 export function rejoinAfter(
   state: RaceState,
@@ -80,15 +91,16 @@ export function rejoinAfter(
   lap: number,
   tires: Compound,
   pitLoss = state.setup.track.pitLoss,
+  startAt?: StartAt,
 ): Rejoin {
   const { track } = state.setup;
   const { wetness } = state.weather[done];
-  const own = projector(state, car, wetness);
+  const own = projector(state, car, wetness, startAt);
   const others = state.order
     .filter((other) => other !== car)
     .map((other) => ({
       car: other,
-      run: projector(state, other, wetness),
+      run: projector(state, other, wetness, startAt),
       passed: 0,
     }));
   for (let n = done; n < lap; n++) {

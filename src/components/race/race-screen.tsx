@@ -11,6 +11,7 @@ import styles from "./race.module.css";
 import { RaceResults } from "./race-results";
 import { RaceTimeline } from "./race-timeline";
 import { SPEEDS, type RaceStore } from "./race-store";
+import { StartLightsPanel } from "./start-lights";
 import { TeamMark } from "./team-mark";
 import { Tire } from "./tire";
 import { TrackMap } from "./track-map";
@@ -64,6 +65,7 @@ export function RaceScreen({
 
   const [decision] = view.decisions;
   const { doubt } = view;
+  const onGrid = typeof view.lights === "number";
   return (
     <div
       className={styles.race}
@@ -80,7 +82,7 @@ export function RaceScreen({
           Lap <strong>{view.lap}</strong> of {view.laps}
         </p>
         <p className={styles.flag} data-flag={view.flag} role="status">
-          {FLAGS[view.flag]}
+          {onGrid ? "On the grid" : FLAGS[view.flag]}
         </p>
         <div className={styles.speeds} role="group" aria-label="Game speed">
           <button
@@ -155,6 +157,7 @@ export function RaceScreen({
 
       <main className={styles.trackStage}>
         <TrackMap store={store} caution={view.flag === "safety-car"} />
+        <StartLightsPanel lights={view.lights} />
         {doubt && (
           <Decision
             key={doubt.title}
@@ -184,7 +187,11 @@ export function RaceScreen({
           {view.messages.length === 0 && (
             <li>
               <span className={styles.muted}>Lap 1</span>
-              <span>Lights out. Radio check: loud and clear.</span>
+              <span>
+                {onGrid
+                  ? "Radio check: loud and clear."
+                  : "Lights out. Go, go, go!"}
+              </span>
             </li>
           )}
         </ol>

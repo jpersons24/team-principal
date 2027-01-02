@@ -1,22 +1,12 @@
 import { TIRE_NAMES } from "@/game/race-messages";
 import type { DriverCard, PlanRow } from "@/game/race-view";
 import { ALL_COMPOUNDS } from "@/sim/tires";
-import type { Compound, PlanStyle } from "@/sim/types";
+import type { Compound } from "@/sim/types";
 import styles from "./race.module.css";
 import type { RaceStore } from "./race-store";
-import { Switch } from "./switch";
 import { TIRE_LABELS } from "./tire";
 
-const STYLES: [PlanStyle, string][] = [
-  ["safe", "Safe"],
-  ["balanced", "Balanced"],
-  ["aggressive", "Aggressive"],
-];
-
-const countStops = (stops: number) =>
-  stops === 0 ? "No stops" : stops === 1 ? "1 stop" : `${stops} stops`;
-
-/** The rest of a driver's race: a style to start from, and every stop. */
+/** The rest of a driver's race, stop by stop. */
 export function DriverStrategy({
   driver,
   store,
@@ -24,25 +14,9 @@ export function DriverStrategy({
   driver: DriverCard;
   store: RaceStore;
 }) {
-  const { driverId: id, stints, styleStops, fastest } = driver;
+  const { driverId: id, stints, fastest } = driver;
   return (
     <div className={styles.strategy} role="group" aria-label="Strategy">
-      <Switch
-        label="Plan"
-        options={STYLES.map(([style, name]) => [
-          style,
-          <>
-            {name}
-            {styleStops && (
-              <span className={styles.styleStops}>
-                {countStops(styleStops[style])}
-              </span>
-            )}
-          </>,
-        ])}
-        value={driver.plan}
-        onChange={(style) => store.switchPlan(id, style)}
-      />
       <ol>
         {stints.map((stint, i) => (
           <StintRow key={i} driver={driver} i={i} stint={stint} store={store} />

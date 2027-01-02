@@ -4,8 +4,8 @@ import { RIVAL_TEAMS, SAMPLE_PLAYER_TEAM } from "@/data/teams";
 import { CALENDAR_2026 } from "@/data/tracks";
 import type { RaceSetup } from "@/sim/race-types";
 import { createEntries } from "@/sim/season";
-import { isLegal, timePlan } from "@/sim/strategy";
-import { fastestRest, paceGuide, rivalStops } from "./fastest";
+import { estimatePlan, isLegal, timePlan } from "@/sim/strategy";
+import { fastestByStops, fastestRest, rivalStops } from "./fastest";
 import {
   answer,
   callIn,
@@ -45,22 +45,38 @@ describe("the fastest strategy", () => {
     CALENDAR_2026.forEach((track, round) => {
       const race = setup(round + 1, round);
       const outlook = weatherOutlook(race);
-      const guide = paceGuide(race, id, outlook, strategyChoices(race)[id]);
-      const [{ stints, slower }] = guide.options;
+      const options = fastestByStops(race, id, outlook);
+      const best = options.filter((o) => o.fastest);
+      expect(best).toHaveLength(1);
+      const [{ stints, slower }] = best;
       expect(slower).toBe(0);
       expect(isLegal(stints.map((s) => s.compound))).toBe(true);
       expect(stints.at(-1)!.endLap).toBe(track.laps);
+      for (const option of options) {
+        expect(option.stints).toHaveLength(option.stops + 1);
+        expect(option.stints.at(-1)!.endLap).toBe(track.laps);
+        expect(isLegal(option.stints.map((s) => s.compound))).toBe(true);
+        expect(option.slower).toBeGreaterThanOrEqual(0);
+      }
       if (outlook.phases[0].tires !== "slicks") return;
+      expect(options.map((o) => o.stops)).toEqual([1, 2, 3]);
       const entry = race.entries.find((e) => e.driver.id === id)!;
+      const lasts = (list: typeof stints) =>
+        estimatePlan(track, entry, list, outlook.wetness).wear.every(
+          (worn) => worn <= 1,
+        );
+      expect(lasts(stints)).toBe(true);
       const time = (list: typeof stints) =>
         timePlan(track, entry, list, outlook.wetness, { lap: 0, wear: 0 });
       for (const by of [-3, -1, 1, 3]) {
         const moved = stints.map((s, i) =>
           i === 0 ? { ...s, endLap: s.endLap + by } : s,
         );
+        if (!lasts(moved)) continue;
         expect(time(moved)).toBeGreaterThanOrEqual(time(stints) - 1e-6);
       }
       for (const plan of Object.values(strategyChoices(race)[id])) {
+        if (!lasts(plan.stints)) continue;
         expect(time(plan.stints)).toBeGreaterThanOrEqual(time(stints) - 1e-6);
       }
     });
@@ -188,11 +204,14 @@ describe("the last lap", () => {
         );
         if (done.length < 2) continue;
         const [a, b] = done.slice(-2).map((l) => l.end - l.start);
-        expect(lastLap!.change).toBeCloseTo(b - a, 6);
+        // After a sector of the next lap, the change is about that one.
+        if (lastLap!.sector === 0) {
+          expect(lastLap!.change).toBeCloseTo(b - a, 6);
+          checked++;
+        }
         expect(lastLap!.time).toMatch(/^[0-9]:[0-5][0-9][.][0-9]$/);
-        checked++;
       }
     }
-    expect(checked).toBeGreaterThan(50);
+    expect(checked).toBeGreaterThan(20);
   });
 });

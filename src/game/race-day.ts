@@ -410,6 +410,29 @@ export function timeAt(
   return a.time + ((b.time - a.time) * (share - a.share)) / (b.share - a.share);
 }
 
+export const SECTORS = 3;
+
+/**
+ * The last of the lines between sectors that a car has passed, in laps. Times
+ * are taken there and stand until the next one, as on a real timing screen.
+ */
+export const lastLine = ({ distance }: Place): number =>
+  // A little extra, for a distance of 2.9999999 on the line itself.
+  Math.floor(Math.max(0, distance) * SECTORS + 1e-6) / SECTORS;
+
+/** When a car was at a line it has passed. Null if it never got there. */
+export function timeAtLine(
+  race: LiveRace,
+  car: RaceCar,
+  line: number,
+): number | null {
+  if (line === 0) return 0;
+  // The lap after the last one does not exist, but its start does.
+  return Number.isInteger(line)
+    ? (race.legs[car.entry.driver.id][line - 1]?.end ?? null)
+    : timeAt(race, car, line);
+}
+
 /** True once a car has been seen to finish a lap, or to stop during it. */
 export function hasShown(
   race: LiveRace,
@@ -453,8 +476,8 @@ export function tryOut(
 
 // Orders from the pit wall
 
-/** Orders to stop on this lap must come before the last of its three sectors. */
-export const LAST_SECTOR = 2 / 3;
+/** Orders to stop on this lap must come before the last of its sectors. */
+export const LAST_SECTOR = (SECTORS - 1) / SECTORS;
 
 export const carOf = ({ state }: LiveRace, driverId: string): RaceCar =>
   state.cars.find((c) => c.entry.driver.id === driverId)!;
@@ -735,6 +758,7 @@ export function currentStyle(
 /**
  * Puts a driver on the strategist's plan of a style, from the next call on. It
  * replaces any edits. Going back to the style before leaves that plan as it was.
+ * The race screen no longer offers it, but records of older races have it.
  */
 export function switchPlan(
   race: LiveRace,

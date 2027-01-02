@@ -1,7 +1,7 @@
 import type { RaceSetup } from "../sim/race-types.ts";
 import { estimatePlan, isLegal, timePlan } from "../sim/strategy.ts";
 import { isDry } from "../sim/tires.ts";
-import type { Compound, RacePlan, Stint } from "../sim/types.ts";
+import type { Compound, Stint } from "../sim/types.ts";
 import type { TrackPhase, WeatherOutlook } from "./weather-outlook.ts";
 
 // Changes to a plan, before or during the race. Each returns new stints that still cover
@@ -42,6 +42,13 @@ export function addStop(stints: Stint[], done = 0): Stint[] {
   );
 }
 
+export const samePlan = (a: Stint[], b: Stint[]) =>
+  a.length === b.length &&
+  a.every(
+    ({ compound, endLap }, i) =>
+      compound === b[i].compound && endLap === b[i].endLap,
+  );
+
 const kindOf = (compound: Compound): TrackPhase["tires"] =>
   isDry(compound) ? "slicks" : compound;
 
@@ -69,7 +76,7 @@ export function reviewPlan(
   driverId: string,
   stints: Stint[],
   outlook: WeatherOutlook,
-  other: RacePlan,
+  other: Stint[],
 ): PlanReview {
   const entry = entries.find((e) => e.driver.id === driverId)!;
   const time = (list: Stint[]) =>
@@ -96,7 +103,7 @@ export function reviewPlan(
     stints: rows,
     slower:
       legal && rows.every((r) => !r.warning)
-        ? Math.round(time(stints) - time(other.stints))
+        ? Math.round(time(stints) - time(other))
         : null,
   };
 }
