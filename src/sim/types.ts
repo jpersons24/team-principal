@@ -315,7 +315,7 @@ export interface Choices {
 
 export interface SaveGame {
   /** Shape of the save, so old saves can be upgraded. */
-  schema: 2;
+  schema: 3;
   /** Goes up with every save, so an old tab cannot overwrite newer progress. */
   version: number;
   seed: number;
@@ -360,4 +360,6 @@ export interface SaveGame {
   history: SeasonSummary[];
   /** The choices for next season, while the player is making them. */
   winter?: Choices;
+  /** The team could not pay for another season, and is over for good. */
+  ended?: true;
 }

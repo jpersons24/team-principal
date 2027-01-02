@@ -42,7 +42,6 @@ import {
   startWinter,
   winterBudget,
   winterDone,
-  winterFunds,
   winterOffers,
 } from "./winter.ts";
 
@@ -97,8 +96,6 @@ export interface Flows {
   prizes: number;
   /** For the place in the championship, paid in the winter after. */
   payout: number;
-  /** From the league, in the winter after. */
-  support: number;
   /** Engine, technical director and drivers, signed before the season. */
   lineUp: number;
   parts: number;
@@ -166,8 +163,22 @@ function slowness(choices: Choices, { offers, aero }: Market): number {
 
 /** The fastest line-up that leaves enough money, or else the cheapest. */
 function pickLineUp(market: Market, policy: Policy): Choices {
+  const { sponsors } = market.offers;
+  const usual = lineUpWith(favorite(sponsors, policy).id, market, policy);
+  const isPaid = (choices: Choices) => {
+    const { balance, racesFunded } = market.budgetFor(choices);
+    return balance >= 0 && racesFunded >= 1;
+  };
+  if (isPaid(usual)) return usual;
+  // A team this short of money takes any sponsor that gets it to the grid.
+  return (
+    sponsors.map(({ id }) => lineUpWith(id, market, policy)).find(isPaid) ??
+    usual
+  );
+}
+
+function lineUpWith(sponsor: string, market: Market, policy: Policy): Choices {
   const { offers, budgetFor } = market;
-  const sponsor = favorite(offers.sponsors, policy).id;
   let fastest: Choices | null = null;
   let cheapest: Choices | null = null;
   let least = Infinity;
@@ -249,7 +260,6 @@ function signingFlows(choices: Choices, { budgetFor }: Market): Flows {
     sponsors: after(choices) - team,
     prizes: 0,
     payout: 0,
-    support: 0,
     lineUp: team - after(NOBODY),
     parts: 0,
     facilities: 0,
@@ -422,11 +432,6 @@ function playSeason(
   const { teams, place } = championship(save);
   const winter = startWinter(save);
   flows.payout = placeMoney(place);
-  flows.support = total(
-    winterFunds(winter, winterOffers(winter)).filter(
-      (line) => line.label === "League support",
-    ),
-  );
   return {
     save: winter,
     result: {
@@ -456,6 +461,7 @@ export function playGame(
     while (results.length < seasons) {
       const { save, result } = playSeason(signed, policy, runRace);
       results.push(result);
+      if (save.ended) break;
       if (results.length < seasons) signed = playWinter(save, policy);
     }
   } catch (error) {
@@ -480,7 +486,6 @@ export interface SeasonStats {
   balance: { median: number; low: number; high: number };
   /** Shares of the games, from 0 to 1. */
   inDebt: number;
-  supported: number;
   reputation: number;
   carAtStart: number;
   carAtEnd: number;
@@ -519,7 +524,6 @@ export function gameStats(games: GameResult[]): SeasonStats[] {
         high: Math.max(...balances),
       },
       inDebt: mean((r) => Number(r.balance < 0)),
-      supported: mean((r) => Number(r.flows.support > 0)),
       reputation: mean((r) => r.reputation),
       carAtStart: mean((r) => r.carAtStart),
       carAtEnd: mean((r) => r.carAtEnd),

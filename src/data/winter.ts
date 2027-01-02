@@ -11,14 +11,8 @@ export const PLACE_MONEY = [60, 54, 49, 44, 39, 35, 31, 27, 23, 19, 15, 12].map(
 /** For letting a driver go early: a share of the pay for each season left. */
 export const RELEASE_SHARE = 0.5;
 
-/** What the league makes sure every team has left for its first races. */
-export const LEAGUE_SUPPORT_LEFT = 2 * MILLION;
-
 /** What is left of a car's gains when it is redesigned for a new season. */
 export const CAR_KEEPS = 0.5;
-
-/** Reputation lost when debts are written off after the last race. */
-export const DEBT_REPUTATION = 20;
 
 /** How much rival cars and engines move in a winter, in rating points. */
 export const RIVAL_CAR_SPREAD = 1.5;

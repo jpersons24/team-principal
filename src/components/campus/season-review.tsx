@@ -1,9 +1,9 @@
+import { useMemo } from "react";
 import { CALENDAR_2026 } from "@/data/tracks";
-import { DEBT_REPUTATION } from "@/data/winter";
 import { LEARNED_RATINGS, RATING_NAMES } from "@/game/driver-form";
 import { formatMoney } from "@/game/money";
 import { total, type Championship } from "@/game/settle";
-import { placeMoney } from "@/game/winter";
+import { leftForNextSeason, placeMoney } from "@/game/winter";
 import type { SaveGame } from "@/sim/types";
 import styles from "../game.module.css";
 import { signed as signedMoney } from "../money-lines";
@@ -20,7 +20,9 @@ export function SeasonReview({
   table: Championship;
   onContinue: () => void;
 }) {
-  const { driverIds } = save.teams.find((t) => t.id === save.playerTeamId)!;
+  const { driverIds, name } = save.teams.find(
+    (t) => t.id === save.playerTeamId,
+  )!;
   const team = table.teams[table.place - 1];
   const names = new Map(save.drivers.map((d) => [d.id, d.name]));
   const finishes = save.races.flatMap(({ trackId, results }) =>
@@ -31,6 +33,7 @@ export function SeasonReview({
   const best = finishes.toSorted((a, b) => a.position - b.position).at(0);
   const track = best && CALENDAR_2026.find((t) => t.id === best.trackId)!;
   const made = save.races.reduce((sum, { money }) => sum + total(money), 0);
+  const left = useMemo(() => leftForNextSeason(save), [save]);
   return (
     <div className={styles.briefing}>
       <section>
@@ -69,15 +72,22 @@ export function SeasonReview({
           {ordinal(table.place)}
         </p>
         {save.balance < 0 && (
+          <p>
+            Your debt of {formatMoney(-save.balance)} comes out of it first.
+          </p>
+        )}
+        {left < 0 && (
           <p className={styles.debt}>
-            Your debt of {formatMoney(-save.balance)} is written off, which
-            costs you {DEBT_REPUTATION} reputation.
+            Even the cheapest team for {save.season + 1} costs{" "}
+            {formatMoney(-left)} more than you have. This was the last season
+            for {name}.
           </p>
         )}
       </section>
       <div className={styles.actions}>
         <button type="button" className={styles.primary} onClick={onContinue}>
-          Continue to {save.season + 1} <span aria-hidden>&gt;&gt;</span>
+          {left < 0 ? "Roll the Credits" : `Continue to ${save.season + 1}`}{" "}
+          <span aria-hidden>&gt;&gt;</span>
         </button>
       </div>
     </div>
