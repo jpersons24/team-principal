@@ -31,7 +31,7 @@ function SeasonMeter({ funded, races }: { funded: number; races: number }) {
   );
 }
 
-/** The frame around the whole game: money on top, the campus, then the dock. */
+/** The frame around the whole game: money, then the dock, then the campus. */
 export function CampusLayout({
   teamName,
   balance,
@@ -126,46 +126,6 @@ export function CampusLayout({
         </dl>
       </header>
 
-      {/* Zoomed in, the map gives way to the room; the dock does the moving. */}
-      <div className={styles.stage} inert={current !== null}>
-        <CampusMap
-          status={status}
-          building={building}
-          focus={current}
-          levels={levels}
-          teamName={teamName}
-          winter={sky === "snow"}
-        />
-      </div>
-      {current && (
-        <div key={`${current}-room`} className={styles.inside}>
-          <RoomView id={current} moods={moods?.[current]} />
-        </div>
-      )}
-
-      {current && place ? (
-        <main key={current} className={styles.panel}>
-          <a href="#campus" className={styles.back}>
-            Back to campus
-          </a>
-          <p className={styles.place}>{buildingById(current).name}</p>
-          <h2 ref={heading} tabIndex={-1}>
-            {place.title}
-          </h2>
-          <p className={styles.help}>{place.text}</p>
-          {place.body}
-        </main>
-      ) : (
-        <main className={styles.intro}>
-          {mapArt}
-          <h2 ref={heading} tabIndex={-1}>
-            {mapTitle}
-          </h2>
-          {mapText && <p className={styles.help}>{mapText}</p>}
-          {mapExtra}
-        </main>
-      )}
-      {!current && corner && <div className={styles.corner}>{corner}</div>}
       <nav className={styles.dock} aria-label={dockLabel}>
         <ul>
           {items.map(({ building, title, detail, done }) => (
@@ -189,6 +149,55 @@ export function CampusLayout({
           ))}
         </ul>
       </nav>
+
+      {/* Zoomed in, the map gives way to the room; the dock does the moving. */}
+      <div className={styles.stage} inert={current !== null}>
+        <CampusMap
+          status={status}
+          building={building}
+          focus={current}
+          levels={levels}
+          teamName={teamName}
+          winter={sky === "snow"}
+        />
+      </div>
+      {current && (
+        <div key={`${current}-room`} className={styles.inside}>
+          <RoomView id={current} moods={moods?.[current]} />
+        </div>
+      )}
+
+      {current && place ? (
+        <main key={current} className={styles.panel}>
+          <div className={styles.panelTop}>
+            <a
+              href="#campus"
+              className={styles.back}
+              aria-label="Back to campus"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden>
+                <path d="M11 4L3 12L11 20M4 12H21" />
+              </svg>
+            </a>
+            <p className={styles.place}>{buildingById(current).name}</p>
+          </div>
+          <h2 ref={heading} tabIndex={-1}>
+            {place.title}
+          </h2>
+          <p className={styles.help}>{place.text}</p>
+          {place.body}
+        </main>
+      ) : (
+        <main className={styles.intro}>
+          {mapArt}
+          <h2 ref={heading} tabIndex={-1}>
+            {mapTitle}
+          </h2>
+          {mapText && <p className={styles.help}>{mapText}</p>}
+          {mapExtra}
+        </main>
+      )}
+      {!current && corner && <div className={styles.corner}>{corner}</div>}
     </div>
   );
 }

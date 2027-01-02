@@ -18,7 +18,7 @@ const AREAS: Record<CarPart, string> = {
 };
 
 const LABELS: Record<CarPart, [text: string, x: number, y: number]> = {
-  "rear-wing": ["Rear wing", 39, 14],
+  "rear-wing": ["Rear wing", 52, 14],
   gearbox: ["Gearbox", 103, 226],
   engine: ["Engine", 196, 226],
   sidepods: ["Sidepods", 290, 226],
