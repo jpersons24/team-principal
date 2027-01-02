@@ -200,7 +200,7 @@
 
 .before {
   display: grid;
-  grid-template: "head map" auto "plans grid" auto / minmax(0, 1.7fr) minmax(
+  grid-template: "head map" auto "plans side" auto / minmax(0, 1.7fr) minmax(
       0,
       1fr
     );
@@ -512,21 +512,28 @@
     border-bottom: 1px solid var(--line);
     background: var(--background);
   }
+
+  /* Stays in reach while the player works down the plans. */
+  .start {
+    position: sticky;
+    top: 0;
+  }
 }
 
-.tireGuide h3 {
-  font-weight: 650;
+.tireGuide {
+  width: 100%;
+  margin-top: 1rem;
 }
 
 .tireGuide dl {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
   margin-block: 0.6rem;
   border-block: 1px solid var(--line);
 }
 
 .tireGuide dl > div {
-  padding-block: 0.7rem;
+  display: flex;
+  justify-content: space-between;
+  padding-block: 0.4rem;
 }
 
 .tireGuide dt {
@@ -538,7 +545,6 @@
 }
 
 .tireGuide dd {
-  margin-top: 0.2rem;
   font-weight: 650;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -674,8 +680,15 @@
   font-variant-numeric: tabular-nums;
 }
 
-.grid {
-  grid-area: grid;
+.side {
+  grid-area: side;
+}
+
+.start {
+  display: grid;
+  justify-items: start;
+  gap: 0.75rem;
+  padding-block: 1.5rem;
 }
 
 .grid ol {
@@ -1817,7 +1830,7 @@ span.stintTire {
 
 @media (max-width: 48rem) {
   .before {
-    grid-template: "head" "map" "plans" "grid" / minmax(0, 1fr);
+    grid-template: "head" "map" "plans" "side" / minmax(0, 1fr);
     gap: 1.75rem;
   }
 
@@ -1841,20 +1854,6 @@ span.stintTire {
   :is(.rowBar, .weatherBar) > span {
     padding-inline: 0.3rem;
     font-size: 0.75rem;
-  }
-
-  .tireGuide dl {
-    grid-template-columns: 1fr;
-  }
-
-  .tireGuide dl > div {
-    display: flex;
-    justify-content: space-between;
-    padding-block: 0.4rem;
-  }
-
-  .tireGuide dd {
-    margin-top: 0;
   }
 
   .race {

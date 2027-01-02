@@ -224,71 +224,75 @@ export function StrategyScreen({
             />
           </fieldset>
         ))}
-        <div className={styles.tireGuide}>
-          <h3>How long tires last here</h3>
-          <dl>
-            {tireLives(setup).map(({ compound, pushing, saving }) => (
-              <div key={compound}>
-                <dt>
-                  <Tire compound={compound} />
-                  <span aria-hidden>{TIRE_LABELS[compound]}</span>
-                </dt>
-                <dd>
-                  {pushing}–{saving} laps
-                </dd>
-              </div>
-            ))}
-          </dl>
-          <p className={styles.muted}>
-            From pushing all the way to saving them, on the track they are made
-            for. Worn tires get slower well before the end.
-          </p>
-        </div>
-        <button
-          type="button"
-          className={styles.primary}
-          disabled={broken !== undefined}
-          onClick={() =>
-            onStart(
-              Object.fromEntries(
-                plans.map(({ id, stints, edited }) => [
-                  id,
-                  // The strategist only keeps an eye on plans as they came.
-                  {
-                    style: "balanced",
-                    stints,
-                    ...(edited && { custom: true }),
-                  },
-                ]),
-              ),
-            )
-          }
-        >
-          Start the race
-        </button>
-        {broken && (
-          <p className={styles.warning}>
-            Change the plan for {broken.name} first. {broken.review.problem}
-          </p>
-        )}
       </section>
 
-      <section className={styles.grid}>
-        <h2>Starting grid</h2>
-        <ol>
-          {grid.order.map((car) => {
-            const { id, name } = car.entry.driver;
-            return (
-              <li key={id} data-own={car.isPlayer || undefined}>
-                <span className={styles.position}>{car.grid}</span>
-                <TeamMark teamId={teamOf.get(id)!} />
-                <span>{name}</span>
-                <Tire compound={firstTires.get(id) ?? car.compound} />
-              </li>
-            );
-          })}
-        </ol>
-      </section>
+      <div className={styles.side}>
+        <section className={styles.grid}>
+          <h2>Starting grid</h2>
+          <ol>
+            {grid.order.map((car) => {
+              const { id, name } = car.entry.driver;
+              return (
+                <li key={id} data-own={car.isPlayer || undefined}>
+                  <span className={styles.position}>{car.grid}</span>
+                  <TeamMark teamId={teamOf.get(id)!} />
+                  <span>{name}</span>
+                  <Tire compound={firstTires.get(id) ?? car.compound} />
+                </li>
+              );
+            })}
+          </ol>
+        </section>
+        <div className={styles.start}>
+          <button
+            type="button"
+            className={styles.primary}
+            disabled={broken !== undefined}
+            onClick={() =>
+              onStart(
+                Object.fromEntries(
+                  plans.map(({ id, stints, edited }) => [
+                    id,
+                    // The strategist only keeps an eye on plans as they came.
+                    {
+                      style: "balanced",
+                      stints,
+                      ...(edited && { custom: true }),
+                    },
+                  ]),
+                ),
+              )
+            }
+          >
+            Start the race
+          </button>
+          {broken && (
+            <p className={styles.warning}>
+              Change the plan for {broken.name} first. {broken.review.problem}
+            </p>
+          )}
+          <div className={styles.tireGuide}>
+            <h2>How long tires last here</h2>
+            <dl>
+              {tireLives(setup).map(({ compound, pushing, saving }) => (
+                <div key={compound}>
+                  <dt>
+                    <Tire compound={compound} />
+                    <span aria-hidden>{TIRE_LABELS[compound]}</span>
+                  </dt>
+                  <dd>
+                    {pushing}–{saving} laps
+                  </dd>
+                </div>
+              ))}
+            </dl>
+            <p className={styles.muted}>
+              From pushing all the way to saving them, on the track they are
+              made for. Worn tires get slower well before the end.
+            </p>
+          </div>
+        </div>
+      </div>
     </main>
   );
 }
