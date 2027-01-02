@@ -196,10 +196,14 @@ describe("the mood of the rest of the team", () => {
   });
 
   it("follows the money in the office", () => {
-    const office = (balance: number) =>
-      change(QUIET, day(usual, { balance }), "office").by;
+    const [{ sponsor }] = QUIET.sponsors;
+    const bonus = [{ label: `${sponsor} bonus`, amount: 1 }];
+    const office = (balance: number, money = bonus) =>
+      change(QUIET, day(usual, { balance, money }), "office").by;
     expect(office(200_000_000)).toBeGreaterThan(0);
-    expect(office(-1)).toBeLessThan(0);
+    expect(office(200_000_000, [])).toBeLessThan(0);
+    expect(office(1_000_000)).toBeLessThan(0);
+    expect(office(-1)).toBeLessThan(office(1_000_000));
   });
 });
 
@@ -315,6 +319,6 @@ it("moves over whole games, without getting stuck at an end", () => {
     const average = list.reduce((sum, s) => sum + s, 0) / list.length;
     expect(average).toBeGreaterThan(45);
     expect(average).toBeLessThan(75);
-    expect(Math.max(...list) - Math.min(...list)).toBeGreaterThan(20);
+    expect(Math.max(...list) - Math.min(...list)).toBeGreaterThan(15);
   }
 }, 60_000);

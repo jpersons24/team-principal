@@ -187,7 +187,7 @@ Every race moves the ratings of the player's two drivers towards the next point 
 - **Age** matters: young drivers gain more and lose less, and veterans the other way around.
 - **Potential** caps the overall rating.
 - **Limit:** bad results take a rating at most 3 points below where it began the season.
-- **Morale** changes how fast drivers learn from good races: 15% faster when the driver is happy, 25% slower when unhappy, and a little more for the race team’s mood.
+- **Morale** changes how fast drivers learn from good races: 10% faster when the driver is happy, 25% slower when unhappy, and a little more for the race team’s mood.
 - **Later:** ratings that change for rivals too.
 
 ### Training
@@ -324,6 +324,7 @@ Every score moves after each race, and the race summary and the buildings say by
 
 - **Results** count against what the car should manage, so a slow team can be happy and a fast one unhappy. Podiums and wins lift everyone who was at the track.
 - **Treatment:** a driver minds being told to let their teammate past, being quicker than the number one driver, and being the only one without training.
+- **Money:** the office likes sponsor bonuses, and worries about debt, a shrinking budget and races without a bonus.
 - **Advice:** the race team likes a player who follows it, and minds one who mostly does not.
 - **Feelings fade:** each score moves back towards 60 after every race, faster from below, and halfway over the winter. A losing streak has a floor because of it, and a few normal races end it.
 - **Later:** wages, staffing and blame after errors, with staff hiring and events. People quitting comes with those too.

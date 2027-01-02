@@ -13,11 +13,11 @@ export interface MoodEffect {
 }
 
 /** Rating points for the player's people during a race. */
-export const CREW_MOOD: MoodEffect = { happy: 4, unhappy: -8 };
+export const CREW_MOOD: MoodEffect = { happy: 5, unhappy: -15 };
 export const STRATEGIST_MOOD: MoodEffect = { happy: 4, unhappy: -8 };
 export const ENGINEER_MOOD: MoodEffect = { happy: 2, unhappy: -4 };
 /** Added to how fast a driver learns, for their own mood and the race team's. */
-export const LEARNING_MOOD: MoodEffect = { happy: 0.15, unhappy: -0.25 };
+export const LEARNING_MOOD: MoodEffect = { happy: 0.1, unhappy: -0.25 };
 export const TEACHING_MOOD: MoodEffect = { happy: 0.05, unhappy: -0.1 };
 /** Added to what new sponsors pay. */
 export const OFFICE_MOOD: MoodEffect = { happy: 0.03, unhappy: -0.05 };
@@ -32,8 +32,12 @@ export const FADING = { good: 0.1, bad: 0.15 };
 export const AFTER_WINTER = 0.5;
 
 export const RESULT_MORALE = {
-  /** For each place better or worse than the car should manage. */
-  perPlace: 0.75,
+  /**
+   * For each place better or worse than the car should manage. A slow car beats
+   * that more often than not, as others retire, so better counts for less.
+   */
+  better: 0.5,
+  worse: 0.75,
   best: 5,
   worst: -5,
   win: 3,
@@ -52,7 +56,7 @@ export const DRIVER_MORALE = {
 };
 
 export const DEVELOPMENT_MORALE = {
-  works: 3,
+  works: 2,
   fails: -4,
   rushing: -6,
   twoParts: -1,
@@ -69,14 +73,14 @@ export const RACE_TEAM_MORALE = {
 
 export const PIT_CREW_MORALE = {
   cleanStops: 1,
-  slowStop: -4,
-  worst: -8,
+  slowStop: -5,
+  worst: -10,
   crash: -1,
 };
 
 export const OFFICE_MORALE = {
-  safe: 1,
   bonus: 1,
+  noBonus: -1,
   shortOfMoney: -2,
   debt: -3,
   /** With money for fewer races than this, people fear for their jobs. */

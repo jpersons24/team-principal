@@ -114,7 +114,7 @@ function results(rows: ResultRow[], expected: number): MoraleReason[] {
     {
       by: Math.round(
         limit(
-          better * RESULT_MORALE.perPlace,
+          better * (better > 0 ? RESULT_MORALE.better : RESULT_MORALE.worse),
           RESULT_MORALE.worst,
           RESULT_MORALE.best,
         ),
@@ -310,6 +310,11 @@ function officeReasons(
       by: bonuses * OFFICE_MORALE.bonus,
       reason: bonuses === 1 ? "Won a sponsor bonus" : "Won sponsor bonuses",
     });
+  } else if (save.sponsors.length > 0) {
+    reasons.push({
+      by: OFFICE_MORALE.noBonus,
+      reason: "Missed every sponsor bonus",
+    });
   }
   const toGo = CALENDAR_2026.length - save.racesCompleted - 1;
   const funded = racesFunded(
@@ -324,11 +329,6 @@ function officeReasons(
     reasons.push({
       by: OFFICE_MORALE.shortOfMoney,
       reason: "Money is running out",
-    });
-  } else if (funded >= toGo) {
-    reasons.push({
-      by: OFFICE_MORALE.safe,
-      reason: "There is money for the whole season",
     });
   }
   return reasons;
