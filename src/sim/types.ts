@@ -1,3 +1,5 @@
+import type { RaceCommands } from "./race-types.ts";
+
 /** Every rating, skill and morale score runs from 0 to 100. */
 export type Rating = number;
 
@@ -252,6 +254,25 @@ export interface PartResult {
   gain: number;
 }
 
+/** A car on the grid as it was at the start of a race. */
+export interface RecordedEntry extends Omit<RaceEntry, "driver"> {
+  driverId: string;
+  ratings: DriverRatings;
+}
+
+/** All that went into a race, so that it can be run again. */
+export interface RaceRecord {
+  /** The rules it was raced by, as they change the outcome. */
+  rules: number;
+  seed: number;
+  entries: RecordedEntry[];
+  playerDriverIds: string[];
+  /** The plans the player picked, by driver id. */
+  plans: Record<string, RacePlan>;
+  /** The player's orders, for the laps that had any. */
+  orders: ({ lap: number } & RaceCommands)[];
+}
+
 /** What is kept of a race once it is over. */
 export interface CompletedRace {
   trackId: string;
@@ -268,6 +289,8 @@ export interface CompletedRace {
   ratingChanges: RatingChange[];
   /** Car parts that were finished. Missing in races from older saves. */
   partResults?: PartResult[];
+  /** What it takes to run the race again. Missing in races from older saves. */
+  record?: RaceRecord;
 }
 
 /** One finished season, in short. */
@@ -292,7 +315,7 @@ export interface Choices {
 
 export interface SaveGame {
   /** Shape of the save, so old saves can be upgraded. */
-  schema: 1;
+  schema: 2;
   /** Goes up with every save, so an old tab cannot overwrite newer progress. */
   version: number;
   seed: number;

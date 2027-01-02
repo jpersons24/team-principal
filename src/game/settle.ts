@@ -15,6 +15,7 @@ import {
 import type {
   CompletedRace,
   MoneyLine,
+  RaceRecord,
   ResultRow,
   SaveGame,
 } from "../sim/types.ts";
@@ -49,7 +50,12 @@ function repairs(own: ResultRow[], report: RaceReport): number {
 }
 
 /** Makes a race count: money in and out, sponsors, and the rivals’ progress. */
-export function settleRace(save: SaveGame, report: RaceReport): SaveGame {
+export function settleRace(
+  save: SaveGame,
+  report: RaceReport,
+  /** Kept with the results, to see the whole race again later. */
+  record?: RaceRecord,
+): SaveGame {
   if (isSeasonOver(save)) throw new Error("The season is over.");
   const round = save.racesCompleted + 1;
   const nameOf = new Map(save.drivers.map((d) => [d.id, d.name]));
@@ -121,6 +127,7 @@ export function settleRace(save: SaveGame, report: RaceReport): SaveGame {
     }),
     ratingChanges: [...ratingChanges, ...fromTraining],
     partResults,
+    ...(record && { record }),
   };
   return {
     ...save,

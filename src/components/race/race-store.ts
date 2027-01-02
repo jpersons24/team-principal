@@ -22,10 +22,11 @@ import {
   type CallAnswer,
   type DecisionCard,
 } from "@/game/race-messages";
+import { recordRace } from "@/game/race-record";
 import { raceView, type RaceView } from "@/game/race-view";
 import { createReport } from "@/sim/race";
 import type { DecisionOption, RaceReport, RaceSetup } from "@/sim/race-types";
-import type { Compound, Pace, PlanStyle } from "@/sim/types";
+import type { Compound, Pace, PlanStyle, RaceRecord } from "@/sim/types";
 
 export const SPEEDS = [0.5, 1, 2, 3] as const;
 export type Speed = (typeof SPEEDS)[number];
@@ -73,6 +74,9 @@ export class RaceStore {
 
   /** Everything about the race, once it is over. */
   report = (): RaceReport => createReport(this.race.state);
+
+  /** What it takes to run the race again, once it is over. */
+  record = (): RaceRecord => recordRace(this.race);
 
   getSnapshot = (): RaceSnapshot => this.snapshot;
 

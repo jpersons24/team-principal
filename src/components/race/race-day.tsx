@@ -1,7 +1,7 @@
 "use client";
 
 import type { RaceReport, RaceSetup } from "@/sim/race-types";
-import type { SaveGame } from "@/sim/types";
+import type { RaceRecord, SaveGame } from "@/sim/types";
 import { RaceScreen } from "./race-screen";
 import { RaceStore } from "./race-store";
 import { StrategyScreen } from "./strategy-screen";
@@ -20,7 +20,7 @@ export function RaceDay({
   /** The race under way, if there is one. */
   store: RaceStore | null;
   onChange: (store: RaceStore | null) => void;
-  onFinish: (round: number, report: RaceReport) => void;
+  onFinish: (round: number, report: RaceReport, record: RaceRecord) => void;
 }) {
   if (store) {
     return (
