@@ -26,3 +26,15 @@ jobs:
       - run: npm run check
         env:
           NEXT_TELEMETRY_DISABLED: 1
+      # Plays the build that the step above made.
+      - run: npx playwright install --with-deps --only-shell chromium
+      - run: npm run test:e2e
+        env:
+          NEXT_TELEMETRY_DISABLED: 1
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: playwright-report
+          if-no-files-found: ignore
+          retention-days: 7
