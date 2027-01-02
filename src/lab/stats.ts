@@ -1,9 +1,31 @@
 import type { RaceReport } from "../sim/race-types.ts";
+import {
+  gameStats,
+  type GameResult,
+  type SeasonStats,
+} from "../game/autoplay.ts";
 import { standings } from "../sim/season.ts";
-import { PLAYER_ID, type Mode } from "./settings.ts";
+import { PLAYER_ID, type Batch } from "./settings.ts";
 
 /** What is measured in every sample. */
 export const METRICS = [
+  {
+    id: "ended",
+    label: "Teams that ran out of money",
+    group: "money",
+    percent: true,
+  },
+  { id: "played", label: "Seasons played", group: "money" },
+  { id: "money", label: "Money at the end ($M)", group: "money" },
+  { id: "lowest", label: "Lowest after a season ($M)", group: "money" },
+  {
+    id: "debt",
+    label: "Seasons that ended in debt",
+    group: "money",
+    percent: true,
+  },
+  { id: "reputation", label: "Reputation at the end", group: "money" },
+  { id: "bestPlace", label: "Your best championship place", group: "team" },
   { id: "playerFinish", label: "Your average finish", group: "team" },
   { id: "playerPoints", label: "Your points per race", group: "team" },
   {
@@ -16,7 +38,6 @@ export const METRICS = [
     id: "playerPlace",
     label: "Your place in the championship",
     group: "team",
-    seasonsOnly: true,
   },
   { id: "passes", label: "Passes on track per race", group: "race" },
   { id: "stops", label: "Pit stops per finisher", group: "race" },
@@ -34,23 +55,34 @@ export const METRICS = [
     id: "winners",
     label: "Different winners in a season",
     group: "race",
-    seasonsOnly: true,
   },
   {
     id: "titleGap",
     label: "Champion’s lead in points",
     group: "race",
-    seasonsOnly: true,
   },
 ] as const satisfies {
   id: string;
   label: string;
-  group: "team" | "race";
+  group: "money" | "team" | "race";
   percent?: true;
-  seasonsOnly?: true;
 }[];
 
 export type MetricId = (typeof METRICS)[number]["id"];
+
+/** What is kept of a race while its season goes on. The rest is large. */
+export interface Digest extends Pick<RaceReport, "results"> {
+  passes: number;
+  safetyCar: boolean;
+  rain: boolean;
+}
+
+export const digest = (report: RaceReport): Digest => ({
+  results: report.results,
+  passes: report.duels.filter((d) => d.passed).length,
+  safetyCar: report.safetyCars.length > 0,
+  rain: report.conditions.some((c) => c.rain > 0),
+});
 
 /** How one team or driver did. Counts, so that they can be added up. */
 export interface Tally {
@@ -73,6 +105,9 @@ export interface Sample {
   metrics: Partial<Record<MetricId, number>>;
   teams: Record<string, Tally>;
   drivers: Record<string, Tally>;
+  /** Championships that were run to the end. */
+  seasons: number;
+  game?: GameResult;
 }
 
 /** A number measured over all samples. */
@@ -86,10 +121,15 @@ export interface Measure {
 export interface Summary {
   races: number;
   samples: number;
+  seasons: number;
   metrics: Partial<Record<MetricId, Measure>>;
   teams: Record<string, Tally>;
   drivers: Record<string, Tally>;
+  /** For full games: how the teams were doing, season by season. */
+  bySeason?: SeasonStats[];
 }
+
+const MILLION = 1_000_000;
 
 const average = (values: number[]) =>
   values.reduce((sum, v) => sum + v, 0) / values.length;
@@ -108,9 +148,9 @@ const newTally = (): Tally => ({
 });
 
 function tally(
-  races: RaceReport[],
+  races: Digest[],
   key: "teamId" | "driverId",
-  mode: Mode,
+  isSeason: boolean,
 ): Record<string, Tally> {
   const all: Record<string, Tally> = {};
   for (const row of races.flatMap((race) => race.results)) {
@@ -129,7 +169,7 @@ function tally(
     while (t.finishes.length <= i) t.finishes.push(0);
     t.finishes[i]++;
   }
-  if (mode === "seasons") {
+  if (isSeason) {
     standings(races, key).forEach(({ id }, i) => {
       all[id].standing += i + 1;
       if (i === 0) all[id].titles++;
@@ -138,25 +178,31 @@ function tally(
   return all;
 }
 
-/** Boils a race or a season down to what the lab shows. */
-export function summarize(races: RaceReport[], mode: Mode): Sample {
-  const perRace = (count: (race: RaceReport) => number) =>
+/** Boils one or more seasons, or a single race, down to what the lab shows. */
+export function summarize(
+  seasons: Digest[][],
+  { mode, seasons: asked }: Pick<Batch, "mode" | "seasons">,
+  game?: GameResult,
+): Sample {
+  const races = seasons.flat();
+  const isSeason = mode !== "races";
+  const perRace = (count: (race: Digest) => number) =>
     average(races.map(count));
-  const share = (test: (race: RaceReport) => boolean) =>
+  const share = (test: (race: Digest) => boolean) =>
     perRace((race) => (test(race) ? 1 : 0));
-  const own = (race: RaceReport) =>
+  const own = (race: Digest) =>
     race.results.filter((r) => r.teamId === PLAYER_ID);
-  const teams = tally(races, "teamId", mode);
-  const drivers = tally(races, "driverId", mode);
+  const teams = seasons.map((s) => tally(s, "teamId", isSeason));
+  const drivers = seasons.map((s) => tally(s, "driverId", isSeason));
 
   const metrics: Sample["metrics"] = {
     playerFinish: perRace((r) => average(own(r).map((x) => x.position))),
     playerPoints: perRace((r) => own(r).reduce((sum, x) => sum + x.points, 0)),
     playerScores: share((r) => own(r).some((x) => x.points > 0)),
-    passes: perRace((r) => r.duels.filter((d) => d.passed).length),
+    passes: perRace((r) => r.passes),
     retirements: perRace((r) => r.results.filter((x) => x.retired).length),
-    safetyCar: share((r) => r.safetyCars.length > 0),
-    rain: share((r) => r.conditions.some((c) => c.rain > 0)),
+    safetyCar: share((r) => r.safetyCar),
+    rain: share((r) => r.rain),
     poleWins: share((r) => r.results[0].grid === 1 && !r.results[0].retired),
   };
   // With extreme settings a race can end with one car left, or none at all.
@@ -171,13 +217,37 @@ export function summarize(races: RaceReport[], mode: Mode): Sample {
   if (close.length > 0) {
     metrics.winningGap = average(close.map((list) => list[1].gap));
   }
-  if (mode === "seasons") {
-    metrics.playerPlace = teams[PLAYER_ID].standing;
-    metrics.winners = Object.values(drivers).filter((d) => d.wins > 0).length;
-    const [first, second] = standings(races, "driverId");
-    metrics.titleGap = first.points - second.points;
+  if (isSeason) {
+    metrics.playerPlace = average(teams.map((t) => t[PLAYER_ID].standing));
+    metrics.winners = average(
+      drivers.map((all) => Object.values(all).filter((d) => d.wins > 0).length),
+    );
+    metrics.titleGap = average(
+      seasons.map((s) => {
+        const [first, second] = standings(s, "driverId");
+        return first.points - second.points;
+      }),
+    );
   }
-  return { metrics, teams, drivers };
+  if (game) {
+    const last = game.seasons.at(-1)!;
+    const balances = game.seasons.map((s) => s.balance / MILLION);
+    // A team that cannot pay for another season has fewer than were asked for.
+    metrics.ended = game.seasons.length < asked ? 1 : 0;
+    metrics.played = game.seasons.length;
+    metrics.money = last.balance / MILLION;
+    metrics.lowest = Math.min(...balances);
+    metrics.debt = average(balances.map((b) => (b < 0 ? 1 : 0)));
+    metrics.reputation = last.reputation;
+    metrics.bestPlace = Math.min(...game.seasons.map((s) => s.place));
+  }
+  return {
+    metrics,
+    teams: addUp(teams),
+    drivers: addUp(drivers),
+    seasons: isSeason ? seasons.length : 0,
+    ...(game && { game }),
+  };
 }
 
 function measure(values: number[]): Measure {
@@ -216,13 +286,16 @@ export function combine(samples: Sample[]): Summary {
     const values = samples.flatMap((s) => s.metrics[id] ?? []);
     if (values.length > 0) metrics[id] = measure(values);
   }
+  const games = samples.flatMap((s) => s.game ?? []);
   return {
     // Somebody is listed first in every race.
     races: Object.values(drivers).reduce((n, d) => n + (d.finishes[0] ?? 0), 0),
     samples: samples.length,
+    seasons: samples.reduce((sum, s) => sum + s.seasons, 0),
     metrics,
     teams: addUp(samples.map((s) => s.teams)),
     drivers,
+    ...(games.length > 0 && { bySeason: gameStats(games) }),
   };
 }
 

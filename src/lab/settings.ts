@@ -1,6 +1,8 @@
 import { DRIVER_POOL, RACE_DRIVERS } from "../data/drivers.ts";
 import { RIVAL_TEAMS, SAMPLE_PLAYER_TEAM } from "../data/teams.ts";
 import { CALENDAR_2026 } from "../data/tracks.ts";
+import { POLICY_NAMES, type PolicyName } from "../game/autoplay.ts";
+import { GAME_PRICES, type Prices } from "../game/prices.ts";
 import { GAME_TUNING, type Tuning } from "../sim/tuning.ts";
 import type {
   Driver,
@@ -39,9 +41,14 @@ export interface LabSettings {
   drivers: Record<string, Partial<DriverRatings>>;
   /** Who drives for the player's team, and how its races are run. */
   player: { drivers: [string, string]; plan: PlanStyle; pace: LabPace };
+  /** Only for full games. */
+  prices: Partial<Prices>;
+  /** How the team spends its money in a full game. */
+  policy: PolicyName;
 }
 
-export type Mode = "races" | "seasons";
+/** Full games have money, sponsors, facilities, car parts and winters too. */
+export type Mode = "races" | "seasons" | "games";
 
 export interface Batch {
   mode: Mode;
@@ -49,6 +56,16 @@ export interface Batch {
   seed: number;
   /** One circuit for every race, or null to go round the calendar. */
   trackId: string | null;
+  /** How long each full game goes on. Always 1 for races and seasons. */
+  seasons: number;
+}
+
+/** The same batch again for several values of one setting. */
+export interface Sweep {
+  setting: SweepId;
+  from: number;
+  to: number;
+  steps: number;
 }
 
 export const PLAYER_ID = SAMPLE_PLAYER_TEAM.id;
@@ -56,7 +73,13 @@ export const TEAMS: Team[] = [...RIVAL_TEAMS, SAMPLE_PLAYER_TEAM];
 export const DRIVERS: Driver[] = [...RACE_DRIVERS, ...DRIVER_POOL];
 
 /** The most that can be run at once. */
-export const MOST: Record<Mode, number> = { races: 20_000, seasons: 1000 };
+export const MOST: Record<Mode, number> = {
+  races: 20_000,
+  seasons: 1000,
+  games: 500,
+};
+export const MOST_SEASONS = 20;
+export const MOST_STEPS = 8;
 export const LARGEST_SEED = 2 ** 32 - 1;
 
 export const GAME_CIRCUITS: Readonly<CircuitScale> = {
@@ -77,6 +100,8 @@ export const gameSettings = (): LabSettings => ({
     plan: "balanced",
     pace: "hold",
   },
+  prices: {},
+  policy: "balanced",
 });
 
 export interface Control<Key extends string> {
@@ -278,6 +303,41 @@ export const TUNING_GROUPS: Group<keyof Tuning>[] = [
   },
 ];
 
+const multiple = { min: 0, max: 3, step: 0.05, unit: "×" };
+
+export const PRICE_CONTROLS: Control<keyof Prices>[] = [
+  {
+    key: "startingBudget",
+    label: "Starting budget",
+    min: 30,
+    max: 150,
+    step: 1,
+    unit: "$M",
+  },
+  {
+    key: "runningCost",
+    label: "Running cost per race",
+    min: 0,
+    max: 6,
+    step: 0.05,
+    unit: "$M",
+  },
+  { key: "prizeMoney", label: "Prize money for each race", ...multiple },
+  { key: "placeMoney", label: "Championship payout", ...multiple },
+  { key: "sponsorPay", label: "Sponsor pay", ...multiple },
+  { key: "engines", label: "Engine prices", ...multiple },
+  {
+    key: "salaries",
+    label: "Salaries",
+    help: "Drivers and technical directors.",
+    ...multiple,
+  },
+  { key: "parts", label: "Car part prices", ...multiple },
+  { key: "facilities", label: "Facility prices", ...multiple },
+  { key: "training", label: "Training prices", ...multiple },
+  { key: "repairs", label: "Repair bills", ...multiple },
+];
+
 export const TEAM_CONTROLS: { key: keyof TeamRatings; label: string }[] = [
   { key: "aero", label: "Aero" },
   { key: "engine", label: "Engine" },
@@ -350,6 +410,101 @@ function clean<T extends object>(
   return result;
 }
 
+/** A setting that can be varied in a sweep, such as "prices.runningCost". */
+export type SweepId = `${"tuning" | "circuits" | "prices"}.${string}`;
+
+interface SweepSetting extends Control<string> {
+  id: SweepId;
+  game: number;
+  apply: (settings: LabSettings, value: number) => LabSettings;
+}
+
+/** Every setting with a slider outside the team's own ratings. */
+export function sweepSettings(mode: Mode): SweepSetting[] {
+  const list = <T extends object>(
+    part: "tuning" | "circuits" | "prices",
+    controls: Control<keyof T & string>[],
+    game: T,
+  ): SweepSetting[] =>
+    controls.map((control) => ({
+      ...control,
+      id: `${part}.${control.key}`,
+      game: Number(game[control.key]),
+      apply: (settings, value) => ({
+        ...settings,
+        [part]: change(
+          settings[part] as Partial<T>,
+          game,
+          control.key,
+          value as T[keyof T & string],
+        ),
+      }),
+    }));
+  return [
+    ...(mode === "games"
+      ? list<Prices>("prices", PRICE_CONTROLS, GAME_PRICES)
+      : []),
+    ...list<CircuitScale>("circuits", CIRCUIT_CONTROLS, GAME_CIRCUITS),
+    ...TUNING_GROUPS.flatMap((g) =>
+      list<Tuning>("tuning", g.controls, GAME_TUNING),
+    ),
+  ];
+}
+
+/** The values to try, evenly apart and without rounding noise. */
+export const sweepValues = ({ from, to, steps }: Sweep): number[] => [
+  ...new Set(
+    Array.from({ length: steps }, (_, i) =>
+      Number((from + ((to - from) * i) / (steps - 1)).toFixed(4)),
+    ),
+  ),
+];
+
+/** A sweep around the game's own value, to start from. */
+export function usualSweep(mode: Mode, id: string): Sweep | null {
+  const setting = sweepSettings(mode).find((s) => s.id === id);
+  if (!setting) return null;
+  const { game, min, max } = setting;
+  return {
+    setting: setting.id,
+    from: Math.max(min, Number((game / 2).toFixed(4))),
+    to: Math.min(max, game * 2),
+    steps: 5,
+  };
+}
+
+export function cleanSweep(raw: unknown, mode: Mode): Sweep | null {
+  const { setting, from, to, steps } = (raw ?? {}) as Partial<Sweep>;
+  const found = sweepSettings(mode).find((s) => s.id === setting);
+  const usual = found && usualSweep(mode, found.id);
+  if (!found || !usual) return null;
+  const within = (value: unknown, other: number, low: number, high: number) =>
+    typeof value === "number" && Number.isFinite(value)
+      ? Math.min(high, Math.max(low, value))
+      : other;
+  return {
+    setting: found.id,
+    from: within(from, usual.from, found.min, found.max),
+    to: within(to, usual.to, found.min, found.max),
+    steps: Math.floor(within(steps, usual.steps, 2, MOST_STEPS)),
+  };
+}
+
+/** Leaves out the changes that do nothing in this kind of run. */
+export function settingsFor(mode: Mode, settings: LabSettings): LabSettings {
+  const { teams, drivers, player, prices, policy, ...rest } = settings;
+  const game = gameSettings();
+  return mode === "games"
+    ? {
+        ...game,
+        ...rest,
+        player: { ...player, drivers: game.player.drivers },
+        prices,
+        policy,
+      }
+    : { ...game, ...rest, teams, drivers, player };
+}
+
 const controlFor = <Key extends string>(controls: Control<Key>[], key: Key) =>
   controls.find((c) => c.key === key);
 
@@ -402,16 +557,20 @@ export function cleanSettings(raw: unknown): LabSettings {
         : game.player.plan,
       pace: ["push", "hold", "save"].includes(pace) ? pace : game.player.pace,
     },
+    prices: clean(from.prices, GAME_PRICES, (key) =>
+      controlFor(PRICE_CONTROLS, key),
+    ),
+    policy: POLICY_NAMES.find((name) => name === from.policy) ?? game.policy,
   };
 }
 
 export function cleanBatch(raw: unknown): Batch {
-  const { mode, count, seed, trackId } = (raw ?? {}) as Partial<Batch>;
+  const { mode, count, seed, trackId, seasons } = (raw ?? {}) as Partial<Batch>;
   const whole = (value: unknown, min: number, max: number, usual: number) =>
     typeof value === "number" && Number.isFinite(value)
       ? Math.min(max, Math.max(min, Math.floor(value)))
       : usual;
-  const kind: Mode = mode === "races" ? "races" : "seasons";
+  const kind: Mode = mode === "races" || mode === "games" ? mode : "seasons";
   return {
     mode: kind,
     count: whole(count, 1, MOST[kind], 25),
@@ -420,6 +579,7 @@ export function cleanBatch(raw: unknown): Batch {
       kind === "races" && CALENDAR_2026.some((t) => t.id === trackId)
         ? trackId!
         : null,
+    seasons: kind === "games" ? whole(seasons, 1, MOST_SEASONS, 5) : 1,
   };
 }
 
@@ -428,11 +588,12 @@ export const sameBatch = (a: Batch, b: Batch): boolean =>
   a.mode === b.mode &&
   a.count === b.count &&
   a.seed === b.seed &&
-  a.trackId === b.trackId;
+  a.trackId === b.trackId &&
+  a.seasons === b.seasons;
 
 /** Every difference from the game, in words. */
 export function describeChanges(settings: LabSettings): string[] {
-  const { tuning, circuits, teams, drivers, player } = settings;
+  const { tuning, circuits, teams, drivers, player, prices, policy } = settings;
   const controls = <T extends object>(
     list: { key: keyof T; label: string; unit?: string }[],
     changes: Partial<T>,
@@ -442,7 +603,7 @@ export function describeChanges(settings: LabSettings): string[] {
     list
       .filter(({ key }) => changes[key] !== undefined)
       .map(({ key, label, unit = "" }) => {
-        const space = unit === "km" ? " " : "";
+        const space = unit === "km" || unit === "$M" ? " " : "";
         const name = of ? `${of} ${label.toLowerCase()}` : label;
         return `${name}: ${changes[key]}${space}${unit} (was ${game[key]}${space}${unit})`;
       });
@@ -454,6 +615,8 @@ export function describeChanges(settings: LabSettings): string[] {
       : [`Drivers: ${player.drivers.map(nameOf).join(" and ")}`]),
     ...(player.plan === usual.plan ? [] : [`Race plan: ${player.plan}`]),
     ...(player.pace === usual.pace ? [] : [`Pace: ${player.pace}`]),
+    ...(policy === gameSettings().policy ? [] : [`Spending: ${policy}`]),
+    ...controls(PRICE_CONTROLS, prices, GAME_PRICES),
     ...controls(CIRCUIT_CONTROLS, circuits, GAME_CIRCUITS),
     ...TUNING_GROUPS.flatMap((g) => controls(g.controls, tuning, GAME_TUNING)),
     ...TEAMS.flatMap((t) =>
