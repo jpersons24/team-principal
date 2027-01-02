@@ -30,9 +30,19 @@ function lookOf(wetness: number): TrackLook {
 export interface TirePace {
   tires: TrackTires;
   cars: number;
-  /** Seconds for the middle one of their latest laps. */
+  /** Seconds for the average of their latest laps, to a tenth. */
   time: number;
   /** Seconds gained or lost on the lap before by the same cars. */
+  change: number | null;
+}
+
+/** How much quicker one kind of tires is than the next kind in use. */
+export interface TireGap {
+  quicker: TrackTires;
+  slower: TrackTires;
+  /** Seconds a lap. */
+  seconds: number;
+  /** Seconds the gap grew since the lap before, or shrank if below 0. */
   change: number | null;
 }
 
@@ -50,6 +60,10 @@ export interface Conditions {
   zones: { tires: TrackTires; share: number }[];
   /** Lap times by kind of tires, quickest first. */
   pace: TirePace[];
+  /** Gaps between neighboring kinds of tires, from wets to slicks. */
+  gaps: TireGap[];
+  /** The only kind in use on a track that may suit others, so no gap shows. */
+  onlyTires: TrackTires | null;
 }
 
 /** How far the leader is around the lap that is being shown. */
@@ -93,17 +107,22 @@ const ZONES: Conditions["zones"] = [
 /** Laps ahead that the pit wall dares to say anything about. */
 const SOON = 5;
 
+const average = (list: number[]) =>
+  list.reduce((sum, n) => sum + n, 0) / list.length;
+
 const middle = (list: number[]) =>
   list.toSorted((a, b) => a - b)[Math.floor(list.length / 2)];
 
 /** Lap times on slicks, intermediates and wets, as the timing screen has them. */
-function paceByTires(race: LiveRace): TirePace[] {
+function paceByTires(race: LiveRace): { lap: number; pace: TirePace[] } {
   const { state } = race;
   const shown = new Map<string, { time: number; before: number | null }[]>();
   const kinds: TrackTires[] = ["slicks", "intermediate", "wet"];
   const done = lapsDone(race);
+  let from = done;
   for (const lap of [done, done - 1]) {
     if (lap < 1) break;
+    from = lap;
     const rowsOf = (n: number) => state.laps.filter((row) => row.lap === n);
     const before = new Map(rowsOf(lap - 1).map((r) => [r.driverId, r]));
     shown.clear();
@@ -121,7 +140,7 @@ function paceByTires(race: LiveRace): TirePace[] {
     // Most cars have yet to finish the latest lap: use the one before.
     if (counted >= state.order.length / 2) break;
   }
-  return kinds
+  const pace = kinds
     .flatMap((tires): TirePace[] => {
       const list = shown.get(tires);
       if (!list) return [];
@@ -132,12 +151,39 @@ function paceByTires(race: LiveRace): TirePace[] {
         {
           tires,
           cars: list.length,
-          time: middle(list.map((l) => l.time)),
+          // To a tenth, so that the gaps match the times on the screen.
+          time: Math.round(average(list.map((l) => l.time)) * 10) / 10,
           change: changes.length > 0 ? middle(changes) : null,
         },
       ];
     })
     .sort((a, b) => a.time - b.time);
+  return { lap: from, pace };
+}
+
+/** What changing from one kind of tires to the next would be worth a lap. */
+function gapsBetween(race: LiveRace, lap: number, pace: TirePace[]): TireGap[] {
+  // The standing start and the safety car hide what the tires can do.
+  const raced = (n: number) =>
+    n > 1 && race.state.conditions[n - 1]?.safetyCar === false;
+  if (!raced(lap)) return [];
+  const inUse = ZONES.flatMap(
+    ({ tires }) => pace.find((row) => row.tires === tires) ?? [],
+  );
+  return inUse.slice(1).map((drier, i) => {
+    const wetter = inUse[i];
+    const [quick, slow] =
+      wetter.time < drier.time ? [wetter, drier] : [drier, wetter];
+    return {
+      quicker: quick.tires,
+      slower: slow.tires,
+      seconds: slow.time - quick.time,
+      change:
+        raced(lap - 1) && quick.change !== null && slow.change !== null
+          ? slow.change - quick.change
+          : null,
+    };
+  });
 }
 
 /** What can be seen from the pit wall. Nothing in it is exact. */
@@ -166,6 +212,7 @@ export function describeConditions(race: LiveRace): Conditions {
     Math.min(setup.track.laps, lap + SOON),
   );
   const soon = kindFor(later);
+  const { lap: timed, pace } = paceByTires(race);
   return {
     sky: skyFor(falling),
     look: lookOf(wetness),
@@ -179,6 +226,9 @@ export function describeConditions(race: LiveRace): Conditions {
     suits,
     soon: suits.includes(soon) ? null : soon,
     zones: ZONES,
-    pace: paceByTires(race),
+    pace,
+    gaps: gapsBetween(race, timed, pace),
+    onlyTires:
+      pace.length === 1 && (wetness > 0 || falling > 0) ? pace[0].tires : null,
   };
 }
