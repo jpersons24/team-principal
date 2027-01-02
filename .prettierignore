@@ -8,4 +8,5 @@ package-lock.json
 next-env.d.ts
 AGENTS.md
 docs/design-doc.md
+docs/game-notes
 src/game/fixtures
