@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import { RATING_NAMES } from "@/game/driver-form";
 import { FACILITIES, FACILITY_LIST } from "@/data/facilities";
-import { CIRCUITS } from "@/data/circuits";
 import { CALENDAR_2026 } from "@/data/tracks";
 import { raceDate } from "@/game/race-date";
 import { researchTotal } from "@/game/facilities";
@@ -27,28 +26,6 @@ export const longDate = (date: string, season: number) =>
     year: "numeric",
     timeZone: "UTC",
   });
-
-/** The circuit of the next race, with a car on its way around it. */
-export function RaceArt({ save }: { save: SaveGame }) {
-  const race = CALENDAR_2026.at(save.racesCompleted);
-  if (!race) return null;
-  const { height, outline } = CIRCUITS[race.id];
-  const path = `path("M${outline.split(" ").join("L")}Z")`;
-  return (
-    <figure className={styles.raceArt}>
-      <svg viewBox={`-50 -50 1100 ${height + 100}`} aria-hidden>
-        <polygon points={outline} className={styles.raceArtGlow} />
-        <polygon points={outline} className={styles.raceArtRoad} />
-        <circle
-          r="24"
-          className={styles.raceArtCar}
-          style={{ offsetPath: path }}
-        />
-      </svg>
-      <figcaption>{race.circuit}</figcaption>
-    </figure>
-  );
-}
 
 /** Every race of the season as a small mark, to see how far along it is. */
 function SeasonStrip({ save }: { save: SaveGame }) {
